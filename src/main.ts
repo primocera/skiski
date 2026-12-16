@@ -13,6 +13,9 @@ import { Skier } from './skier';
 import { Input } from './input';
 import { Chairlift, Gates, Tokens } from './props';
 import { HORIZON, SUN_DIR, buildArches, buildForest, buildKickers, buildLights, buildMountains, buildObstacles, buildSky, buildSnow } from './world';
+import { LINES, bumpJibs, newJibState, noGrindEvents, park, pointAt, stepGrind, tickJibs, tryMount, type GrindEvents } from './rails';
+import { buildJibs } from './jibs';
+import { GrindHud, grindBurst, grindDust } from './grindview';
 
 type Mode = 'freestyle' | 'slalom';
 
@@ -48,7 +51,8 @@ const tracks = new Tracks();
 const snow = Array.from({ length: TILE_COUNT }, (_, i) => snowMaterial(tracks, i));
 const kickers = buildKickers(snow);
 const obstacles = buildObstacles();
-scene.add(buildSnow(snow), kickers, obstacles, buildForest(), buildArches());
+const jibs = buildJibs(snow);
+scene.add(buildSnow(snow), kickers, obstacles, jibs, buildForest(), buildArches());
 const tokens = new Tokens();
 const gates = new Gates();
 const lift = new Chairlift();
@@ -67,6 +71,8 @@ const input = new Input(canvas);
 const inp: RiderInput = { steer: 0, brake: 0, jump: false };
 let mode: Mode = 'freestyle';
 let r = newRider(hill);
+const js = newJibState();
+const grindHud = new GrindHud();
 let playing = false;
 let compress = 0, lean = 0, shake = 0, airPose = 0, clock = 0;
 let runTime = 0, timing = false, finished = false, finishedAt = 0, missed = 0, nextGate = 0, lastS = 0, lastX = 0;
@@ -79,7 +85,7 @@ function setMode(m: Mode) {
   mode = m;
   const free = m === 'freestyle';
   features.kickers = free;
-  kickers.visible = obstacles.visible = tokens.mesh.visible = free;
+  kickers.visible = obstacles.visible = tokens.mesh.visible = jibs.visible = free;
   gates.group.visible = !free;
   $('count-label').textContent = free ? 'flakes' : 'missed';
 }
@@ -93,10 +99,19 @@ const bestKey = () => `kicker-run-best-${mode}`;
 function start(m: Mode = mode) {
   setMode(m);
   // ?at=300 starts that far down the run (for testing)
-  const at = Number(new URLSearchParams(location.search).get('at')) || 0;
-  r = newRider(hill, 0, at ? -at : -6);
+  const q = new URLSearchParams(location.search);
+  const at = Number(q.get('at')) || 0;
+  r = newRider(hill, Number(q.get('x')) || 0, at ? -at : -6);
   if (at) r.v = 15;
+  // ?grind=2 drops you onto that rail or box (for testing)
+  const gl = LINES[Number(q.get('grind'))];
+  if (q.has('grind') && gl) {
+    const p = pointAt(gl, 1);
+    r = newRider(hill, p.x, p.z);
+    Object.assign(r, { air: true, airTime: 0.1, y: p.y + 0.1, vx: 0, vy: -1, vz: -12, v: 12 });
+  }
   tracks.reset(); spray.clear(); tokens.reset(); gates.reset();
+  js.grind = null; js.cool = 0; grindHud.hide();
   compress = 0; lean = 0; shake = 0; airPose = 0;
   runTime = 0; timing = false; finished = false; missed = 0; nextGate = 0; lastS = -r.z; lastX = r.x;
   for (const l of lastSki) l.ok = false;
@@ -115,7 +130,7 @@ function start(m: Mode = mode) {
 $('go-free').addEventListener('click', () => start('freestyle'));
 $('go-slalom').addEventListener('click', () => start('slalom'));
 $('again').addEventListener('click', () => start());
-$('menu').addEventListener('click', () => { playing = false; input.enabled = false; $('end').hidden = true; $('hud').hidden = true; $('start').hidden = false; r = newRider(hill); });
+$('menu').addEventListener('click', () => { playing = false; input.enabled = false; $('end').hidden = true; $('hud').hidden = true; $('start').hidden = false; r = newRider(hill); js.grind = null; grindHud.hide(); });
 $('restart').addEventListener('click', () => start());
 
 function finish() {
@@ -177,8 +192,23 @@ function onEvents(ev: StepEvents) {
   }
 }
 
+// ---- on a rail or box: a little squash and a buzz on, the popup and a stumble off ----
+function onGrind(ge: GrindEvents) {
+  grindBurst(spray, r, ge);
+  if (ge.grindStart) {
+    compress = Math.max(compress, 0.35);
+    input.reanchor();
+    for (const l of lastSki) l.ok = false;
+    buzz(10);
+  }
+  if (ge.grindEnd) {
+    grindHud.popup(ge);
+    if (ge.grindEnd.exit === 'fall') { shake = Math.max(shake, 0.35); buzz(40); }
+  }
+}
+
 function snowFx(dt: number) {
-  if (r.air || !playing) return;
+  if (r.air || !playing || js.grind) return;
   const fx = Math.sin(r.yaw), fz = -Math.cos(r.yaw);
   const rx = Math.cos(r.yaw), rz = Math.sin(r.yaw);
   const carve = clamp((Math.abs(r.yawRate) * r.v) / 10, 0, 1);
@@ -259,8 +289,25 @@ function course(dt: number) {
 // ---- skier on screen ----
 function placeSkier(dt: number) {
   skier.root.position.set(r.x, r.y, r.z);
+  const g = js.grind;
+  if (g) {
+    // along the rail, upright, leaning with the balance; arms out, a balanced crouch, skis across on a slide
+    const d = pointAt(LINES[g.line], g.d).dir;
+    vF.set(d[0], d[1], d[2]);
+    vN.set(0, 1, 0).addScaledVector(vF, -vF.y).normalize();
+    vR.crossVectors(vF, vN);
+    vB.copy(vF).negate();
+    basis.makeBasis(vR, vN, vB);
+    upQ.setFromRotationMatrix(basis);
+    skier.root.quaternion.slerp(upQ, Math.min(1, 20 * dt));
+    lean += (g.bal * 0.5 - lean) * Math.min(1, 14 * dt);
+    compress = Math.max(0, compress - 2.4 * dt);
+    airPose += (0.85 - airPose) * Math.min(1, 8 * dt);
+    skier.pose({ crouch: 0.4 + compress * 0.6, lean, skid: g.across ? 1 : 0, air: airPose, t: clock });
+    return;
+  }
   if (!r.air) {
-    const n = hill.normal(r.x, r.z);
+    const n = (mode === 'freestyle' ? park : hill).normal(r.x, r.z);
     vN.set(n[0], n[1], n[2]);
     vF.set(Math.sin(r.yaw), 0, -Math.cos(r.yaw));
     vF.addScaledVector(vN, -vF.dot(vN)).normalize();
@@ -322,13 +369,23 @@ function frame(now: number) {
     acc += dt;
     while (acc >= STEP) {
       const ev: StepEvents = { takeoff: false, land: 0, hit: 0 };
-      stepRider(r, inp, hill, STEP, ev);
-      if (mode === 'freestyle') collide(r, POSTS, ev);
+      const ge = noGrindEvents();
+      if (js.grind) stepGrind(r, inp, js, STEP, ev, ge);
+      else if (mode === 'freestyle') {
+        // the park: ramps in front of the rails and boxes, lock on when crossing a top, bump off the sides
+        stepRider(r, inp, park, STEP, ev);
+        collide(r, POSTS, ev);
+        if (!tryMount(r, inp, js, ge)) bumpJibs(r, js, ev);
+      } else stepRider(r, inp, hill, STEP, ev);
+      tickJibs(js, STEP);
       if (inp.jump) { inp.jump = false; input.consumeJump(); }
       onEvents(ev);
+      onGrind(ge);
       acc -= STEP;
     }
     snowFx(dt);
+    grindDust(spray, r, js, dt);
+    grindHud.balance(js);
     course(dt);
     $('speed').textContent = String(Math.round(r.v * 3.6));
     // stopped at the very bottom without crossing the finish (it can't really happen, but never get stuck)
@@ -343,7 +400,7 @@ function frame(now: number) {
   }
   gates.update(dt);
   lift.update(clock);
-  spray.update(dt, hill);
+  spray.update(dt, mode === 'freestyle' ? park : hill);
   placeSkier(dt);
   moveCamera(dt);
   tracks.flush(renderer);
