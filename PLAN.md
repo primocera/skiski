@@ -20,7 +20,7 @@ them, and each course gives one to three stars.
 | Controls on a phone | Drag left and right to steer, tap to jump; in the air drag up or down to flip, sideways to spin; a Grab button |
 | Where it runs | First in the browser (phone and PC) to build and test fast; **later a paid phone app** (App Store and Google Play) |
 | Price | **3 EUR** (2.99), paid once, everything included |
-| Rider | A **skier** (two skis, switch riding) |
+| Rider | A **skier** first (two skis, switch riding); a **snowboarder** comes later as a second rider |
 | Grabs | Hold Grab and drag a direction: mute, tail, japan, safety |
 | Rails | **You hold the balance** with small drags left and right; very forgiving on the easy course |
 | Language | English (more can come later) |
@@ -44,6 +44,21 @@ them, and each course gives one to three stars.
 - **Own simple physics**, not a physics engine: an arcade feel is easier to tune by hand, and rails and the half-pipe need special rules anyway. The physics and the scoring are plain functions with unit tests (vitest).
 - **Courses are data** (one JSON file each): a centre line down the hill and the elements placed along it. A new course needs no new code.
 - **Runs at 60 frames a second on a mid-range phone.** Low-poly models, one shadow-casting light, a small shadow map, sharing materials.
+
+## The snow has to feel great
+
+This is the heart of the game: riding should be satisfying on its own, before any trick.
+
+- **Tracks in the snow.** Every ski cuts two grooves that stay behind you, deeper in a hard carve, with a ridge of pushed-up snow beside them. Done with a track map drawn as you ride and used by the snow's shader (dents and shading), so it costs little on a phone.
+- **Spray.** Carving throws a fan of snow off the outside ski: more the harder and faster you turn, lit gold by the sun. Stopping sideways throws a big wall of it.
+- **Powder.** Some fields have deep powder: the skier sinks to the knees, slows a little, and leaves a deep trench and a cloud behind.
+- **Landings.** A burst of snow and a short puff cloud, a small camera shake and a buzz in your hand, bigger for bigger drops. A perfect landing gets a short slow-motion moment.
+- **Crashes.** A tumble that throws snow, small snow chunks that roll down the hill, a body-shaped dent left behind.
+- **Sparkle.** The snow glitters where the low sun hits it, and fine flakes hang in the air.
+- **Feel of speed.** The camera widens and drops a little as you go faster; wind streaks at top speed.
+- **Sound later:** the hiss of carving, the crunch of landings, the scrape of rails.
+
+Step 1 already includes the tracks, the spray and the landing burst, because whether this feels good decides everything else.
 
 ## The gameplay
 
@@ -79,14 +94,14 @@ Title, course select (stars and best score per course), the run (score, combo, h
 
 Each step ends with something you can try on the phone through the link.
 
-1. **Riding feel:** a test hill, the skier, the camera, steering, jumping off one kicker. You judge whether it feels right before anything else is built.
+1. **Riding feel:** a test hill, the skier, the camera, steering, jumping off one kicker, with the tracks, the spray and the landing burst. You judge whether it feels right before anything else is built.
 2. **Tricks and scoring:** spins, flips, grabs, landing quality, combos, the HUD.
 3. **Rails and boxes:** getting on, balance, getting off, points.
 4. **Half-pipe.**
 5. **Collectibles, obstacles and checkpoints.**
 6. **The 3 courses, course select, results and stars.**
-7. **Polish:** snow effects, the look, speed on phones, settings.
-8. **Later:** sound and music, then the app (Capacitor) and the stores.
+7. **Polish:** powder fields, crash chunks, sparkle, the look, speed on phones, settings.
+8. **Later:** sound and music, the snowboarder, then the app (Capacitor) and the stores.
 
 ## What Higgsfield could do for the game
 
