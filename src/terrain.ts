@@ -1,13 +1,28 @@
-// The test hill for step 1: its shape as plain functions (no three.js), so physics and tests can use it.
+// The course: its shape as plain functions (no three.js), so physics and tests can use it.
 // World axes: x across the hill, y up, and downhill is -z. s = -z is the distance down the run.
 
 export const HILL_W = 64;
-export const HILL_L = 380;
+export const HILL_L = 1060;
+/** The snow starts this far above the start, so the camera behind the skier always looks at snow. */
+export const BEHIND = 40;
+/** Where the timed run starts and ends. */
+export const START_S = 8;
+export const FINISH_S = 985;
 
-/** Slope steepness in degrees at points down the run; straight lines between them. */
+/**
+ * Slope steepness in degrees at points down the run; straight lines between them.
+ * Each jump line is a flatter deck (about 13 degrees) with the kickers at its end and a steep landing after it.
+ */
 const SLOPE: [number, number][] = [
-  [0, 5], [12, 12], [25, 20], [105, 20], [118, 14], [133, 14], [136, 25], [172, 24], [182, 18],
-  [250, 17], [258, 13], [272, 13], [275, 27], [318, 26], [335, 8], [350, 2], [380, 2],
+  [0, 5], [15, 12], [35, 19], [105, 20],
+  [112, 13], [130, 13], [133, 25], [168, 24], [178, 18],      // jump line A
+  [255, 17], [262, 19], [330, 19],                             // rollers, the tree glade
+  [338, 13], [356, 13], [359, 26], [398, 25], [408, 18],      // jump line B
+  [490, 18], [497, 16], [555, 16],                             // side hits, whoops
+  [562, 13], [580, 13], [583, 25], [618, 24], [628, 18],      // jump line C
+  [700, 19], [708, 16], [800, 16],                             // open part, the gully
+  [808, 12], [830, 12], [833, 27], [880, 26], [892, 18],      // the big air
+  [960, 15], [975, 8], [995, 3], [1060, 2],                    // rollers, the finish
 ];
 
 function slopeAt(s: number): number {
@@ -42,11 +57,25 @@ function profile(s: number): number {
 /** A kicker: a ramp that curves up (height H at its lip) with a straight drop at the back. */
 export interface Kicker { x: number; s0: number; L: number; H: number; w: number }
 
+// Lips sit 3 m before each landing starts. The first one is the middle kicker of line A.
 export const KICKERS: Kicker[] = [
-  { x: 0, s0: 126, L: 6, H: 1.6, w: 6 },
-  { x: 12, s0: 200, L: 4, H: 0.9, w: 4 },
-  { x: -2, s0: 262, L: 9, H: 2.6, w: 7 },
+  { x: 0, s0: 121, L: 6, H: 1.6, w: 6 },
+  { x: -10, s0: 123, L: 4, H: 0.9, w: 4 },
+  { x: 10, s0: 119, L: 8, H: 2.3, w: 6 },
+  { x: -7, s0: 344, L: 9, H: 2.6, w: 7 },
+  { x: 8, s0: 347, L: 6, H: 1.5, w: 5 },
+  { x: 19, s0: 430, L: 4, H: 1.0, w: 3.5 },
+  { x: -19, s0: 462, L: 4, H: 1.0, w: 3.5 },
+  { x: -11, s0: 572, L: 5, H: 1.2, w: 4 },
+  { x: 0, s0: 570, L: 7, H: 1.9, w: 6 },
+  { x: 11, s0: 572, L: 5, H: 1.2, w: 4 },
+  { x: 0, s0: 816, L: 11, H: 3.3, w: 8 },
+  { x: -13, s0: 822, L: 5, H: 1.1, w: 4 },
+  { x: 13, s0: 822, L: 5, H: 1.1, w: 4 },
 ];
+
+/** Kickers can be taken away (the slalom has none); the terrain stays. */
+export const features = { kickers: true };
 
 export function kickerAdd(k: Kicker, x: number, s: number): number {
   if (Math.abs(x - k.x) > k.w / 2 || s < k.s0 || s > k.s0 + k.L) return 0;
@@ -54,26 +83,41 @@ export function kickerAdd(k: Kicker, x: number, s: number): number {
   return k.H * t * t;
 }
 
+const smooth = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
 /** The snow without kickers. */
 export function baseHeight(x: number, z: number): number {
   const s = -z;
   let y = profile(s);
-  // gentle rolls across the slope, and banks at the sides
+  // gentle rolls across the slope
   y += 0.22 * Math.sin(x * 0.35 + s * 0.05) + 0.15 * Math.sin(x * 0.11 - s * 0.031);
+  // banks at the sides of the run, then the valley sides beyond it
   const side = Math.max(0, Math.abs(x) - 23);
-  y += side * side * 0.12;
-  // rollers in the middle part, for natural little airs
+  y += 0.12 * Math.min(side, 8) ** 2 + Math.max(0, side - 8) * 0.5;
+  // rollers, for natural little airs
   if (s > 185 && s < 245) y += 0.8 * Math.sin((2 * Math.PI * (s - 185)) / 20) * Math.sin((Math.PI * (s - 185)) / 60);
+  // whoops: short, quick bumps to pump through
+  if (s > 497 && s < 555) y += 0.28 * Math.sin((2 * Math.PI * (s - 497)) / 11.6) * Math.sin((Math.PI * (s - 497)) / 58);
+  // the gully: the run dips into a U, so you can carve up the walls
+  const g = smooth(705, 720, s) * (1 - smooth(785, 800, s));
+  if (g > 0) y += g * 0.012 * Math.min(Math.abs(x), 30) ** 2;
+  // rollers before the finish
+  if (s > 900 && s < 958) y += 0.45 * Math.sin((2 * Math.PI * (s - 900)) / 19.3) * Math.sin((Math.PI * (s - 900)) / 58);
   // the end: a soft wall that stops you
-  if (s > 362) y += (s - 362) * (s - 362) * 0.05;
+  if (s > 1040) y += (s - 1040) * (s - 1040) * 0.05;
   return y;
 }
 
 export function height(x: number, z: number): number {
+  const y = baseHeight(x, z);
+  if (!features.kickers) return y;
   const s = -z;
   let add = 0;
-  for (const k of KICKERS) add = Math.max(add, kickerAdd(k, x, s));
-  return baseHeight(x, z) + add;
+  for (const k of KICKERS) if (s >= k.s0 && s <= k.s0 + k.L) add = Math.max(add, kickerAdd(k, x, s));
+  return y + add;
 }
 
 /** Surface normal (unit vector) at x, z. */

@@ -1,16 +1,26 @@
 // Ski tracks: a height map of the whole hill kept on the GPU. Each frame the new bits of track are
 // drawn into it as short strips (a groove with a small ridge of pushed-up snow on each side), and the
 // snow's material reads it as a bump map and a slight tint. Nothing is uploaded from the CPU.
+// The hill is long, so the map is cut into tiles down the hill; each piece of snow reads its own tile.
 import * as THREE from 'three';
-import { HILL_L, HILL_W } from './terrain';
+import { BEHIND, HILL_L, HILL_W } from './terrain';
 
 const MAX_STRIPS = 96;
-const PX_PER_M = 9; // 64 m x 380 m -> 576 x 3420 texels, about 11 cm each
+const PX_PER_M = 9; // about 11 cm a texel
+export const TILE_L = 256; // metres of hill per tile: 576 x 2304 texels
+export const TILE_S0 = -BEHIND; // where the first tile starts
+export const TILE_COUNT = Math.ceil((HILL_L + BEHIND) / TILE_L);
+
+/** Which tile a distance down the hill falls in. */
+export const tileOf = (s: number) => Math.min(TILE_COUNT - 1, Math.max(0, Math.floor((s - TILE_S0) / TILE_L)));
+/** The v coordinate of distance s inside tile i. */
+export const tileV = (i: number, s: number) => (s - (TILE_S0 + i * TILE_L)) / TILE_L;
 
 export class Tracks {
-  readonly target: THREE.WebGLRenderTarget;
+  readonly targets: THREE.WebGLRenderTarget[] = [];
+  private cameras: THREE.OrthographicCamera[] = [];
+  private dirty: boolean[] = [];
   private scene = new THREE.Scene();
-  private camera: THREE.OrthographicCamera;
   private geo = new THREE.BufferGeometry();
   private pos = new Float32Array(MAX_STRIPS * 6 * 3);
   private uv = new Float32Array(MAX_STRIPS * 6 * 2);
@@ -19,10 +29,14 @@ export class Tracks {
   private cleared = false;
 
   constructor() {
-    const w = Math.round(HILL_W * PX_PER_M), h = Math.min(4096, Math.round(HILL_L * PX_PER_M));
-    this.target = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-    // Track space: X = world x, Y = distance down the hill (s = -z). It matches the snow mesh's uv.
-    this.camera = new THREE.OrthographicCamera(-HILL_W / 2, HILL_W / 2, HILL_L, 0, -1, 1);
+    const w = Math.round(HILL_W * PX_PER_M), h = Math.round(TILE_L * PX_PER_M);
+    for (let i = 0; i < TILE_COUNT; i++) {
+      this.targets.push(new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }));
+      // Track space: X = world x, Y = distance down the hill (s = -z). It matches the snow mesh's uv.
+      const s0 = TILE_S0 + i * TILE_L;
+      this.cameras.push(new THREE.OrthographicCamera(-HILL_W / 2, HILL_W / 2, s0 + TILE_L, s0, -1, 1));
+      this.dirty.push(false);
+    }
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     this.geo.setAttribute('uv', new THREE.BufferAttribute(this.uv, 2));
     this.geo.setAttribute('shape', new THREE.BufferAttribute(this.shape, 2));
@@ -62,6 +76,8 @@ export class Tracks {
     const a = [x0 - ex + px, s0 - es + ps], b = [x0 - ex - px, s0 - es - ps];
     const c = [x1 + ex - px, s1 + es - ps], d = [x1 + ex + px, s1 + es + ps];
     const quad = [a, b, c, a, c, d];
+    const lo = Math.min(a[1], b[1], c[1], d[1]), hi = Math.max(a[1], b[1], c[1], d[1]);
+    for (let t = tileOf(lo); t <= tileOf(hi); t++) this.dirty[t] = true;
     const across = [1, -1, -1, 1, -1, 1];
     const base = this.count * 6;
     for (let i = 0; i < 6; i++) {
@@ -83,12 +99,11 @@ export class Tracks {
     if (this.cleared && this.count === 0) return;
     const prevTarget = renderer.getRenderTarget();
     const prevAuto = renderer.autoClear;
-    renderer.setRenderTarget(this.target);
     if (!this.cleared) {
       const prevColor = renderer.getClearColor(new THREE.Color());
       const prevAlpha = renderer.getClearAlpha();
       renderer.setClearColor(new THREE.Color().setRGB(0.5, 0.5, 0.5, THREE.LinearSRGBColorSpace), 1);
-      renderer.clear(true, false, false);
+      for (const t of this.targets) { renderer.setRenderTarget(t); renderer.clear(true, false, false); }
       renderer.setClearColor(prevColor, prevAlpha);
       this.cleared = true;
     }
@@ -96,7 +111,12 @@ export class Tracks {
       this.geo.setDrawRange(0, this.count * 6);
       for (const name of ['position', 'uv', 'shape']) (this.geo.getAttribute(name) as THREE.BufferAttribute).needsUpdate = true;
       renderer.autoClear = false;
-      renderer.render(this.scene, this.camera);
+      for (let i = 0; i < this.targets.length; i++) {
+        if (!this.dirty[i]) continue;
+        renderer.setRenderTarget(this.targets[i]);
+        renderer.render(this.scene, this.cameras[i]);
+        this.dirty[i] = false;
+      }
       this.count = 0;
     }
     renderer.setRenderTarget(prevTarget);
@@ -104,5 +124,5 @@ export class Tracks {
   }
 
   /** Smooth the snow again (a new run). */
-  reset(): void { this.cleared = false; this.count = 0; }
+  reset(): void { this.cleared = false; this.count = 0; this.dirty.fill(false); }
 }

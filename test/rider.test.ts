@@ -7,7 +7,7 @@ const none: RiderInput = { steer: 0, brake: 0, jump: false };
 
 function ride(r: Rider, seconds: number, inp: RiderInput = none, onEvent?: (ev: StepEvents, r: Rider) => void) {
   for (let i = 0; i < seconds / H; i++) {
-    const ev: StepEvents = { takeoff: false, land: 0 };
+    const ev: StepEvents = { takeoff: false, land: 0, hit: 0 };
     stepRider(r, inp, hill, H, ev);
     onEvent?.(ev, r);
   }
@@ -61,7 +61,7 @@ describe('the rider', () => {
   test('a jump leaves the snow', () => {
     const r = newRider(hill);
     ride(r, 2);
-    const ev: StepEvents = { takeoff: false, land: 0 };
+    const ev: StepEvents = { takeoff: false, land: 0, hit: 0 };
     stepRider(r, { steer: 0, brake: 0, jump: true }, hill, H, ev);
     expect(ev.takeoff).toBe(true);
     expect(r.air).toBe(true);

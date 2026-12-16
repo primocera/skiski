@@ -3,10 +3,12 @@
 import * as THREE from 'three';
 import type { Tracks } from './tracks';
 
-export function snowMaterial(tracks: Tracks): THREE.MeshLambertMaterial {
+/** The snow material for one tile of the track map. */
+export function snowMaterial(tracks: Tracks, tile: number): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ color: '#f3f1fc' });
-  const tex = tracks.target.texture;
-  const texel = new THREE.Vector2(1 / tracks.target.width, 1 / tracks.target.height);
+  const target = tracks.targets[tile];
+  const tex = target.texture;
+  const texel = new THREE.Vector2(1 / target.width, 1 / target.height);
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.tracksMap = { value: tex };
     shader.uniforms.tracksTexel = { value: texel };
@@ -32,5 +34,6 @@ export function snowMaterial(tracks: Tracks): THREE.MeshLambertMaterial {
           normal = normalize(normal + (viewMatrix * vec4(tilt, 0.0)).xyz);
         }`);
   };
+  mat.customProgramCacheKey = () => 'snow';
   return mat;
 }

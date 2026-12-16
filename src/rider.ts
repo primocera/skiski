@@ -29,7 +29,14 @@ export interface Rider {
 
 export interface RiderInput { steer: number; brake: number; jump: boolean }
 
-export interface StepEvents { takeoff: boolean; land: number /* impact speed into the snow, 0 = none */ }
+export interface StepEvents {
+  takeoff: boolean;
+  land: number; // impact speed into the snow, 0 = none
+  hit: number;  // speed into a tree or rock, 0 = none
+}
+
+/** A solid thing on the snow: a circle at (x, z) with radius r, from its base up to y = top. */
+export interface Post { x: number; z: number; r: number; top: number }
 
 export function newRider(g: Ground, x = 0, z = -6): Rider {
   return { x, y: g.height(x, z), z, vx: 0, vy: 0, vz: 0, v: 4, yaw: 0, yawRate: 0, brake: 0, air: false, airTime: 0, groundTime: 0 };
@@ -104,5 +111,33 @@ export function stepRider(r: Rider, inp: RiderInput, g: Ground, h: number, ev: S
     r.y = gy;
     r.air = false; r.groundTime = 0;
     ev.land = Math.max(impact, 0.01);
+  }
+}
+
+const BODY = 0.35; // the skier's radius for hitting things
+
+/** Bump off trees and rocks: pushed out, the speed into them mostly lost. Clear them in the air and nothing happens. */
+export function collide(r: Rider, posts: readonly Post[], ev: StepEvents): void {
+  for (const p of posts) {
+    if (Math.abs(p.z - r.z) > p.r + BODY + 0.5) continue;
+    const dx = r.x - p.x, dz = r.z - p.z, d = Math.hypot(dx, dz), min = p.r + BODY;
+    if (d >= min || r.y > p.top) continue;
+    const nx = d > 1e-4 ? dx / d : 1, nz = d > 1e-4 ? dz / d : 0;
+    r.x = p.x + nx * min; r.z = p.z + nz * min;
+    if (r.air) {
+      const vn = r.vx * nx + r.vz * nz;
+      if (vn < 0) { r.vx -= 1.5 * vn * nx; r.vz -= 1.5 * vn * nz; r.vx *= 0.6; r.vz *= 0.6; ev.hit = Math.max(ev.hit, -vn); }
+      continue;
+    }
+    let fx = Math.sin(r.yaw) * r.v, fz = -Math.cos(r.yaw) * r.v;
+    const vn = fx * nx + fz * nz;
+    if (vn >= 0) continue;
+    fx -= 1.4 * vn * nx; fz -= 1.4 * vn * nz;
+    r.v = Math.hypot(fx, fz) * 0.55;
+    // a glancing hit turns you along the side of it; a head-on one leaves you pointing down the hill
+    if (fz < -0.5) r.yaw = clamp(Math.atan2(fx, -fz), -TUNE.MAX_YAW, TUNE.MAX_YAW);
+    else r.yaw = (nx >= 0 ? 1 : -1) * 0.7; // head-on: turned off to the side, so you slide round it
+    r.yawRate = 0;
+    ev.hit = Math.max(ev.hit, -vn);
   }
 }

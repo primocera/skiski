@@ -1,9 +1,13 @@
-// Everything that stays put: sky with a low sun, light, the snow, kickers, trees and far mountains.
+// Everything that stays put: sky with a low sun, light, the snow, kickers, trees, rocks, the start and
+// finish arches and far mountains.
 import * as THREE from 'three';
-import { HILL_L, HILL_W, KICKERS, baseHeight, height, kickerAdd, type Kicker } from './terrain';
+import { BEHIND, FINISH_S, HILL_L, HILL_W, KICKERS, START_S, baseHeight, kickerAdd, type Kicker } from './terrain';
+import { OBSTACLES } from './course';
+import { TILE_COUNT, TILE_L, TILE_S0, tileOf, tileV } from './tracks';
 
 export const SUN_DIR = new THREE.Vector3(-0.62, 0.3, -0.72).normalize();
 export const HORIZON = new THREE.Color('#e9d2d6');
+export const LIFT_X = -44;
 
 const rand = (a: number, b: number) => a + (b - a) * Math.random();
 
@@ -41,35 +45,61 @@ export function buildLights(scene: THREE.Scene): THREE.DirectionalLight {
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.bias = -0.0006;
-  Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 90 });
+  Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 90 });
   scene.add(sun, sun.target);
   return sun;
 }
 
-/** The snow: one mesh over the whole test hill. Its uv matches the track map (u = x, v = distance down). */
-export function buildSnow(material: THREE.Material): THREE.Mesh {
-  // starts 40 m above the start, so the camera behind the skier always looks at snow
-  const BEHIND = 40, len = HILL_L + BEHIND;
-  const geo = new THREE.PlaneGeometry(HILL_W, len, HILL_W, Math.round(len));
-  geo.rotateX(-Math.PI / 2);
-  geo.translate(0, 0, BEHIND - len / 2);
-  const p = geo.attributes.position, uv = geo.attributes.uv;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i);
-    p.setY(i, baseHeight(x, z));
-    uv.setXY(i, (x + HILL_W / 2) / HILL_W, -z / HILL_L);
-  }
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, material);
-  mesh.receiveShadow = true;
-  return mesh;
+/** Grid lines across: 1 m apart on the run, 4 m apart out in the forest. */
+function acrossLines(): number[] {
+  const xs: number[] = [];
+  for (let x = -68; x < -HILL_W / 2; x += 4) xs.push(x);
+  for (let x = -HILL_W / 2; x <= HILL_W / 2; x += 1) xs.push(x);
+  for (let x = HILL_W / 2 + 4; x <= 68; x += 4) xs.push(x);
+  return xs;
 }
 
-export function buildKicker(k: Kicker, snow: THREE.Material): THREE.Group {
+/**
+ * The snow, one piece per track tile. Its uv matches that tile of the track map
+ * (u = across the run, v = distance down the tile); out in the forest u runs past 0..1 and reads the untouched edge.
+ */
+export function buildSnow(materials: THREE.Material[]): THREE.Group {
+  const g = new THREE.Group();
+  const xs = acrossLines();
+  for (let t = 0; t < TILE_COUNT; t++) {
+    const s0 = Math.max(-BEHIND, TILE_S0 + t * TILE_L), s1 = Math.min(HILL_L, TILE_S0 + (t + 1) * TILE_L);
+    if (s1 <= s0) continue;
+    const rows = Math.round(s1 - s0);
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    for (let j = 0; j <= rows; j++) {
+      const s = s0 + ((s1 - s0) * j) / rows;
+      for (const x of xs) {
+        pos.push(x, baseHeight(x, -s), -s);
+        uv.push((x + HILL_W / 2) / HILL_W, tileV(t, s));
+      }
+    }
+    const n = xs.length;
+    for (let j = 0; j < rows; j++) for (let i = 0; i < n - 1; i++) {
+      const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
+      idx.push(a, b, c, b, d, c);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, materials[t]);
+    mesh.receiveShadow = true;
+    g.add(mesh);
+  }
+  return g;
+}
+
+export function buildKicker(k: Kicker, snow: THREE.Material[]): THREE.Group {
   const g = new THREE.Group();
   const v: number[] = [], seg = 14, hw = k.w / 2;
   const z0 = -k.s0, z1 = -(k.s0 + k.L);
-  const top = (x: number, z: number) => [x, height(Math.min(Math.max(x, k.x - hw + 1e-3), k.x + hw - 1e-3), z), z];
+  const top = (x: number, z: number) => [x, baseHeight(x, z) + kickerAdd(k, Math.min(Math.max(x, k.x - hw + 1e-3), k.x + hw - 1e-3), -z), z];
   const bottom = (x: number, z: number) => [x, baseHeight(x, z) - 0.1, z];
   const quad = (a: number[], b: number[], c: number[], d: number[]) => v.push(...a, ...b, ...c, ...a, ...c, ...d);
   const l = k.x - hw, r = k.x + hw;
@@ -84,11 +114,12 @@ export function buildKicker(k: Kicker, snow: THREE.Material): THREE.Group {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
   // same uv as the snow (track map space), so tracks show on the ramp too
+  const tile = tileOf(k.s0 + k.L / 2);
   const uv: number[] = [];
-  for (let i = 0; i < v.length; i += 3) uv.push((v[i] + HILL_W / 2) / HILL_W, -v[i + 2] / HILL_L);
+  for (let i = 0; i < v.length; i += 3) uv.push((v[i] + HILL_W / 2) / HILL_W, tileV(tile, -v[i + 2]));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.computeVertexNormals();
-  const ramp = new THREE.Mesh(geo, snow);
+  const ramp = new THREE.Mesh(geo, snow[tile]);
   ramp.receiveShadow = true;
   ramp.castShadow = true;
   g.add(ramp);
@@ -111,31 +142,120 @@ export function buildKicker(k: Kicker, snow: THREE.Material): THREE.Group {
   return g;
 }
 
-export function buildKickers(snow: THREE.Material): THREE.Group {
+export function buildKickers(snow: THREE.Material[]): THREE.Group {
   const g = new THREE.Group();
   for (const k of KICKERS) g.add(buildKicker(k, snow));
   return g;
 }
 
-/** Pines along both sides of the run, as one instanced mesh. */
-export function buildTrees(): THREE.InstancedMesh {
+function pineGeometry(): THREE.BufferGeometry {
   const geo = new THREE.ConeGeometry(1.5, 4.8, 7);
   geo.translate(0, 2.4, 0);
-  const mat = new THREE.MeshLambertMaterial({ color: '#2b2a5e', flatShading: true });
-  const n = 420;
-  const mesh = new THREE.InstancedMesh(geo, mat, n);
+  return geo;
+}
+const pineMaterial = () => new THREE.MeshLambertMaterial({ color: '#2b2a5e', flatShading: true });
+
+/** The forest on both sides of the run, as one instanced mesh, with a gap for the chairlift. */
+export function buildForest(): THREE.InstancedMesh {
+  const n = 1900;
+  const mesh = new THREE.InstancedMesh(pineGeometry(), pineMaterial(), n);
   const d = new THREE.Object3D();
-  for (let i = 0; i < n; i++) {
+  let i = 0;
+  while (i < n) {
     const side = i % 2 ? 1 : -1;
-    const x = side * rand(25, 31), z = -rand(-10, HILL_L + 10), s = rand(0.7, 1.8);
+    const x = side * rand(25.5, 66), z = -rand(-BEHIND + 2, HILL_L + 10);
+    if (Math.abs(x - LIFT_X) < 5) continue;
+    // fewer trees right at the edge of the run, so you can see out
+    if (Math.abs(x) < 29 && Math.random() < 0.4) continue;
+    const s = rand(0.7, 1.9);
     d.position.set(x, baseHeight(x, z) - 0.3, z);
     d.scale.set(s, s * rand(0.85, 1.3), s);
     d.rotation.y = rand(0, 6);
     d.updateMatrix();
-    mesh.setMatrixAt(i, d.matrix);
+    mesh.setMatrixAt(i++, d.matrix);
   }
   mesh.castShadow = true;
   return mesh;
+}
+
+/** The trees and rocks you can hit (they are in the course data, so the physics knows them). */
+export function buildObstacles(): THREE.Group {
+  const g = new THREE.Group();
+  const trees = OBSTACLES.filter((o) => o.kind === 'tree'), rocks = OBSTACLES.filter((o) => o.kind === 'rock');
+  const d = new THREE.Object3D();
+  const pines = new THREE.InstancedMesh(pineGeometry(), pineMaterial(), trees.length);
+  trees.forEach((t, i) => {
+    d.position.set(t.x, baseHeight(t.x, -t.s) - 0.3, -t.s);
+    const s = t.h / 4.5;
+    d.scale.set(s, s, s);
+    d.rotation.set(0, (i * 2.4) % 6, 0);
+    d.updateMatrix();
+    pines.setMatrixAt(i, d.matrix);
+  });
+  pines.castShadow = true;
+  const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+  const rockMesh = new THREE.InstancedMesh(rockGeo, new THREE.MeshLambertMaterial({ color: '#77719f', flatShading: true }), rocks.length);
+  const capMesh = new THREE.InstancedMesh(rockGeo, new THREE.MeshLambertMaterial({ color: '#f6f3ff', flatShading: true }), rocks.length);
+  rocks.forEach((r, i) => {
+    const y = baseHeight(r.x, -r.s);
+    d.position.set(r.x, y + r.h * 0.35, -r.s);
+    d.scale.set(r.r * 1.05, r.h * 0.7, r.r * 0.95);
+    d.rotation.set(0.3 * (i % 3), i * 1.7, 0.2);
+    d.updateMatrix();
+    rockMesh.setMatrixAt(i, d.matrix);
+    // a cap of snow on top
+    d.position.y = y + r.h * 0.62;
+    d.scale.set(r.r * 0.85, r.h * 0.28, r.r * 0.75);
+    d.updateMatrix();
+    capMesh.setMatrixAt(i, d.matrix);
+  });
+  rockMesh.castShadow = capMesh.castShadow = true;
+  rockMesh.receiveShadow = true;
+  g.add(pines, rockMesh, capMesh);
+  return g;
+}
+
+function bannerTexture(text: string, bg: string, fg: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 128;
+  const x = c.getContext('2d')!;
+  x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = fg; x.font = '800 84px Rubik, system-ui, sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(text, c.width / 2, c.height / 2 + 4);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** An arch over the run: two posts and a banner. */
+function arch(s: number, halfW: number, text: string, bg: string): THREE.Group {
+  const g = new THREE.Group();
+  const post = new THREE.MeshLambertMaterial({ color: '#2b2858' });
+  const z = -s, h = 7;
+  for (const side of [-1, 1]) {
+    const x = side * halfW, y = baseHeight(x, z);
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.35, h + 0.6, 0.35), post);
+    p.position.set(x, y + (h + 0.6) / 2, z);
+    p.castShadow = true;
+    g.add(p);
+  }
+  const y = Math.max(baseHeight(-halfW, z), baseHeight(halfW, z)) + h;
+  const tex = bannerTexture(text, bg, '#fbf7ff');
+  const face = new THREE.MeshBasicMaterial({ map: tex });
+  const side = new THREE.MeshLambertMaterial({ color: bg });
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 + 0.6, 1.2, 0.25), [side, side, side, side, face, face]);
+  banner.position.set(0, y, z);
+  banner.castShadow = true;
+  g.add(banner);
+  return g;
+}
+
+export function buildArches(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(arch(START_S, 9, 'KICKER RUN', '#ff6f9f'), arch(FINISH_S, 15, 'FINISH', '#5b4fc4'));
+  return g;
 }
 
 /** Far mountains in a ring; the group follows the camera so they stay on the horizon. */

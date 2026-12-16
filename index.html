@@ -15,7 +15,11 @@
 <div id="loading">Loading the mountain...</div>
 
 <div id="hud" hidden>
-  <div class="speed"><b id="speed">0</b> km/h</div>
+  <div class="stats">
+    <div class="stat"><b id="time">0.00</b></div>
+    <div class="stat small" id="count-box"><b id="count">0</b> <span id="count-label">flakes</span></div>
+    <div class="stat small"><b id="speed">0</b> km/h</div>
+  </div>
   <button id="restart" type="button">Restart</button>
 </div>
 <div id="hint" hidden>Drag left and right to carve. Drag down to skid to a stop. Tap to jump.</div>
@@ -23,22 +27,29 @@
 <div class="panel" id="start" hidden>
   <div class="card">
     <h1>Kicker <b>Run</b></h1>
-    <p>Step 1: the riding feel. Carve, skid, hit the kickers and watch the snow.</p>
+    <p>A long run at sunset. Pick how you want to ride it.</p>
     <div class="how">
       <div><strong>Drag sideways</strong>Carve left and right</div>
       <div><strong>Drag down</strong>Skid to a stop</div>
       <div><strong>Tap</strong>Jump</div>
       <div><strong>Keyboard</strong>Arrows and Space</div>
     </div>
-    <button class="go" id="go" type="button">Ride</button>
+    <div class="modes">
+      <button class="go" id="go-free" type="button">Freestyle<small>Kickers, trees and snowflakes</small></button>
+      <button class="go alt" id="go-slalom" type="button">Slalom<small>Gates against the clock</small></button>
+    </div>
   </div>
 </div>
 
 <div class="panel" id="end" hidden>
   <div class="card">
-    <h1>Bottom</h1>
-    <p>That was the whole test hill. Ride it again?</p>
-    <button class="go" id="again" type="button">Ride again</button>
+    <h1 id="end-title">Finish</h1>
+    <div class="result" id="end-time">0.00</div>
+    <p id="end-detail"></p>
+    <div class="modes">
+      <button class="go" id="again" type="button">Ride again</button>
+      <button class="go alt" id="menu" type="button">Menu</button>
+    </div>
   </div>
 </div>
 
