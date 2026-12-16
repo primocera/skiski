@@ -15,7 +15,7 @@ import { Input } from './input';
 import { TRICK, crashProgress, describe, newTricks, stepTricks, trickPose, trickRiderInput, type Grab, type TrickEvents, type TrickInput } from './tricks';
 import { Score } from './score';
 import { Chairlift, Gates, Tokens, liftTowers } from './props';
-import { HORIZON, LIP, SUN_DIR, buildArches, buildForest, buildKickers, buildLights, buildMountains, buildObstacles, buildPipe, buildSky, buildSnow } from './world';
+import { HORIZON, LIP, SUN_DIR, buildArches, buildForest, buildKickers, buildLights, buildMountains, buildObstacles, buildPipe, buildSky, buildSnow, buildFarSnow } from './world';
 import { Town, townColliders } from './town';
 import { lampSpots } from './night';
 import { Atmosphere } from './atmosphere';
@@ -24,6 +24,7 @@ import { addFlakes, lifetime, newlyUnlocked } from './gear';
 import { LINES, bumpJibs, grindPoints, newJibState, noGrindEvents, park, pointAt, stepGrind, tickJibs, tryMount, type GrindEvents } from './rails';
 import { buildJibs } from './jibs';
 import { GrindHud, grindBurst, grindDust } from './grindview';
+import { Perf, QUALITY, fogCut, startPixelRatio } from './perf';
 
 type Mode = 'freestyle' | 'slalom';
 
@@ -34,12 +35,13 @@ const MISS_PENALTY = 3;
 
 // ---- renderer and scene ----
 const canvas = $('game') as HTMLCanvasElement;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-const pixelRatio = Math.min(devicePixelRatio || 1, 2);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: QUALITY !== 'low', powerPreference: 'high-performance' });
+const pixelRatio = startPixelRatio();
 renderer.setPixelRatio(pixelRatio);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
+const perf = new Perf(renderer, scene);
 scene.fog = new THREE.Fog(HORIZON, 70, 320);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 700);
 let baseFov = 62;
@@ -68,7 +70,9 @@ const gates = new Gates();
 const lift = new Chairlift();
 scene.add(tokens.mesh, gates.group, lift.group);
 const mountains = buildMountains();
-scene.add(mountains);
+const farSnow = buildFarSnow(fogCut);
+scene.add(mountains, farSnow);
+perf.setup(sun, [sky, mountains, farSnow]);
 const spray = new Spray(pixelRatio);
 scene.add(spray.points);
 const skier = new Skier();
@@ -606,7 +610,7 @@ function moveCamera(dt: number) {
 const STEP = 1 / 120;
 let last = performance.now(), acc = 0;
 function frame(now: number) {
-  const dt = Math.min(1 / 30, (now - last) / 1000);
+  const dt = Math.min(1 / 30, (now - last) / 1000), gap = now - last, t0 = performance.now();
   last = now;
   clock += dt;
   if (playing) {
@@ -672,18 +676,19 @@ function frame(now: number) {
     const ev: StepEvents = { takeoff: false, land: 0, hit: 0 };
     stepRider(r, { steer: 0, brake: 0, jump: false }, hill, dt, ev);
     if (-r.z > 110) r = newRider(hill);
-    if (mode === 'freestyle') tokens.update(dt, clock, 1e6, 0, 1e6);
+    if (mode === 'freestyle') tokens.update(dt, clock, r.x, -1e6, r.z); // spin the near ones, take none
     tricks = newTricks();
   }
   gates.update(dt);
-  lift.update(clock);
+  lift.update(clock, r.z, 400);
   town.update(clock, atmos.night ? 1 : 0);
   spray.update(dt, mode === 'freestyle' ? park : hill, atmos.wind);
   placeSkier(dt);
   moveCamera(dt);
   atmos.update(dt, camera, r.x, r.z, r.y - hill.height(r.x, r.z));
   tracks.flush(renderer);
-  renderer.render(scene, camera);
+  perf.render(camera);
+  perf.frame(gap, performance.now() - t0);
   requestAnimationFrame(frame);
 }
 setMode('freestyle');

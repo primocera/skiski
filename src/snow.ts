@@ -20,11 +20,13 @@ export function snowMaterial(tracks: Tracks, tile: number): THREE.MeshLambertMat
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vTrackUv;\nuniform sampler2D tracksMap;\nuniform vec2 tracksTexel;\nuniform float tracksStrength;')
       .replace('#include <map_fragment>', `#include <map_fragment>
+        // off the track map (out in the wild) the snow is untouched: one read for the tint, no bumps
+        bool onTracks = all(greaterThanEqual(vTrackUv, vec2(0.0))) && all(lessThanEqual(vTrackUv, vec2(1.0)));
         float trackH = texture2D(tracksMap, vTrackUv).r;
         diffuseColor.rgb *= mix(vec3(0.80, 0.82, 0.97), vec3(1.0), smoothstep(0.30, 0.5, trackH));
         diffuseColor.rgb *= 1.0 + 0.06 * smoothstep(0.5, 0.62, trackH);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        {
+        if (onTracks) {
           float hL = texture2D(tracksMap, vTrackUv - vec2(tracksTexel.x, 0.0)).r;
           float hR = texture2D(tracksMap, vTrackUv + vec2(tracksTexel.x, 0.0)).r;
           float hD = texture2D(tracksMap, vTrackUv - vec2(0.0, tracksTexel.y)).r;
