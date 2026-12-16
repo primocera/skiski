@@ -12,7 +12,10 @@ import { Spray } from './spray';
 import { Skier } from './skier';
 import { Input } from './input';
 import { Chairlift, Gates, Tokens } from './props';
-import { HORIZON, SUN_DIR, buildArches, buildForest, buildKickers, buildLights, buildMountains, buildObstacles, buildSky, buildSnow } from './world';
+import { HORIZON, LIP, SUN_DIR, buildArches, buildForest, buildKickers, buildLights, buildMountains, buildObstacles, buildSky, buildSnow } from './world';
+import { Atmosphere } from './atmosphere';
+import { Picker } from './picker';
+import { addFlakes, lifetime, newlyUnlocked } from './gear';
 
 type Mode = 'freestyle' | 'slalom';
 
@@ -59,6 +62,10 @@ const spray = new Spray(pixelRatio);
 scene.add(spray.points);
 const skier = new Skier();
 scene.add(skier.root);
+// weather, night and neon skis
+const atmos = new Atmosphere({ scene, sky, sun, mountains, skier, spray, tokens: tokens.mesh, lip: LIP, pixelRatio });
+const picker = new Picker($('gear'), (s) => atmos.setSkis(s));
+let flakesAtStart = lifetime(localStorage);
 
 const POSTS: Post[] = OBSTACLES.map((o) => ({ x: o.x, z: -o.s, r: o.r, top: baseHeight(o.x, -o.s) + o.h }));
 
@@ -92,6 +99,8 @@ const bestKey = () => `kicker-run-best-${mode}`;
 
 function start(m: Mode = mode) {
   setMode(m);
+  atmos.startRun();
+  flakesAtStart = lifetime(localStorage);
   // ?at=300 starts that far down the run (for testing)
   const at = Number(new URLSearchParams(location.search).get('at')) || 0;
   r = newRider(hill, 0, at ? -at : -6);
@@ -115,7 +124,7 @@ function start(m: Mode = mode) {
 $('go-free').addEventListener('click', () => start('freestyle'));
 $('go-slalom').addEventListener('click', () => start('slalom'));
 $('again').addEventListener('click', () => start());
-$('menu').addEventListener('click', () => { playing = false; input.enabled = false; $('end').hidden = true; $('hud').hidden = true; $('start').hidden = false; r = newRider(hill); });
+$('menu').addEventListener('click', () => { atmos.menu(); picker.refresh(); playing = false; input.enabled = false; $('end').hidden = true; $('hud').hidden = true; $('start').hidden = false; r = newRider(hill); });
 $('restart').addEventListener('click', () => start());
 
 function finish() {
@@ -129,6 +138,9 @@ function finish() {
   $('end-detail').textContent = mode === 'freestyle'
     ? `${tokens.count} of ${tokens.total} snowflakes${best ? '' : ` · best ${fmt(prev)}`}`
     : `${missed ? `${missed} missed gate${missed > 1 ? 's' : ''} (+${missed * MISS_PENALTY} s)` : 'Every gate, clean'}${best ? '' : ` · best ${fmt(prev)}`}`;
+  const fresh = newlyUnlocked(flakesAtStart, lifetime(localStorage));
+  $('end-unlock').hidden = !fresh.length;
+  $('end-unlock').textContent = `New skis unlocked! ${fresh.map((f) => f.name).join(', ')}`;
 }
 
 const buzz = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* not allowed */ } };
@@ -245,6 +257,13 @@ function course(dt: number) {
         const a = rand(0, Math.PI * 2), b = rand(-1, 1), sp = rand(1.5, 3.5);
         spray.emit(got.x, got.y, got.z, Math.cos(a) * sp * Math.sqrt(1 - b * b), b * sp + 1, Math.sin(a) * sp * Math.sqrt(1 - b * b), rand(0.05, 0.11), rand(0.4, 0.8));
       }
+      const total = addFlakes(localStorage), fresh = newlyUnlocked(total - 1, total);
+      if (fresh.length) {
+        const hint = $('hint');
+        hint.textContent = `New skis unlocked: ${fresh[0].name}! Pick them on the menu.`;
+        hint.hidden = false; hint.style.opacity = '1';
+        setTimeout(() => { hint.style.opacity = '0'; }, 3500);
+      }
       $('count').textContent = `${tokens.count}/${tokens.total}`;
       flashCount();
       buzz(12);
@@ -343,9 +362,10 @@ function frame(now: number) {
   }
   gates.update(dt);
   lift.update(clock);
-  spray.update(dt, hill);
+  spray.update(dt, hill, atmos.wind);
   placeSkier(dt);
   moveCamera(dt);
+  atmos.update(dt, camera, r.x, r.z, r.y - hill.height(r.x, r.z));
   tracks.flush(renderer);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);

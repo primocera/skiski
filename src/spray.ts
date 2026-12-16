@@ -64,7 +64,8 @@ export class Spray {
     this.alpha[i] = 1;
   }
 
-  update(dt: number, ground: Ground): void {
+  /** `wind` (m/s) pushes the grains a little and the puffs a lot. */
+  update(dt: number, ground: Ground, wind: { x: number; z: number } = { x: 0, z: 0 }): void {
     for (let i = 0; i < MAX; i++) {
       if (this.alpha[i] <= 0) continue;
       this.age[i] += dt;
@@ -72,7 +73,10 @@ export class Spray {
       if (t >= 1) { this.alpha[i] = 0; this.size[i] = 0; continue; }
       const puff = this.grow[i] > 0;
       const d = Math.exp(-this.drag[i] * dt);
-      this.vel[i * 3] *= d; this.vel[i * 3 + 2] *= d;
+      // drag pulls towards the wind, not towards still air
+      const wk = puff ? 1 : 0.45;
+      this.vel[i * 3] = wind.x * wk + (this.vel[i * 3] - wind.x * wk) * d;
+      this.vel[i * 3 + 2] = wind.z * wk + (this.vel[i * 3 + 2] - wind.z * wk) * d;
       this.vel[i * 3 + 1] = this.vel[i * 3 + 1] * d - (puff ? 0.6 : 9) * dt;
       this.pos[i * 3] += this.vel[i * 3] * dt;
       this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt;

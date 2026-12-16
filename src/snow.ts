@@ -2,6 +2,7 @@
 // ridges (its own normal tilt, so it looks the same near and far) and a cool tint in the grooves.
 import * as THREE from 'three';
 import type { Tracks } from './tracks';
+import { patchSnowGlow } from './night';
 
 /** The snow material for one tile of the track map. */
 export function snowMaterial(tracks: Tracks, tile: number): THREE.MeshLambertMaterial {
@@ -33,6 +34,8 @@ export function snowMaterial(tracks: Tracks, tile: number): THREE.MeshLambertMat
           vec3 tilt = vec3(-g.x, 0.0, g.y);
           normal = normalize(normal + (viewMatrix * vec4(tilt, 0.0)).xyz);
         }`);
+    // lamp light and the neon ski glow at night
+    patchSnowGlow(shader);
   };
   mat.customProgramCacheKey = () => 'snow';
   return mat;

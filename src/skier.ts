@@ -15,7 +15,9 @@ export interface Pose {
 export class Skier {
   readonly root = new THREE.Group();   // on the snow, follows the slope and heading
   private body = new THREE.Group();    // leans into turns
-  private skis = new THREE.Group();
+  readonly skis = new THREE.Group();
+  /** The skis' own material, so they can take a colour (see neon.ts). */
+  readonly skiMaterial = new THREE.MeshLambertMaterial({ color: '#1d1a36' });
   private legs: { hip: THREE.Group; knee: THREE.Group }[] = [];
   private torso = new THREE.Group();
   private arms: THREE.Group[] = [];
@@ -29,9 +31,9 @@ export class Skier {
     this.root.add(this.body);
     this.body.add(this.skis);
     for (const s of [-1, 1]) {
-      const ski = cast(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.03, 1.72), dark));
+      const ski = cast(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.03, 1.72), this.skiMaterial));
       ski.position.set(s * 0.13, 0.03, 0);
-      const tip = cast(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.03, 0.24), dark));
+      const tip = cast(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.03, 0.24), this.skiMaterial));
       tip.position.set(0, 0.05, -0.92); tip.rotation.x = 0.5;
       const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.032, 0.4), jacket);
       stripe.position.set(0, 0.001, 0.45);

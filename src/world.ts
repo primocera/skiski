@@ -10,6 +10,8 @@ export const HORIZON = new THREE.Color('#e9d2d6');
 export const LIFT_X = -44;
 
 const rand = (a: number, b: number) => a + (b - a) * Math.random();
+/** The kicker lips and flags (one material, so they can glow at night). */
+export const LIP = new THREE.MeshLambertMaterial({ color: '#ff8fb4' });
 
 export function buildSky(): THREE.Mesh {
   return new THREE.Mesh(
@@ -21,9 +23,17 @@ export function buildSky(): THREE.Mesh {
         mid: { value: new THREE.Color('#6d64b0') },
         horizon: { value: HORIZON },
         sun: { value: SUN_DIR },
+        // weather and night (set by atmosphere.ts)
+        moon: { value: new THREE.Vector3(0, 1, 0) },
+        haze: { value: HORIZON.clone() },
+        sunAmt: { value: 1 },
+        night: { value: 0 },
+        overcast: { value: 0 },
       },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; uniform vec3 sun; varying vec3 vDir;
+        uniform vec3 moon; uniform vec3 haze; uniform float sunAmt; uniform float night; uniform float overcast;
+        float hash3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         void main(){
           vec3 d = normalize(vDir);
           float h = d.y;
@@ -31,7 +41,20 @@ export function buildSky(): THREE.Mesh {
           c = mix(c, top, smoothstep(0.3, 0.8, h));
           c = mix(c, horizon * 0.92, smoothstep(0.0, -0.2, h));
           float s = max(dot(d, sun), 0.0);
-          c += vec3(1.0, 0.82, 0.58) * (pow(s, 900.0) * 3.0 + pow(s, 16.0) * 0.45);
+          c += vec3(1.0, 0.82, 0.58) * (pow(s, 900.0) * 3.0 + pow(s, 16.0) * 0.45) * sunAmt;
+          // night: stars and the moon, hidden by cloud
+          float openSky = night * (1.0 - smoothstep(0.15, 0.6, overcast));
+          if (openSky > 0.0) {
+            vec3 q = d * 150.0;
+            float sh = hash3(floor(q));
+            float star = step(0.992, sh) * smoothstep(0.45, 0.1, length(fract(q) - 0.5)) * (sh - 0.992) * 160.0;
+            c += vec3(0.85, 0.9, 1.0) * star * smoothstep(0.03, 0.2, h) * openSky;
+            float m = max(dot(d, moon), 0.0);
+            c += vec3(0.55, 0.62, 0.9) * (pow(m, 400.0) * 0.5 + pow(m, 14.0) * 0.12) * openSky;
+            c = mix(c, vec3(1.0, 0.98, 0.92), smoothstep(0.99955, 0.9997, m) * openSky);
+          }
+          // cloud and fog: the sky goes flat towards the fog colour
+          c = mix(c, haze, overcast * mix(1.0, 0.82, smoothstep(0.05, 0.8, h)));
           gl_FragColor = vec4(c, 1.0);
           #include <colorspace_fragment>
         }`,
@@ -124,7 +147,7 @@ export function buildKicker(k: Kicker, snow: THREE.Material[]): THREE.Group {
   ramp.castShadow = true;
   g.add(ramp);
 
-  const pink = new THREE.MeshLambertMaterial({ color: '#ff8fb4' });
+  const pink = LIP;
   const pole = new THREE.MeshLambertMaterial({ color: '#2b2858' });
   const lipY = baseHeight(k.x, zl) + kickerAdd(k, k.x, k.s0 + k.L - 1e-3);
   const lip = new THREE.Mesh(new THREE.BoxGeometry(k.w, 0.05, 0.16), pink);
