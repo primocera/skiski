@@ -20,6 +20,10 @@ them, and each course gives one to three stars.
 | Controls on a phone | Drag left and right to steer, tap to jump; in the air drag up or down to flip, sideways to spin; a Grab button |
 | Where it runs | First in the browser (phone and PC) to build and test fast; **later a paid phone app** (App Store and Google Play) |
 | Price | **3 EUR** (2.99), paid once, everything included |
+| Rider | A **skier** (two skis, switch riding) |
+| Grabs | Hold Grab and drag a direction: mute, tail, japan, safety |
+| Rails | **You hold the balance** with small drags left and right; very forgiving on the easy course |
+| Language | English (more can come later) |
 | Folder | `C:\Users\primo\ski-game`, its own git repository |
 | Extras (sound, leaderboard, characters, replay) | Later. Higgsfield ideas below |
 
@@ -52,8 +56,8 @@ them, and each course gives one to three stars.
 | --- | --- | --- |
 | Spins 180 to 1440 | Drag sideways in the air | 180 a half turn, more for bigger spins |
 | Backflip, front flip, double | Drag up or down in the air | 600 a flip |
-| Grabs | Hold Grab; let go before landing | 450 a second |
-| Rails and boxes | Land on one: hold balance with small drags left and right | Points every metre |
+| Grabs | Hold Grab and drag a direction (mute, tail, japan, safety); let go before landing | 450 a second |
+| Rails and boxes | Land on one and hold the balance yourself with small drags left and right | Points every metre |
 | Half-pipe | Ride up the wall, trick in the air, land back on the wall | Same tricks, half-pipe bonus |
 | Switch | Land backwards | x1.2 |
 
@@ -97,8 +101,4 @@ Higgsfield is connected to this Claude account. Each item costs credits, so I ch
 
 ## Open questions for you
 
-1. **Name** of the game?
-2. **Grabs:** one button for one grab, or Grab plus a drag direction for several grabs (mute, tail, japan, ...)?
-3. **Rails:** do you hold balance yourself (harder, more skill), or does the skier balance by himself (easier)?
-4. **Languages:** English only, or Slovenian too?
-5. **Skier:** a skier or a snowboarder? (A snowboarder changes the tricks a little: no "switch" with two skis, other grab names.)
+1. **Name** of the game? ("Kicker Run" until then.)
