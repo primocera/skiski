@@ -19,9 +19,12 @@
     <div class="stat"><b id="time">0.00</b></div>
     <div class="stat small" id="count-box"><b id="count">0</b> <span id="count-label">flakes</span></div>
     <div class="stat small"><b id="speed">0</b> km/h</div>
+    <div class="stat small" id="score-box"><b id="score">0</b> pts</div>
     <div class="stat tiny" id="weather"></div>
   </div>
   <button id="restart" type="button">Restart</button>
+  <div id="trick" hidden><div id="trick-name"></div><div id="trick-pts"></div><div id="trick-combo"></div></div>
+  <button id="grab" type="button" aria-label="Grab">Grab</button>
 </div>
 <div id="hint" hidden>Drag left and right to carve. Drag down to skid to a stop. Tap to jump.</div>
 
@@ -33,7 +36,9 @@
       <div><strong>Drag sideways</strong>Carve left and right</div>
       <div><strong>Drag down</strong>Skid to a stop</div>
       <div><strong>Tap</strong>Jump</div>
-      <div><strong>Keyboard</strong>Arrows and Space</div>
+      <div><strong>In the air</strong>Drag to spin and flip, hold Grab</div>
+      <div><strong>Swipe up</strong>Turn round, ride switch</div>
+      <div><strong>Keyboard</strong>Arrows, Space, G to grab</div>
     </div>
     <div class="gear" id="gear"></div>
     <div class="modes">
@@ -48,6 +53,7 @@
     <h1 id="end-title">Finish</h1>
     <div class="result" id="end-time">0.00</div>
     <p id="end-detail"></p>
+    <p id="end-score" hidden></p>
     <p class="unlock" id="end-unlock" hidden></p>
     <div class="modes">
       <button class="go" id="again" type="button">Ride again</button>

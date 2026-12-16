@@ -1,8 +1,13 @@
 // The skier: a small low-poly rig. Knees bend with a two-bone solve, the body leans into turns,
-// crouches to soak up landings, and the skis swing sideways for a skid stop.
+// crouches to soak up landings, and the skis swing sideways for a skid stop. For tricks the whole
+// body turns about its middle (spins, flips, corks), the hands reach for the skis in a grab, and
+// in a crash the limbs flop on springs, the body rolls and the skis come off.
 import * as THREE from 'three';
+import type { Grab } from './tricks';
 
 const THIGH = 0.46, SHIN = 0.46;
+const MID = 0.9; // the body turns about this height in the air
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export interface Pose {
   crouch: number;  // 0 standing .. 1 deep
@@ -10,10 +15,19 @@ export interface Pose {
   skid: number;    // 0..1, skis turned across for a stop
   air: number;     // 0..1, arms up a little for balance in the air
   t: number;       // time, for small idle movement
+  grab?: number;   // 0..1, a grab blending in
+  grabKind?: Grab;
+  twist?: number;  // -1..1, the upper body wound up for a spin
+  press?: number;  // -1..1, tail press .. nose press (blend)
+  crash?: number;  // 0..1 through a crash, 0 = not crashing
 }
+
+/** A limb angle on a spring, for the crash flop. */
+interface Flop { a: number; v: number }
 
 export class Skier {
   readonly root = new THREE.Group();   // on the snow, follows the slope and heading
+  private spinner = new THREE.Group(); // turns for tricks, about the body's middle
   private body = new THREE.Group();    // leans into turns
   readonly skis = new THREE.Group();
   /** The skis' own material, so they can take a colour (see neon.ts). */
@@ -22,13 +36,29 @@ export class Skier {
   private torso = new THREE.Group();
   private arms: THREE.Group[] = [];
   readonly skiTips: THREE.Object3D[] = [];
+  private skiMeshes: THREE.Mesh[] = [];
+  private skiHome: { p: THREE.Vector3; q: THREE.Quaternion }[] = [];
+  private skiVel: THREE.Vector3[] = [];
+  private skiSpin: THREE.Vector3[] = [];
+  private skisOff = false;
+  private flop: Flop[] = Array.from({ length: 10 }, () => ({ a: 0, v: 0 }));
+  private lastT = 0;
+  private lastCrash = 0;
+  private qa = new THREE.Quaternion();
+  private qb = new THREE.Quaternion();
+  private va = new THREE.Vector3();
+  private static X = new THREE.Vector3(1, 0, 0);
+  private static Y = new THREE.Vector3(0, 1, 0);
 
   constructor() {
     const M = (c: string) => new THREE.MeshLambertMaterial({ color: c });
     const dark = M('#1d1a36'), pants = M('#3b3570'), jacket = M('#ff8fb4'), gold = M('#f4dcae'), white = M('#f7f3ff');
     const cast = <T extends THREE.Mesh>(m: T) => { m.castShadow = true; return m; };
 
-    this.root.add(this.body);
+    this.root.add(this.spinner);
+    this.spinner.position.y = MID;
+    this.spinner.add(this.body);
+    this.body.position.y = -MID;
     this.body.add(this.skis);
     for (const s of [-1, 1]) {
       const ski = cast(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.03, 1.72), this.skiMaterial));
@@ -39,6 +69,10 @@ export class Skier {
       stripe.position.set(0, 0.001, 0.45);
       ski.add(tip, stripe);
       this.skis.add(ski);
+      this.skiMeshes.push(ski);
+      this.skiHome.push({ p: ski.position.clone(), q: ski.quaternion.clone() });
+      this.skiVel.push(new THREE.Vector3());
+      this.skiSpin.push(new THREE.Vector3());
       const boot = cast(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.17, 0.3), white));
       boot.position.set(s * 0.13, 0.13, 0.02);
       this.skis.add(boot);
@@ -83,18 +117,138 @@ export class Skier {
   }
 
   pose(p: Pose): void {
-    const hipY = 0.98 - 0.38 * p.crouch;
-    const th = Math.acos(Math.min(1, Math.max(0, (hipY - 0.14) / (THIGH + SHIN))));
-    for (const l of this.legs) { l.hip.position.y = hipY; l.hip.rotation.x = th; l.knee.rotation.x = -2 * th; }
+    const dt = clamp(p.t - this.lastT, 0, 0.05);
+    this.lastT = p.t;
+    const g = p.grab ?? 0, kind = p.grabKind ?? 'mute', crash = p.crash ?? 0, press = p.press ?? 0;
+    const f = this.updateFlop(dt, crash);
+    // a grab pulls the knees up: the skis come up under you
+    const tuck = g * (kind === 'japan' ? 0.38 : 0.3);
+    const crouch = clamp(p.crouch + g * 0.55 + (crash ? 0.45 : 0), 0, 1);
+    const hipY = 0.98 - 0.38 * crouch;
+    const th = Math.acos(clamp((hipY - 0.14 - tuck) / (THIGH + SHIN), 0, 1));
+    this.legs.forEach((l, i) => {
+      l.hip.position.y = hipY; l.hip.rotation.x = th + f[6 + i]; l.knee.rotation.x = -2 * th + f[8 + i];
+    });
+    this.skis.position.y = tuck;
+    const torsoPitch = -(0.22 + 0.55 * crouch) - press * 0.25 + f[4];
     this.torso.position.y = hipY - 0.02;
-    this.torso.rotation.x = -(0.22 + 0.55 * p.crouch);
+    this.torso.rotation.x = torsoPitch;
     this.body.rotation.z = -p.lean;
     // skid: skis (and hips) turn across, the upper body keeps facing down the hill
     this.body.rotation.y = p.skid * 1.15;
-    this.torso.rotation.y = -p.skid * 0.9;
+    this.torso.rotation.y = -p.skid * 0.9 - (p.twist ?? 0) * 0.75 + f[5];
+    // skis in a grab: tips up for a tail, crossed for a japan, a little tipped for the rest
+    this.skis.rotation.x = g * (kind === 'tail' ? 0.35 : kind === 'mute' ? -0.12 : 0.05);
+    const cross = g * (kind === 'japan' ? 0.42 : 0);
+    if (!this.skisOff) { this.skiMeshes[0].rotation.y = cross; this.skiMeshes[1].rotation.y = -cross; }
+
     const swing = Math.sin(p.t * 2.1) * 0.04;
     const up = p.air * 0.7;
     this.arms[0].rotation.set(0.5 - up * 0.3 + swing, 0, -0.32 - up);
     this.arms[1].rotation.set(0.5 - up * 0.3 - swing, 0, 0.32 + up);
+    if (g > 0.01) this.grabArms(g, kind, hipY, torsoPitch, tuck);
+    if (crash) {
+      // flung out, flopping
+      this.arms[0].rotation.set(1.2 + f[0], 0, -1.3 + f[1]);
+      this.arms[1].rotation.set(1.2 + f[2], 0, 1.3 + f[3]);
+    }
+    this.updateSkis(dt, crash);
+  }
+
+  /** Point an arm (index 0 left, 1 right) at a spot on the skis, blended in by g. */
+  private reach(i: number, g: number, tx: number, ty: number, tz: number, hipY: number, pitch: number): void {
+    const arm = this.arms[i];
+    // the shoulder in body space
+    const sx = (i ? 1 : -1) * 0.24, sy = hipY - 0.02 + 0.52 * Math.cos(pitch), sz = 0.52 * Math.sin(pitch);
+    // the direction to the target, turned into the torso's frame (undo its pitch)
+    const dx = tx - sx, dy = ty - sy, dz = tz - sz, l = Math.hypot(dx, dy, dz) || 1;
+    const c = Math.cos(-pitch), s = Math.sin(-pitch);
+    const ux = dx / l, uy = (dy * c - dz * s) / l, uz = (dy * s + dz * c) / l;
+    // the arm hangs along -y: rotate z for the sideways part, then x for forward and back
+    const rz = Math.asin(clamp(ux, -1, 1)), rx = Math.atan2(-uz, -uy);
+    arm.rotation.x += (rx - arm.rotation.x) * g;
+    arm.rotation.z += (rz - arm.rotation.z) * g;
+  }
+
+  private grabArms(g: number, kind: Grab, hipY: number, pitch: number, tuck: number): void {
+    const top = tuck + 0.08;
+    const free = (i: number) => { // the other arm out for style
+      const a = this.arms[i], sgn = i ? 1 : -1;
+      a.rotation.x += (0.2 - a.rotation.x) * g;
+      a.rotation.z += (sgn * 1.25 - a.rotation.z) * g;
+    };
+    if (kind === 'mute') { this.reach(0, g, 0.13, top, -0.42, hipY, pitch); free(1); }      // left hand, right ski, in front
+    else if (kind === 'safety') { this.reach(1, g, 0.2, top, 0.05, hipY, pitch); free(0); } // right hand, right ski, under the foot
+    else if (kind === 'tail') { this.reach(1, g, 0.16, top + 0.15, 0.62, hipY, pitch); free(0); } // right hand to the tail
+    else { this.reach(1, g, -0.06, top, -0.38, hipY, pitch); free(0); }                     // japan: right hand, left ski
+  }
+
+  /** Limb springs: kicked when the crash starts and at each roll, loose while it lasts, tight after. */
+  private updateFlop(dt: number, crash: number): number[] {
+    const kick = (s: number) => { for (const fl of this.flop) fl.v += (Math.random() * 2 - 1) * s; };
+    if (crash && !this.lastCrash) kick(14);
+    else if (crash && Math.floor(crash * 4) !== Math.floor(this.lastCrash * 4) && crash < 0.65) kick(8);
+    this.lastCrash = crash;
+    const k = crash && crash < 0.7 ? 35 : 180, c = crash && crash < 0.7 ? 4 : 22;
+    for (const fl of this.flop) {
+      fl.v += (-k * fl.a - c * fl.v) * dt;
+      fl.a = clamp(fl.a + fl.v * dt, -1.6, 1.6);
+    }
+    return this.flop.map((fl) => fl.a);
+  }
+
+  /** In a crash the skis pop off and tumble beside you; when you get up they click back on. */
+  private updateSkis(dt: number, crash: number): void {
+    if (crash > 0 && crash < 0.72 && !this.skisOff) {
+      this.skisOff = true;
+      this.skiMeshes.forEach((m, i) => {
+        this.root.attach(m);
+        const sgn = i ? 1 : -1;
+        this.skiVel[i].set(sgn * (1.2 + Math.random()), 2.5 + Math.random() * 1.5, -1 - Math.random() * 2);
+        this.skiSpin[i].set(Math.random() * 10 - 5, Math.random() * 12 - 6, Math.random() * 8 - 4);
+      });
+    }
+    if (!this.skisOff) return;
+    if (crash > 0 && crash < 0.72) {
+      // tumbling in the root's frame, which sits on the slope: y = 0 is the snow
+      this.skiMeshes.forEach((m, i) => {
+        const v = this.skiVel[i], w = this.skiSpin[i];
+        v.y -= 9 * dt;
+        m.position.addScaledVector(v, dt);
+        if (m.position.y < 0.05) { m.position.y = 0.05; v.y = Math.abs(v.y) * 0.3; v.x *= 0.7; v.z *= 0.7; w.multiplyScalar(0.6); }
+        m.rotateX(w.x * dt); m.rotateY(w.y * dt); m.rotateZ(w.z * dt);
+      });
+      return;
+    }
+    // back on: ease home under the feet
+    this.skiMeshes.forEach((m, i) => {
+      if (m.parent !== this.skis) this.skis.attach(m);
+      const h = this.skiHome[i], k = crash ? Math.min(1, 14 * dt) : 1;
+      m.position.lerp(h.p, k);
+      m.quaternion.slerp(h.q, k);
+    });
+    if (!crash) this.skisOff = false;
+  }
+
+  /**
+   * Turn the body for tricks: yaw (right +), flip (back +) about the body's own sideways axis,
+   * tilt (the cork) about the heading's sideways axis, and a forward roll for a crash tumble.
+   * On the snow the body is lifted so no part of it sinks in.
+   */
+  setTrick(yaw: number, flip: number, tilt: number, roll: number, mid: number, grounded: boolean): void {
+    const q = this.spinner.quaternion;
+    q.setFromAxisAngle(Skier.X, tilt - roll);
+    q.multiply(this.qa.setFromAxisAngle(Skier.Y, -yaw));
+    q.multiply(this.qb.setFromAxisAngle(Skier.X, flip));
+    this.spinner.position.set(0, mid, 0);
+    this.body.position.y = -mid;
+    if (!grounded) return;
+    let low = 0;
+    const pts = this.skisOff ? [[0, 0.1, 0.3], [0, 0.1, -0.3], [0, 1.1, 0], [0, 0.6, 0.4]] : [[0, 0, 0.92], [0, 0, -0.92], [0, 1.1, 0]];
+    for (const [x, y, z] of pts) {
+      this.va.set(x, y - mid, z).applyQuaternion(q);
+      low = Math.min(low, this.va.y + mid);
+    }
+    this.spinner.position.y = mid - low;
   }
 }
