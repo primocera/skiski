@@ -48,10 +48,21 @@ export class Perf {
     }
   }
 
-  /** The sun (its shadows go on the lowest step) and what is drawn past the fog. */
-  setup(sun: THREE.DirectionalLight, far: THREE.Object3D[]): void {
+  /**
+   * The sun (its shadows go on the lowest step), what is drawn past the fog, and things that stay put
+   * whose parts are never culled (sprites moved in the shader): they get a bounding sphere with some
+   * room to spare, so they are skipped past the fog like everything else.
+   */
+  setup(sun: THREE.DirectionalLight, far: THREE.Object3D[], still: THREE.Object3D[] = []): void {
     this.sun = sun;
     for (const o of far) o.traverse((c) => c.layers.set(FAR_LAYER));
+    for (const o of still) o.traverse((c) => {
+      const g = (c as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+      if (c.frustumCulled || !g?.getAttribute('position') || (c as THREE.InstancedMesh).isInstancedMesh) return;
+      g.computeBoundingSphere();
+      g.boundingSphere!.radius += 12;
+      c.frustumCulled = true;
+    });
     this.scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(FAR_LAYER); });
     this.renderer.autoClear = false;
     this.renderer.info.autoReset = false;

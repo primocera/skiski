@@ -74,7 +74,7 @@ scene.add(tokens.mesh, gates.group, lift.group);
 const mountains = buildMountains();
 const farSnow = buildFarSnow(fogCut);
 scene.add(mountains, farSnow);
-perf.setup(sun, [sky, mountains, farSnow]);
+perf.setup(sun, [sky, mountains, farSnow], [town.group]);
 const spray = new Spray(pixelRatio);
 scene.add(spray.points);
 const skier = new Skier();
