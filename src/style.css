@@ -29,7 +29,8 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; t
 .stat b { font-size: 34px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
 .stat.small b { font-size: 22px; }
 #count-box b { color: var(--gold); }
-#count-box.pop { animation: pop 0.35s ease-out; transform-origin: left center; }
+#score-box b { color: var(--pink); }
+#count-box.pop, #score-box.pop { animation: pop 0.35s ease-out; transform-origin: left center; }
 @keyframes pop { 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
 #restart {
   pointer-events: auto; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line);
@@ -64,3 +65,27 @@ h1 b { color: var(--pink); }
 .go.alt { background: #8f86ff; color: #14102e; }
 .result { margin-top: 6px; font-size: 44px; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
 button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+/* Tricks: the name of the trick in the middle at the top, and the Grab button under the right thumb. */
+#trick {
+  position: fixed; left: 0; right: 0; top: calc(108px + env(safe-area-inset-top)); text-align: center;
+  padding: 0 16px; pointer-events: none; text-shadow: 0 2px 12px rgba(29, 25, 64, 0.75);
+  animation: trick-in 0.25s ease-out;
+}
+#trick-name { font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; }
+#trick-pts { margin-top: 2px; font-size: 18px; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
+#trick-combo { margin-top: 2px; font-size: 15px; font-weight: 700; color: var(--pink); font-variant-numeric: tabular-nums; }
+#trick-pts:empty, #trick-combo:empty { display: none; }
+#trick.live #trick-name { opacity: 0.85; }
+#trick.sketchy #trick-pts { color: var(--muted); }
+#trick.crash #trick-name { color: var(--pink); }
+#trick.bank #trick-pts { font-size: 26px; }
+@keyframes trick-in { from { transform: scale(0.85); opacity: 0; } }
+#grab {
+  position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom));
+  width: 76px; height: 76px; border-radius: 50%; border: 2px solid var(--line); pointer-events: auto; touch-action: none;
+  background: rgba(18, 15, 38, 0.4); color: var(--ink); font: 700 15px/1 var(--font); cursor: pointer;
+  opacity: 0.45; transition: opacity 0.15s, background 0.15s;
+}
+#grab.air { opacity: 1; background: rgba(255, 143, 180, 0.35); border-color: var(--pink); }
+#grab:active { background: rgba(255, 143, 180, 0.6); }

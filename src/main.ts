@@ -11,6 +11,8 @@ import { snowMaterial } from './snow';
 import { Spray } from './spray';
 import { Skier } from './skier';
 import { Input } from './input';
+import { TRICK, crashProgress, describe, newTricks, stepTricks, trickPose, trickRiderInput, type Grab, type TrickEvents, type TrickInput } from './tricks';
+import { Score } from './score';
 import { Chairlift, Gates, Tokens } from './props';
 import { HORIZON, SUN_DIR, buildArches, buildForest, buildKickers, buildLights, buildMountains, buildObstacles, buildSky, buildSnow } from './world';
 
@@ -64,7 +66,12 @@ const POSTS: Post[] = OBSTACLES.map((o) => ({ x: o.x, z: -o.s, r: o.r, top: base
 
 // ---- state ----
 const input = new Input(canvas);
+input.bindGrab($('grab'));
 const inp: RiderInput = { steer: 0, brake: 0, jump: false };
+const raw: RiderInput = { steer: 0, brake: 0, jump: false }; // as read, before the tricks change it
+const tin: TrickInput = { x: 0, y: 0, grab: false, grabDir: 'mute', pivot: false };
+let tricks = newTricks();
+const score = new Score();
 let mode: Mode = 'freestyle';
 let r = newRider(hill);
 let playing = false;
@@ -82,6 +89,7 @@ function setMode(m: Mode) {
   kickers.visible = obstacles.visible = tokens.mesh.visible = free;
   gates.group.visible = !free;
   $('count-label').textContent = free ? 'flakes' : 'missed';
+  $('score-box').hidden = !free;
 }
 
 const fmt = (t: number) => {
@@ -89,6 +97,7 @@ const fmt = (t: number) => {
   return (m ? `${m}:${s < 10 ? '0' : ''}` : '') + s.toFixed(2);
 };
 const bestKey = () => `kicker-run-best-${mode}`;
+const bestScoreKey = () => `kicker-run-best-score-${mode}`;
 
 function start(m: Mode = mode) {
   setMode(m);
@@ -98,6 +107,7 @@ function start(m: Mode = mode) {
   if (at) r.v = 15;
   tracks.reset(); spray.clear(); tokens.reset(); gates.reset();
   compress = 0; lean = 0; shake = 0; airPose = 0;
+  tricks = newTricks(); score.reset(); popUntil = 0; $('trick').hidden = true; $('score').textContent = '0';
   runTime = 0; timing = false; finished = false; missed = 0; nextGate = 0; lastS = -r.z; lastX = r.x;
   for (const l of lastSki) l.ok = false;
   camPos.set(r.x, r.y + 4, r.z + 7); camLook.set(r.x, r.y, r.z - 6);
@@ -107,7 +117,7 @@ function start(m: Mode = mode) {
   $('time').textContent = '0.00';
   const hint = $('hint');
   hint.textContent = mode === 'freestyle'
-    ? 'Drag left and right to carve. Tap to jump. Grab the gold snowflakes.'
+    ? 'Drag to carve, tap to jump. In the air drag to spin and flip, hold Grab to grab.'
     : 'Pass between every pair of poles. A missed gate adds 3 seconds.';
   hint.hidden = false; hint.style.opacity = '1';
   setTimeout(() => { hint.style.opacity = '0'; }, 6000);
@@ -120,6 +130,7 @@ $('restart').addEventListener('click', () => start());
 
 function finish() {
   finished = true; timing = false; finishedAt = clock;
+  if (score.chain.length) score.bank();
   const total = runTime + (mode === 'slalom' ? missed * MISS_PENALTY : 0);
   const prev = Number(localStorage.getItem(bestKey()) || 0);
   const best = !prev || total < prev;
@@ -129,6 +140,16 @@ function finish() {
   $('end-detail').textContent = mode === 'freestyle'
     ? `${tokens.count} of ${tokens.total} snowflakes${best ? '' : ` · best ${fmt(prev)}`}`
     : `${missed ? `${missed} missed gate${missed > 1 ? 's' : ''} (+${missed * MISS_PENALTY} s)` : 'Every gate, clean'}${best ? '' : ` · best ${fmt(prev)}`}`;
+  // the trick score, best kept per mode like the time (slalom tricks do not score)
+  const es = $('end-score');
+  es.hidden = mode !== 'freestyle';
+  if (mode === 'freestyle') {
+    const prevScore = Number(localStorage.getItem(bestScoreKey()) || 0);
+    if (score.total > prevScore) localStorage.setItem(bestScoreKey(), String(score.total));
+    es.textContent = score.total > prevScore && score.total > 0
+      ? `${pts(score.total)} points · new best score!`
+      : `${pts(score.total)} points${prevScore ? ` · best ${pts(prevScore)}` : ''}`;
+  }
 }
 
 const buzz = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* not allowed */ } };
@@ -223,6 +244,99 @@ function snowFx(dt: number) {
   }
 }
 
+// ---- tricks: the snow they throw, the popup and the score ----
+const pts = (n: number) => Math.round(n).toLocaleString('en-US');
+let popUntil = 0, popKey = '';
+function popup(name: string, line: string, combo: string, kind: string, hold: number) {
+  const key = name + line + combo + kind;
+  popUntil = hold ? clock + hold : Infinity;
+  if (key === popKey) return;
+  popKey = key;
+  const el = $('trick');
+  el.hidden = false;
+  el.className = kind;
+  $('trick-name').textContent = name;
+  $('trick-pts').textContent = line;
+  $('trick-combo').textContent = combo;
+}
+const comboLine = () => (score.chain.length > 1 ? `x${score.multiplier} combo · ${pts(score.comboValue)}` : '');
+
+function burst(n: number, up: number, out: number) {
+  for (let k = 0; k < n; k++) {
+    const a = rand(0, Math.PI * 2), sp = rand(1, out);
+    spray.emit(r.x, r.y + rand(0.05, 0.6), r.z, Math.cos(a) * sp, rand(1, up), Math.sin(a) * sp, rand(0.05, 0.14), rand(0.5, 1.1));
+  }
+  for (let k = 0; k < n / 8; k++) {
+    const a = rand(0, Math.PI * 2), sp = rand(0.5, 1.5);
+    spray.emit(r.x + Math.cos(a) * 0.5, r.y + 0.3, r.z + Math.sin(a) * 0.5, Math.cos(a) * sp, rand(0.3, 1), Math.sin(a) * sp, rand(0.7, 1.1), rand(1.2, 2), 3, 1.5);
+  }
+}
+
+function onTricks(tev: TrickEvents) {
+  const free = mode === 'freestyle';
+  const l = tev.landing;
+  if (l) {
+    input.reanchor(); // a drag held for a spin does not turn into a hard carve on the snow
+    if (l.result === 'crash') {
+      burst(220, 4.5, 4.5);
+      shake = 1; compress = 1;
+      buzz(120);
+      const lost = free ? score.crash() : 0;
+      popup('Crash', lost ? `${pts(lost)} lost` : l.name ? `${l.name} not landed` : '', '', 'crash', 1.6);
+    } else if (l.name) {
+      if (free) score.addTrick(l.name, l.points);
+      const label = l.perfect ? 'Perfect' : l.result === 'clean' ? 'Clean' : 'Sketchy';
+      popup(l.name, free ? `${label} +${pts(l.points)}` : label, free ? comboLine() : '', l.result, 0);
+    }
+  }
+  if (tev.butter) {
+    if (free) score.addTrick(tev.butter.name, tev.butter.points);
+    popup(tev.butter.name, free ? `+${pts(tev.butter.points)}` : '', free ? comboLine() : '', 'clean', 0);
+  }
+  if (tev.pivot) {
+    // the tails swing round and throw a fan of snow
+    const rx = Math.cos(r.yaw), rz = Math.sin(r.yaw), fx = Math.sin(r.yaw), fz = -Math.cos(r.yaw);
+    for (let k = 0; k < 60; k++) {
+      const side = Math.random() < 0.5 ? -1 : 1, sp = rand(1.5, 4);
+      spray.emit(r.x - fx * 0.5, r.y + 0.05, r.z - fz * 0.5, rx * side * sp + fx * r.v * 0.5, rand(1, 3), rz * side * sp + fz * r.v * 0.5, rand(0.05, 0.12), rand(0.5, 1));
+    }
+    buzz(10);
+  }
+}
+
+function trickFx(dt: number) {
+  const c = crashProgress(tricks);
+  // rolling down the slope: snow thrown up at every turn
+  if (c > 0 && c < 0.62) {
+    let n = 160 * dt;
+    while (n > 0) { if (n < 1 && Math.random() > n) break; n--; burst(1, 2.5, 2.5); }
+  }
+  // a butter scrubs snow off the skis
+  if (tricks.press && !r.air && Math.random() < dt * 30) {
+    spray.emit(r.x, r.y + 0.05, r.z, rand(-1.5, 1.5) + Math.sin(r.yaw) * r.v * 0.4, rand(0.8, 2), rand(-1.5, 1.5) - Math.cos(r.yaw) * r.v * 0.4, rand(0.05, 0.1), rand(0.4, 0.8));
+  }
+  // the popup: the trick being built in the air, then what landed; the combo banks after a while
+  const free = mode === 'freestyle';
+  if (r.air && tricks.crash <= 0) {
+    const d = describe(tricks, r.airTime);
+    if (d.name) popup(d.name, free ? pts(d.points) : '', free ? comboLine() : '', 'live', 0);
+  }
+  if (free) {
+    const n = score.chain.length, last = n ? score.chain[n - 1].name : '';
+    const banked = score.update(dt, !r.air && !tricks.press && tricks.crash <= 0);
+    if (banked) {
+      popup(n > 1 ? `${n} trick combo` : last, `+${pts(banked)}`, '', 'bank', 1.4);
+      $('score').textContent = pts(score.total);
+      const el = $('score-box');
+      el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+    } else if (score.chain.length && !r.air) popUntil = Infinity;
+    else if (!score.chain.length && popUntil === Infinity && !r.air) popUntil = clock + 1.4;
+  } else if (popUntil === Infinity && !r.air) popUntil = clock + 1.6;
+  if (clock > popUntil && !$('trick').hidden) { $('trick').hidden = true; popKey = ''; }
+  const g = $('grab');
+  if (g.classList.contains('air') !== r.air) g.classList.toggle('air', r.air);
+}
+
 // ---- the run: clock, gates, snowflakes ----
 function course(dt: number) {
   const s = -r.z;
@@ -276,8 +390,45 @@ function placeSkier(dt: number) {
   compress = Math.max(0, compress - 2.4 * dt);
   airPose += ((r.air ? 1 : 0) - airPose) * Math.min(1, 6 * dt);
   const tuck = clamp((r.v - 12) / 10, 0, 1) * 0.22;
-  skier.pose({ crouch: clamp(0.18 + tuck + compress * 0.8 + r.brake * 0.25 + airPose * 0.2, 0, 1), lean, skid: r.brake, air: airPose, t: clock });
+  // tricks: the body turns about its middle; riding switch the model faces back, so the lean flips
+  const tp = trickPose(tricks, r.air);
+  if (forced) { tp.yaw += forced.yaw; tp.flip += forced.flip; tp.tilt += forced.tilt; }
+  const c = forced?.crash ?? crashProgress(tricks);
+  let roll = 0, mid = 0.9;
+  if (c > 0) {
+    // two rolls down the slope, a moment face down, then up again
+    const a = Math.min(1, c / 0.62), b = clamp((c - 0.62) / 0.38, 0, 1);
+    roll = c < 0.62 ? 4.5 * Math.PI * (1 - (1 - a) * (1 - a)) : 0.5 * Math.PI * (1 - b * b * (3 - 2 * b));
+    mid = 0.9 - 0.5 * (1 - b * b);
+    tp.yaw += Math.sin(c * 11) * 0.5 * (1 - b);
+  }
+  const wob = tricks.wobble > 0 ? Math.sin(clock * 24) * 0.3 * (tricks.wobble / TRICK.WOBBLE_TIME) : 0;
+  const press = forced?.press ?? tricks.press * tricks.pressAmt;
+  skier.setTrick(tp.yaw, tp.flip - press * 0.22, tp.tilt, roll, mid, !r.air && !forced?.air);
+  const g = forced?.grab ?? tricks.grabAmt;
+  skier.pose({
+    crouch: clamp(0.18 + tuck + compress * 0.8 + r.brake * 0.25 + airPose * 0.2, 0, 1),
+    lean: (lean + wob) * (r.air ? 1 : Math.cos(tp.yaw)), skid: r.brake, air: airPose, t: clock,
+    grab: g, grabKind: forced?.kind ?? tricks.grab ?? lastGrab, twist: tricks.wind,
+    press, crash: c,
+  });
+  if (tricks.grab) lastGrab = tricks.grab;
 }
+let lastGrab: Grab = 'mute';
+// ?pose=mute (tail, japan, safety, spin, cork, flip, switch, press, crash) holds a pose, for screenshots
+interface Forced { grab?: number; kind?: Grab; yaw: number; flip: number; tilt: number; press?: number; crash?: number; air?: boolean }
+const forced: Forced | null = (() => {
+  const k = new URLSearchParams(location.search).get('pose');
+  const f: Forced = { yaw: 0, flip: 0, tilt: 0, air: true };
+  if (k === 'mute' || k === 'tail' || k === 'japan' || k === 'safety') return { ...f, grab: 1, kind: k };
+  if (k === 'spin') return { ...f, yaw: Math.PI / 2 };
+  if (k === 'cork') return { ...f, yaw: Math.PI / 2, tilt: TRICK.CORK_TILT };
+  if (k === 'flip') return { ...f, flip: Math.PI / 2 };
+  if (k === 'switch') return { ...f, yaw: Math.PI, air: false };
+  if (k === 'press') return { ...f, press: 1, air: false };
+  if (k === 'crash') return { ...f, crash: 0.3, air: false };
+  return null;
+})();
 
 // ---- camera ----
 const camPos = new THREE.Vector3(0, 4, 8), camLook = new THREE.Vector3();
@@ -318,17 +469,24 @@ function frame(now: number) {
   last = now;
   clock += dt;
   if (playing) {
-    input.read(inp);
+    input.read(raw);
+    input.readTricks(tin);
     acc += dt;
     while (acc >= STEP) {
       const ev: StepEvents = { takeoff: false, land: 0, hit: 0 };
+      inp.steer = raw.steer; inp.brake = raw.brake; inp.jump = raw.jump;
+      trickRiderInput(tricks, inp);
       stepRider(r, inp, hill, STEP, ev);
       if (mode === 'freestyle') collide(r, POSTS, ev);
-      if (inp.jump) { inp.jump = false; input.consumeJump(); }
+      if (raw.jump) { raw.jump = false; input.consumeJump(); }
+      const tev = stepTricks(tricks, r, tin, STEP, ev);
+      if (tin.pivot) { tin.pivot = false; input.consumePivot(); }
       onEvents(ev);
+      onTricks(tev);
       acc -= STEP;
     }
     snowFx(dt);
+    trickFx(dt);
     course(dt);
     $('speed').textContent = String(Math.round(r.v * 3.6));
     // stopped at the very bottom without crossing the finish (it can't really happen, but never get stuck)
@@ -340,6 +498,7 @@ function frame(now: number) {
     stepRider(r, { steer: 0, brake: 0, jump: false }, hill, dt, ev);
     if (-r.z > 110) r = newRider(hill);
     if (mode === 'freestyle') tokens.update(dt, clock, 1e6, 0, 1e6);
+    tricks = newTricks();
   }
   gates.update(dt);
   lift.update(clock);
