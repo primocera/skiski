@@ -18,7 +18,8 @@ them, and each course gives one to three stars.
 | On the courses | Kickers, rails and boxes, a half-pipe, things to collect, obstacles |
 | Look | Low-poly at sunset: flat faces, gold-to-purple sky, white snow, a pink skier |
 | Controls on a phone | Drag left and right to steer, tap to jump; in the air drag up or down to flip, sideways to spin; a Grab button |
-| Where it runs | First in the browser (phone and PC) to build and test fast; **later a paid phone app** (App Store and Google Play, a few euros) |
+| Where it runs | First in the browser (phone and PC) to build and test fast; **later a paid phone app** (App Store and Google Play) |
+| Price | **3 EUR** (2.99), paid once, everything included |
 | Folder | `C:\Users\primo\ski-game`, its own git repository |
 | Extras (sound, leaderboard, characters, replay) | Later. Higgsfield ideas below |
 
@@ -99,6 +100,5 @@ Higgsfield is connected to this Claude account. Each item costs credits, so I ch
 1. **Name** of the game?
 2. **Grabs:** one button for one grab, or Grab plus a drag direction for several grabs (mute, tail, japan, ...)?
 3. **Rails:** do you hold balance yourself (harder, more skill), or does the skier balance by himself (easier)?
-4. **Price:** around 2.99 EUR? Or free with one course and the rest bought inside the app?
-5. **Languages:** English only, or Slovenian too?
-6. **Skier:** a skier or a snowboarder? (A snowboarder changes the tricks a little: no "switch" with two skis, other grab names.)
+4. **Languages:** English only, or Slovenian too?
+5. **Skier:** a skier or a snowboarder? (A snowboarder changes the tricks a little: no "switch" with two skis, other grab names.)
