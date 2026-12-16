@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1d1940">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<title>Kicker Run</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap">
+</head>
+<body>
+<canvas id="game" aria-label="Kicker Run"></canvas>
+<div id="loading">Loading the mountain...</div>
+
+<div id="hud" hidden>
+  <div class="speed"><b id="speed">0</b> km/h</div>
+  <button id="restart" type="button">Restart</button>
+</div>
+<div id="hint" hidden>Drag left and right to carve. Drag down to skid to a stop. Tap to jump.</div>
+
+<div class="panel" id="start" hidden>
+  <div class="card">
+    <h1>Kicker <b>Run</b></h1>
+    <p>Step 1: the riding feel. Carve, skid, hit the kickers and watch the snow.</p>
+    <div class="how">
+      <div><strong>Drag sideways</strong>Carve left and right</div>
+      <div><strong>Drag down</strong>Skid to a stop</div>
+      <div><strong>Tap</strong>Jump</div>
+      <div><strong>Keyboard</strong>Arrows and Space</div>
+    </div>
+    <button class="go" id="go" type="button">Ride</button>
+  </div>
+</div>
+
+<div class="panel" id="end" hidden>
+  <div class="card">
+    <h1>Bottom</h1>
+    <p>That was the whole test hill. Ride it again?</p>
+    <button class="go" id="again" type="button">Ride again</button>
+  </div>
+</div>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
