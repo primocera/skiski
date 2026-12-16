@@ -10,7 +10,7 @@ export interface Token { x: number; s: number; up: number }
 /** A slalom gate: pass between its two poles. */
 export interface Gate { x: number; s: number; w: number; red: boolean }
 
-function seeded(seed: number) {
+export function seeded(seed: number) {
   let a = seed >>> 0;
   return (lo = 0, hi = 1) => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -156,25 +156,46 @@ function buildForest(): Obstacle[] {
 }
 export const FOREST = buildForest();
 
-// ---- the town: a street of chalets down to a square with a big tree ----
-export interface House { x: number; s: number; hx: number; hs: number; wall: number; roof: number; color: number; side: number }
+// ---- the town: a street of chalets down to a square with a big tree, a market and a rink, a church at the end ----
+export interface House {
+  x: number; s: number; hx: number; hs: number; wall: number; roof: number; color: number; side: number;
+  row: number;       // 0 along the street, 1 behind
+  balcony: boolean;  // a balcony on the end facing the street (tall front-row houses)
+  chimney: number;   // which roof slope has a chimney: -1, 1, or 0 for none
+}
 export const STREET = 12;           // half width of the street
-export const SQUARE = { s0: 1948, s1: 1992, half: 24 };
-export const TOWN_TREE = { x: 0, s: 1970, r: 2.4, h: 13 };
+export const SQUARE = { s0: 1946, s1: 2008, half: 24 };
+export const TOWN_TREE = { x: 0, s: 1960, r: 2.4, h: 13 };
+/** The ice rink in the lower half of the square, with a gap in the boards at each end. */
+export const RINK = { x: 0, s: 1992, hx: 8, hs: 6, gap: 2.5 };
+/** The church closes the street at the bottom; its tower stands in front of the nave, facing up the street. */
+export const CHURCH = { x: 0, s: 2062, hx: 5.5, hs: 9, wall: 6.5, roof: 4.5, tower: 1.8, towerH: 15 };
+export const CHURCH_TOWER_S = CHURCH.s - CHURCH.hs - CHURCH.tower + 0.3;
+/** The chairlift's bottom station, at the lift's x, up a lane off the top of the street on the left. */
+export const LIFT_BASE = { s: 1890, hx: 4, hs: 5.5, wheel: 3.3, lane: 2.5 };
 
 function buildTown(): House[] {
   const rnd = seeded(1225);
   const out: House[] = [];
+  // no houses on the lift station, its yard, or the lane to it
+  const keep = [
+    { x: LIFT_X, s: LIFT_BASE.s, hx: LIFT_BASE.hx + 4, hs: LIFT_BASE.hs + 3 },
+    { x: (LIFT_X - STREET) / 2, s: LIFT_BASE.s, hx: (STREET - LIFT_X) / 2, hs: LIFT_BASE.lane + 1 },
+  ];
   for (const side of [-1, 1]) {
     // the front row along the street, then a second row behind
     for (const row of [0, 1]) {
-      let s = TOWN_S0 + 14 + row * 6;
+      let s = 1884 + row * 6; // below the finish arch
       while (s < TOWN_S1 - 6) {
         const hs = rnd(3.4, 5), hx = rnd(3.6, 5.4);
         const inSquare = s + 2 * hs > SQUARE.s0 && s < SQUARE.s1;
         const edge = (inSquare ? SQUARE.half : STREET) + row * 17;
-        if (row === 0 || rnd() < 0.75) {
-          out.push({ x: side * (edge + hx + rnd(0.5, 2)), s: s + hs, hx, hs, wall: rnd(3.6, 5.5), roof: rnd(2.2, 3.4), color: Math.floor(rnd(0, 5)), side });
+        const x = side * (edge + hx + rnd(0.5, 2)), wall = rnd(3.6, 5.5), roof = rnd(2.2, 3.4), color = Math.floor(rnd(0, 5));
+        const balcony = rnd() < 0.75, chimney = rnd() < 0.65 ? (rnd() < 0.5 ? -1 : 1) : 0, room = rnd() < 0.75;
+        const hit = keep.find((k) => Math.abs(k.x - x) < k.hx + hx && Math.abs(k.s - (s + hs)) < k.hs + hs);
+        if (hit) { s = hit.s + hit.hs + 0.5; continue; }
+        if (row === 0 || room) {
+          out.push({ x, s: s + hs, hx, hs, wall, roof, color, side, row, balcony: balcony && row === 0 && wall > 4.6, chimney });
         }
         s += 2 * hs + rnd(2.5, 6);
       }

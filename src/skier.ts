@@ -17,11 +17,15 @@ export interface Pose {
   t: number;       // time, for small idle movement
   grab?: number;   // 0..1, a grab blending in
   grabKind?: Grab;
+  tweak?: number;  // 0..1, how far the grab is tweaked (grows the longer it is held)
   twist?: number;  // -1..1, the upper body wound up for a spin
   press?: number;  // -1..1, tail press .. nose press (blend)
   crash?: number;  // 0..1 through a crash, 0 = not crashing
-  walk?: { phase: number; amt: number }; // on foot: the stride (radians) and how much of a stride (0..1)
+  walk?: Walk;     // on foot
 }
+
+/** On foot: the stride (radians), how much of a stride (0..1), how much of a run and how deep the snow (0..1). */
+export interface Walk { phase: number; amt: number; run?: number; deep?: number }
 
 /** A limb angle on a spring, for the crash flop. */
 interface Flop { a: number; v: number }
@@ -126,23 +130,28 @@ export class Skier {
     this.body.add(this.torso);
   }
 
-  /** On foot: legs stride, arms swing, skis on the back. */
-  private walkPose(w: { phase: number; amt: number }, t: number): void {
+  /** On foot: legs stride, arms swing, skis on the back; a run leans in, deep snow lifts the knees. */
+  private walkPose(w: Walk, crouch: number, t: number): void {
     this.skis.visible = false;
     this.carried.visible = true;
-    const hipY = 0.96;
+    const run = w.run ?? 0, deep = w.deep ?? 0, amt = w.amt;
+    // a crouch bends the knees with the feet kept under the hips (taking the skis off, putting them on)
+    const c = clamp(crouch, 0, 1) * 0.95;
+    const hipY = 0.96 - 2 * THIGH * (1 - Math.cos(c)) - Math.abs(Math.cos(w.phase)) * 0.03 * amt * (1 + run);
     this.legs.forEach((l, i) => {
-      const a = Math.sin(w.phase + i * Math.PI);
+      const ph = w.phase + i * Math.PI, a = Math.sin(ph);
+      const lift = Math.max(0, Math.cos(ph + 0.3)); // the knee bends as the leg swings through
       l.hip.position.y = hipY;
-      l.hip.rotation.x = -a * 0.55 * w.amt;
-      l.knee.rotation.x = Math.max(0, Math.sin(w.phase + i * Math.PI - 1.2)) * 0.9 * w.amt + 0.05;
+      l.hip.rotation.x = c + a * (0.5 + 0.3 * run) * amt + Math.max(0, a) * deep * 0.45 * amt;
+      l.knee.rotation.x = -2 * c - lift * (0.8 + 0.7 * run + 0.6 * deep) * amt - 0.05;
     });
     this.torso.position.y = hipY - 0.02;
-    this.torso.rotation.set(-0.06 - 0.06 * w.amt, 0, 0);
+    this.torso.rotation.set(-0.06 - 0.06 * amt - 0.2 * run * amt - 0.1 * deep * amt - 0.4 * c, Math.sin(w.phase) * 0.08 * amt, 0);
     this.body.rotation.set(0, 0, 0);
-    const swing = Math.sin(w.phase) * 0.5 * w.amt, idle = Math.sin(t * 2.1) * 0.03;
-    this.arms[0].rotation.set(swing + idle, 0, -0.12);
-    this.arms[1].rotation.set(-swing - idle, 0, 0.12);
+    const swing = Math.sin(w.phase) * (0.5 + 0.35 * run) * amt, idle = Math.sin(t * 2.1) * 0.03;
+    const bend = 0.25 * run * amt, out = 0.12 + 0.25 * deep * amt + 0.3 * c;
+    this.arms[0].rotation.set(swing + idle + bend, 0, -out);
+    this.arms[1].rotation.set(-swing - idle + bend, 0, out);
   }
 
   pose(p: Pose): void {
@@ -150,11 +159,12 @@ export class Skier {
     this.lastT = p.t;
     const g = p.grab ?? 0, kind = p.grabKind ?? 'mute', crash = p.crash ?? 0, press = p.press ?? 0;
     const f = this.updateFlop(dt, crash);
-    if (p.walk) { this.walkPose(p.walk, p.t); return; }
+    if (p.walk) { this.walkPose(p.walk, p.crouch, p.t); return; }
     this.skis.visible = true;
     this.carried.visible = false;
-    // a grab pulls the knees up: the skis come up under you
-    const tuck = g * (kind === 'japan' ? 0.38 : 0.3);
+    // a grab pulls the knees up: the skis come up under you; the tweak grows the longer it is held
+    const tw = g * clamp(p.tweak ?? 0, 0, 1);
+    const tuck = g * (kind === 'japan' ? 0.42 : kind === 'truck' ? 0.44 : 0.36) + tw * 0.05;
     const crouch = clamp(p.crouch + g * 0.55 + (crash ? 0.45 : 0), 0, 1);
     const hipY = 0.98 - 0.38 * crouch;
     const th = Math.acos(clamp((hipY - 0.14 - tuck) / (THIGH + SHIN), 0, 1));
@@ -165,20 +175,24 @@ export class Skier {
     const torsoPitch = -(0.22 + 0.55 * crouch) - press * 0.25 + f[4];
     this.torso.position.y = hipY - 0.02;
     this.torso.rotation.x = torsoPitch;
-    this.body.rotation.z = -p.lean;
+    this.body.rotation.z = -p.lean - tw * (kind === 'mute' ? 0.22 : kind === 'safety' ? -0.22 : 0);
     // skid: skis (and hips) turn across, the upper body keeps facing down the hill
     this.body.rotation.y = p.skid * 1.15;
-    this.torso.rotation.y = -p.skid * 0.9 - (p.twist ?? 0) * 0.75 + f[5];
-    // skis in a grab: tips up for a tail, crossed for a japan, a little tipped for the rest
-    this.skis.rotation.x = g * (kind === 'tail' ? 0.35 : kind === 'mute' ? -0.12 : kind === 'truck' ? -0.2 : 0.05);
-    const cross = g * (kind === 'japan' ? 0.42 : 0);
+    this.torso.rotation.y = -p.skid * 0.9 - (p.twist ?? 0) * 0.75 + f[5] + tw * (kind === 'mute' ? 0.35 : kind === 'safety' ? -0.35 : 0);
+    // skis in a grab: tips up for a tail or a truck driver, tails up behind for a japan (crossed), a
+    // little tipped for the rest; tweaked, a mute or a safety throws them out sideways
+    this.skis.rotation.x = g * (kind === 'tail' ? 0.4 : kind === 'mute' ? -0.12 : kind === 'truck' ? 0.15 : kind === 'japan' ? -0.1 : 0.05)
+      + tw * (kind === 'tail' ? 0.45 : kind === 'truck' ? 0.3 : kind === 'japan' ? -0.35 : 0);
+    this.skis.rotation.y = tw * (kind === 'mute' ? 0.55 : kind === 'safety' ? -0.5 : 0);
+    this.skis.rotation.z = tw * (kind === 'mute' ? 0.35 : kind === 'safety' ? -0.4 : 0);
+    const cross = g * (kind === 'japan' ? 0.42 : 0) + tw * (kind === 'japan' ? 0.35 : 0);
     if (!this.skisOff) { this.skiMeshes[0].rotation.y = cross; this.skiMeshes[1].rotation.y = -cross; }
 
     const swing = Math.sin(p.t * 2.1) * 0.04;
     const up = p.air * 0.7;
     this.arms[0].rotation.set(0.5 - up * 0.3 + swing, 0, -0.32 - up);
     this.arms[1].rotation.set(0.5 - up * 0.3 - swing, 0, 0.32 + up);
-    if (g > 0.01) this.grabArms(g, kind, hipY, torsoPitch, tuck);
+    if (g > 0.01) this.grabArms(g, tw, kind, hipY, torsoPitch);
     if (crash) {
       // flung out, flopping
       this.arms[0].rotation.set(1.2 + f[0], 0, -1.3 + f[1]);
@@ -202,18 +216,24 @@ export class Skier {
     arm.rotation.z += (rz - arm.rotation.z) * g;
   }
 
-  private grabArms(g: number, kind: Grab, hipY: number, pitch: number, tuck: number): void {
-    const top = tuck + 0.08;
-    const free = (i: number) => { // the other arm out for style
+  /** A point on the skis (in the skis' own frame) in body space, so a hand finds it however they are turned. */
+  private onSkis(x: number, y: number, z: number): THREE.Vector3 {
+    this.skis.updateMatrix();
+    return this.va.set(x, y, z).applyMatrix4(this.skis.matrix);
+  }
+
+  private grabArms(g: number, tw: number, kind: Grab, hipY: number, pitch: number): void {
+    const to = (i: number, x: number, z: number) => { const p = this.onSkis(x, 0.08, z); this.reach(i, g, p.x, p.y, p.z, hipY, pitch); };
+    const free = (i: number) => { // the other arm out and up for style, higher in a tweak
       const a = this.arms[i], sgn = i ? 1 : -1;
-      a.rotation.x += (0.2 - a.rotation.x) * g;
-      a.rotation.z += (sgn * 1.25 - a.rotation.z) * g;
+      a.rotation.x += (0.2 - 0.3 * tw - a.rotation.x) * g;
+      a.rotation.z += (sgn * (1.3 + 0.7 * tw) - a.rotation.z) * g;
     };
-    if (kind === 'mute') { this.reach(0, g, 0.13, top, -0.42, hipY, pitch); free(1); }      // left hand, right ski, in front
-    else if (kind === 'safety') { this.reach(1, g, 0.2, top, 0.05, hipY, pitch); free(0); } // right hand, right ski, under the foot
-    else if (kind === 'truck') { this.reach(0, g, -0.13, top + 0.05, -0.3, hipY, pitch); this.reach(1, g, 0.13, top + 0.05, -0.3, hipY, pitch); } // both hands, both skis in front
-    else if (kind === 'tail') { this.reach(1, g, 0.16, top + 0.15, 0.62, hipY, pitch); free(0); } // right hand to the tail
-    else { this.reach(1, g, -0.06, top, -0.38, hipY, pitch); free(0); }                     // japan: right hand, left ski
+    if (kind === 'mute') { to(0, 0.13, -0.42); free(1); }                    // left hand, right ski, in front
+    else if (kind === 'safety') { to(1, 0.2, 0.05); free(0); }              // right hand, right ski, beside the foot
+    else if (kind === 'truck') { to(0, -0.13, -0.32); to(1, 0.13, -0.32); } // both hands, both skis in front
+    else if (kind === 'tail') { to(1, 0.14, 0.62); free(0); }               // right hand to the tail
+    else { to(1, -0.08, -0.36); free(0); }                                  // japan: right hand, left ski
   }
 
   /** Limb springs: kicked when the crash starts and at each roll, loose while it lasts, tight after. */

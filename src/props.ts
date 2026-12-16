@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BEHIND, TOWN_S0, baseHeight } from './terrain';
-import { GATES, TOKENS } from './course';
+import { GATES, LIFT_BASE, TOKENS } from './course';
 import { LIFT_X } from './world';
 
 const d = new THREE.Object3D();
@@ -153,6 +153,10 @@ export class Chairlift {
     const towerGeo = new THREE.BoxGeometry(0.5, 9, 0.5); towerGeo.translate(0, 4.5, 0);
     const armGeo = new THREE.BoxGeometry(4.6, 0.3, 0.3);
     const towers: THREE.BufferGeometry[] = [];
+    // the cable starts at the bottom station in town (built with the town), low enough to get on
+    const sz = -LIFT_BASE.s, sy = baseHeight(LIFT_X, sz) + LIFT_BASE.wheel;
+    this.up.push(new THREE.Vector3(LIFT_X - 2.1, sy, sz));
+    this.down.push(new THREE.Vector3(LIFT_X + 2.1, sy, sz));
     for (const s of liftTowers()) {
       const z = -s, y = baseHeight(LIFT_X, z);
       towers.push(towerGeo.clone().translate(LIFT_X, y, z), armGeo.clone().translate(LIFT_X, y + 9, z));
