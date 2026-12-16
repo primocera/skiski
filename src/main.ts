@@ -1,11 +1,12 @@
-// The game: a long course at sunset, the skier, the chase camera, and the snow (tracks that stay
-// behind, spray off the skis, a burst and a dent when you land). Two modes: freestyle (kickers,
-// snowflakes to collect) and slalom (gates against the clock).
+// The game: a whole mountain at sunset, the skier, the chase camera, and the snow (tracks that stay
+// behind, spray off the skis, a burst and a dent when you land). Two modes: freestyle (ride anywhere:
+// the park, the halfpipe, the forests, the back side, the town; drop in at points round the mountain;
+// walk on foot) and slalom (gates against the clock, top to town).
 import * as THREE from 'three';
 import './style.css';
-import { FINISH_S, HILL_L, START_S, baseHeight, features, hill } from './terrain';
-import { collide, newRider, stepRider, TUNE, type Post, type RiderInput, type StepEvents } from './rider';
-import { GATES, OBSTACLES } from './course';
+import { DROPS, FINISH_S, HILL_L, START_S, TOWN_S0, baseHeight, features, hill, pipeAmt, pipeWall, PIPE_HALF, type Drop } from './terrain';
+import { PostGrid, collide, collideBlocks, newRider, stepRider, stepWalk, wrap, TUNE, type Post, type Rider, type RiderInput, type StepEvents } from './rider';
+import { FOREST, GATES, LIFT_X, OBSTACLES } from './course';
 import { TILE_COUNT, Tracks } from './tracks';
 import { snowMaterial } from './snow';
 import { Spray } from './spray';
@@ -13,8 +14,10 @@ import { Skier } from './skier';
 import { Input } from './input';
 import { TRICK, crashProgress, describe, newTricks, stepTricks, trickPose, trickRiderInput, type Grab, type TrickEvents, type TrickInput } from './tricks';
 import { Score } from './score';
-import { Chairlift, Gates, Tokens } from './props';
-import { HORIZON, LIP, SUN_DIR, buildArches, buildForest, buildKickers, buildLights, buildMountains, buildObstacles, buildSky, buildSnow } from './world';
+import { Chairlift, Gates, Tokens, liftTowers } from './props';
+import { HORIZON, LIP, SUN_DIR, buildArches, buildForest, buildKickers, buildLights, buildMountains, buildObstacles, buildPipe, buildSky, buildSnow } from './world';
+import { Town, townColliders } from './town';
+import { lampSpots } from './night';
 import { Atmosphere } from './atmosphere';
 import { Picker } from './picker';
 import { addFlakes, lifetime, newlyUnlocked } from './gear';
@@ -38,7 +41,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(HORIZON, 70, 320);
-const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1200);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 700);
 let baseFov = 62;
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
@@ -57,7 +60,9 @@ const snow = Array.from({ length: TILE_COUNT }, (_, i) => snowMaterial(tracks, i
 const kickers = buildKickers(snow);
 const obstacles = buildObstacles();
 const jibs = buildJibs(snow);
-scene.add(buildSnow(snow), kickers, obstacles, jibs, buildForest(), buildArches());
+scene.add(buildSnow(snow), kickers, obstacles, jibs, buildForest(), buildArches(), buildPipe());
+const town = new Town(pixelRatio);
+scene.add(town.group);
 const tokens = new Tokens();
 const gates = new Gates();
 const lift = new Chairlift();
@@ -73,11 +78,24 @@ const atmos = new Atmosphere({ scene, sky, sun, mountains, skier, spray, tokens:
 const picker = new Picker($('gear'), (s) => atmos.setSkis(s));
 let flakesAtStart = lifetime(localStorage);
 
-const POSTS: Post[] = OBSTACLES.map((o) => ({ x: o.x, z: -o.s, r: o.r, top: baseHeight(o.x, -o.s) + o.h }));
+// solid things: the park's trees and rocks (freestyle only), and everywhere the forest, the lift towers, the lamp posts and the town
+const post = (x: number, s: number, r: number, h: number): Post => ({ x, z: -s, r, top: baseHeight(x, -s) + h });
+const parkPosts = new PostGrid(OBSTACLES.map((o) => post(o.x, o.s, o.r, o.h)));
+const townSolid = townColliders();
+const wildPosts = new PostGrid([
+  ...FOREST.map((o) => post(o.x, o.s, o.r, o.h)),
+  ...liftTowers().map((s) => post(LIFT_X, s, 0.45, 9)),
+  ...lampSpots().map((l) => post(l.x, l.s, 0.15, 6)),
+  ...townSolid.posts,
+]);
+function bump(r0: Rider, ev: StepEvents) {
+  collide(r0, wildPosts.near(r0.x, r0.z), ev);
+  if (mode === 'freestyle') collide(r0, parkPosts.near(r0.x, r0.z), ev);
+  if (-r0.z > TOWN_S0 - 10) collideBlocks(r0, townSolid.blocks, ev);
+}
 
 // ---- state ----
 const input = new Input(canvas);
-input.bindGrab($('grab'));
 const inp: RiderInput = { steer: 0, brake: 0, jump: false };
 const raw: RiderInput = { steer: 0, brake: 0, jump: false }; // as read, before the tricks change it
 const tin: TrickInput = { x: 0, y: 0, grab: false, grabDir: 'mute', pivot: false };
@@ -88,6 +106,7 @@ let r = newRider(hill);
 const js = newJibState();
 const grindHud = new GrindHud();
 let playing = false;
+let onFoot = false, pipeAir = false, walkPhase = 0, camHeading = 0;
 let compress = 0, lean = 0, shake = 0, airPose = 0, clock = 0;
 let runTime = 0, timing = false, finished = false, finishedAt = 0, missed = 0, nextGate = 0, lastS = 0, lastX = 0;
 const lastSki = [{ x: 0, s: 0, ok: false }, { x: 0, s: 0, ok: false }];
@@ -103,6 +122,7 @@ function setMode(m: Mode) {
   gates.group.visible = !free;
   $('count-label').textContent = free ? 'flakes' : 'missed';
   $('score-box').hidden = !free;
+  $('drop').hidden = !free;
 }
 
 const fmt = (t: number) => {
@@ -129,19 +149,20 @@ function start(m: Mode = mode) {
     Object.assign(r, { air: true, airTime: 0.1, y: p.y + 0.1, vx: 0, vy: -1, vz: -12, v: 12 });
   }
   tracks.reset(); spray.clear(); tokens.reset(); gates.reset();
+  setFoot(false, false); pipeAir = false; camHeading = r.yaw;
   js.grind = null; js.cool = 0; grindHud.hide();
   compress = 0; lean = 0; shake = 0; airPose = 0;
   tricks = newTricks(); score.reset(); popUntil = 0; $('trick').hidden = true; $('score').textContent = '0';
   runTime = 0; timing = false; finished = false; missed = 0; nextGate = 0; lastS = -r.z; lastX = r.x;
   for (const l of lastSki) l.ok = false;
   camPos.set(r.x, r.y + 4, r.z + 7); camLook.set(r.x, r.y, r.z - 6);
-  playing = true; input.enabled = true;
+  playing = true; input.enabled = true; input.release();
   $('start').hidden = true; $('end').hidden = true; $('hud').hidden = false;
   $('count').textContent = mode === 'freestyle' ? `0/${tokens.total}` : '0';
   $('time').textContent = '0.00';
   const hint = $('hint');
   hint.textContent = mode === 'freestyle'
-    ? 'Drag to carve, tap to jump. In the air drag to spin and flip, hold Grab to grab.'
+    ? 'Drag to carve. Hold still and let go to jump. In the air drag to spin, touch to grab. Ride anywhere.'
     : 'Pass between every pair of poles. A missed gate adds 3 seconds.';
   hint.hidden = false; hint.style.opacity = '1';
   setTimeout(() => { hint.style.opacity = '0'; }, 6000);
@@ -152,8 +173,57 @@ $('again').addEventListener('click', () => start());
 $('menu').addEventListener('click', () => { atmos.menu(); picker.refresh(); playing = false; input.enabled = false; $('end').hidden = true; $('hud').hidden = true; $('start').hidden = false; r = newRider(hill); js.grind = null; grindHud.hide(); });
 $('restart').addEventListener('click', () => start());
 
+// ---- dropping in round the mountain, and getting off your skis ----
+function dropAt(d: Drop) {
+  r = newRider(hill, d.x, -d.s);
+  r.yaw = d.yaw; r.v = 2;
+  js.grind = null; grindHud.hide();
+  setFoot(false, false); pipeAir = false;
+  tricks = newTricks(); compress = 0; lean = 0; airPose = 0;
+  for (const l of lastSki) l.ok = false;
+  // the timed run only counts from the start gate
+  timing = false; finished = false; runTime = 0; lastS = -r.z; lastX = r.x;
+  camHeading = d.yaw;
+  camPos.set(r.x - Math.sin(d.yaw) * 7, r.y + 4, r.z + Math.cos(d.yaw) * 7);
+  camLook.set(r.x, r.y, r.z);
+  $('drops').hidden = true; input.enabled = true; input.release();
+}
+{
+  const list = $('drop-list');
+  for (const d of DROPS) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'go alt';
+    b.innerHTML = `${d.name}<small>${d.note}</small>`;
+    b.addEventListener('click', () => dropAt(d));
+    list.appendChild(b);
+  }
+}
+$('drop').addEventListener('click', () => { if (!playing) return; input.enabled = false; input.release(); $('drops').hidden = false; });
+$('drop-close').addEventListener('click', () => { $('drops').hidden = true; input.enabled = true; });
+function setFoot(on: boolean, stop = true) {
+  onFoot = on;
+  if (stop) { r.v = 0; r.yawRate = 0; r.brake = 0; }
+  tricks.press = 0; tricks.wind = 0;
+  $('walk').textContent = on ? 'Ski' : 'Walk';
+  $('walk').classList.toggle('on', on);
+}
+$('walk').addEventListener('click', () => { if (playing && !r.air && !js.grind && tricks.crash <= 0) setFoot(!onFoot); });
+
 function finish() {
   finished = true; timing = false; finishedAt = clock;
+  if (mode === 'freestyle') {
+    // freestyle never ends: keep the time and score, say so, and ride on
+    if (score.chain.length) score.bank();
+    const prev = Number(localStorage.getItem(bestKey()) || 0), best = !prev || runTime < prev;
+    if (best) localStorage.setItem(bestKey(), String(runTime));
+    const prevScore = Number(localStorage.getItem(bestScoreKey()) || 0);
+    if (score.total > prevScore) localStorage.setItem(bestScoreKey(), String(score.total));
+    const hint = $('hint');
+    hint.textContent = `Top to town in ${fmt(runTime)}${best ? ' · new best!' : ` · best ${fmt(prev)}`} · ${tokens.count} flakes · ${pts(score.total)} points`;
+    hint.hidden = false; hint.style.opacity = '1';
+    setTimeout(() => { hint.style.opacity = '0'; }, 5000);
+    return;
+  }
   if (score.chain.length) score.bank();
   const total = runTime + (mode === 'slalom' ? missed * MISS_PENALTY : 0);
   const prev = Number(localStorage.getItem(bestKey()) || 0);
@@ -161,22 +231,11 @@ function finish() {
   if (best) localStorage.setItem(bestKey(), String(total));
   $('end-title').textContent = best ? 'New best!' : 'Finish';
   $('end-time').textContent = fmt(total);
-  $('end-detail').textContent = mode === 'freestyle'
-    ? `${tokens.count} of ${tokens.total} snowflakes${best ? '' : ` · best ${fmt(prev)}`}`
-    : `${missed ? `${missed} missed gate${missed > 1 ? 's' : ''} (+${missed * MISS_PENALTY} s)` : 'Every gate, clean'}${best ? '' : ` · best ${fmt(prev)}`}`;
+  $('end-detail').textContent = `${missed ? `${missed} missed gate${missed > 1 ? 's' : ''} (+${missed * MISS_PENALTY} s)` : 'Every gate, clean'}${best ? '' : ` · best ${fmt(prev)}`}`;
   const fresh = newlyUnlocked(flakesAtStart, lifetime(localStorage));
   $('end-unlock').hidden = !fresh.length;
   $('end-unlock').textContent = `New skis unlocked! ${fresh.map((f) => f.name).join(', ')}`;
-  // the trick score, best kept per mode like the time (slalom tricks do not score)
-  const es = $('end-score');
-  es.hidden = mode !== 'freestyle';
-  if (mode === 'freestyle') {
-    const prevScore = Number(localStorage.getItem(bestScoreKey()) || 0);
-    if (score.total > prevScore) localStorage.setItem(bestScoreKey(), String(score.total));
-    es.textContent = score.total > prevScore && score.total > 0
-      ? `${pts(score.total)} points · new best score!`
-      : `${pts(score.total)} points${prevScore ? ` · best ${pts(prevScore)}` : ''}`;
-  }
+  $('end-score').hidden = true; // slalom tricks do not score
 }
 
 const buzz = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* not allowed */ } };
@@ -378,8 +437,6 @@ function trickFx(dt: number) {
     else if (!score.chain.length && popUntil === Infinity && !r.air) popUntil = clock + 1.4;
   } else if (popUntil === Infinity && !r.air) popUntil = clock + 1.6;
   if (clock > popUntil && !$('trick').hidden) { $('trick').hidden = true; popKey = ''; }
-  const g = $('grab');
-  if (g.classList.contains('air') !== r.air) g.classList.toggle('air', r.air);
 }
 
 // ---- the run: clock, gates, snowflakes ----
@@ -419,7 +476,7 @@ function course(dt: number) {
   if (timing && lastS < FINISH_S && s >= FINISH_S) finish();
   $('time').textContent = fmt(runTime + (mode === 'slalom' ? missed * MISS_PENALTY : 0));
   lastS = s; lastX = r.x;
-  if (finished && $('end').hidden && (clock - finishedAt > 2.5 || r.v < 2)) $('end').hidden = false;
+  if (mode === 'slalom' && finished && $('end').hidden && (clock - finishedAt > 2.5 || r.v < 2)) $('end').hidden = false;
 }
 
 // ---- skier on screen ----
@@ -441,6 +498,15 @@ function placeSkier(dt: number) {
     airPose += (0.85 - airPose) * Math.min(1, 8 * dt);
     skier.setTrick(0, 0, 0, 0, 0.9, true);
     skier.pose({ crouch: 0.4 + compress * 0.6, lean, skid: jg.across ? 1 : 0, air: airPose, t: clock });
+    return;
+  }
+  if (onFoot) {
+    // upright, facing where you walk, striding
+    upQ.setFromAxisAngle(vN.set(0, 1, 0), -r.yaw);
+    skier.root.quaternion.slerp(upQ, Math.min(1, 16 * dt));
+    walkPhase += r.v * dt * 2.7;
+    skier.setTrick(0, 0, 0, 0, 0.9, true);
+    skier.pose({ crouch: 0, lean: 0, skid: 0, air: r.air ? 0.6 : 0, t: clock, walk: { phase: walkPhase, amt: clamp(r.v / TUNE.WALK, 0, 1) } });
     return;
   }
   if (!r.air) {
@@ -477,7 +543,7 @@ function placeSkier(dt: number) {
   skier.setTrick(tp.yaw, tp.flip - press * 0.22, tp.tilt, roll, mid, !r.air && !forced?.air);
   const g = forced?.grab ?? tricks.grabAmt;
   skier.pose({
-    crouch: clamp(0.18 + tuck + compress * 0.8 + r.brake * 0.25 + airPose * 0.2, 0, 1),
+    crouch: clamp(0.18 + tuck + compress * 0.8 + r.brake * 0.25 + airPose * 0.2 + (r.air ? 0 : input.charging * 0.5), 0, 1),
     lean: (lean + wob) * (r.air ? 1 : Math.cos(tp.yaw)), skid: r.brake, air: airPose, t: clock,
     grab: g, grabKind: forced?.kind ?? tricks.grab ?? lastGrab, twist: tricks.wind,
     press, crash: c,
@@ -504,8 +570,13 @@ const forced: Forced | null = (() => {
 const camPos = new THREE.Vector3(0, 4, 8), camLook = new THREE.Vector3();
 const want = new THREE.Vector3(), look = new THREE.Vector3();
 function moveCamera(dt: number) {
-  const heading = r.air ? Math.atan2(r.vx, -r.vz) : r.yaw;
-  const fx = Math.sin(heading * 0.55), fz = -Math.cos(heading * 0.55);
+  // the camera swings round behind you (slower in the air, so spins don't whip it); in the pipe it looks down the pipe
+  let heading = r.air ? Math.atan2(r.vx, -r.vz) : r.yaw;
+  const inPipe = pipeAmt(-r.z) > 0.3 && Math.abs(r.x) < PIPE_HALF + 3;
+  if (inPipe) heading = 0;
+  if (r.air && Math.hypot(r.vx, r.vz) < 2) heading = camHeading;
+  camHeading = wrap(camHeading + wrap(heading - camHeading) * Math.min(1, (r.air ? 1.2 : onFoot ? 4 : 2.6) * dt));
+  const fx = Math.sin(camHeading), fz = -Math.cos(camHeading);
   const gy = hill.height(r.x, r.z);
   const y = Math.max(r.y, gy);
   const dist = 7 + clamp(r.v / 25, 0, 1) * 1.5;
@@ -539,6 +610,7 @@ function frame(now: number) {
   last = now;
   clock += dt;
   if (playing) {
+    input.air = r.air && !js.grind && !onFoot;
     input.read(raw);
     input.readTricks(tin);
     acc += dt;
@@ -548,18 +620,38 @@ function frame(now: number) {
       trickRiderInput(tricks, inp);
       const ge = noGrindEvents();
       const grinding = !!js.grind;
+      if (onFoot) {
+        // walk the way the drag points, seen from the camera
+        const cf = camHeading, mx = tin.x, my = tin.y;
+        const dx = Math.cos(cf) * mx + Math.sin(cf) * my, dz = Math.sin(cf) * mx - Math.cos(cf) * my;
+        stepWalk(r, dx, dz, raw.jump, hill, STEP, ev);
+        bump(r, ev);
+        if (raw.jump) { raw.jump = false; input.consumeJump(); }
+        if (tin.pivot) { tin.pivot = false; input.consumePivot(); }
+        onEvents(ev);
+        acc -= STEP;
+        continue;
+      }
       if (js.grind) stepGrind(r, inp, js, STEP, ev, ge);
       else if (mode === 'freestyle') {
         // the park: ramps in front of the rails and boxes, lock on when crossing a top, bump off the sides
         stepRider(r, inp, park, STEP, ev);
-        collide(r, POSTS, ev);
+        bump(r, ev);
         if (!tryMount(r, inp, js, ge)) bumpJibs(r, js, ev);
-      } else stepRider(r, inp, hill, STEP, ev);
+      } else { stepRider(r, inp, hill, STEP, ev); bump(r, ev); }
+      // off the top of a pipe wall: straight up, so you come back down into the pipe
+      if (ev.takeoff && !js.grind) {
+        const w = pipeWall(r.x, -r.z);
+        if (w && r.vx * w > 0) { r.vx = -w * 0.6; pipeAir = true; }
+      }
       tickJibs(js, STEP);
       if (raw.jump) { raw.jump = false; input.consumeJump(); }
       if (!grinding && !js.grind) {
         const tev = stepTricks(tricks, r, tin, STEP, ev);
         if (tin.pivot) { tin.pivot = false; input.consumePivot(); }
+        // back down a pipe wall you face the other way: no spin lands you riding fakie, a 180 lands you forwards
+        if (tev.landing && pipeAir) { if (tev.landing.result !== 'crash') tricks.switch = !tricks.switch; pipeAir = false; }
+        if (ev.revert) tricks.switch = !tricks.switch;
         onTricks(tev);
       } else if (ev.takeoff) stepTricks(tricks, r, tin, STEP, ev); // leaving a rail starts the air
       onEvents(ev);
@@ -573,7 +665,7 @@ function frame(now: number) {
     course(dt);
     $('speed').textContent = String(Math.round(r.v * 3.6));
     // stopped at the very bottom without crossing the finish (it can't really happen, but never get stuck)
-    if (!finished && -r.z > HILL_L - 30 && r.v < 1.5 && !r.air) finish();
+    if (mode === 'slalom' && !finished && -r.z > HILL_L - 30 && r.v < 1.5 && !r.air) finish();
   } else {
     // the title screen: the camera drifts down the hill
     r.v = 9; r.yaw = Math.sin(clock * 0.5) * 0.3;
@@ -585,6 +677,7 @@ function frame(now: number) {
   }
   gates.update(dt);
   lift.update(clock);
+  town.update(clock, atmos.night ? 1 : 0);
   spray.update(dt, mode === 'freestyle' ? park : hill, atmos.wind);
   placeSkier(dt);
   moveCamera(dt);

@@ -1,16 +1,24 @@
-// The course: its shape as plain functions (no three.js), so physics and tests can use it.
-// World axes: x across the hill, y up, and downhill is -z. s = -z is the distance down the run.
+// The mountain: its shape as plain functions (no three.js), so physics and tests can use it.
+// World axes: x across the mountain, y up, and down the front face is -z. s = -z is the distance down it.
+// The front face is the park run (kickers, rails, the halfpipe) down to a town; a ridge each side drops
+// into a forest valley; behind the start the summit falls away down the back side.
 
-export const HILL_W = 64;
-export const HILL_L = 1060;
-/** The snow starts this far above the start, so the camera behind the skier always looks at snow. */
+export const HILL_W = 64;   // the groomed park down the middle (where ski tracks are kept)
+export const HILL_L = 2150;
+/** The track map starts this far above the start. */
 export const BEHIND = 40;
-/** Where the timed run starts and ends. */
+/** The mountain goes on behind the start: over the summit and down the back side. */
+export const BACK = 340;
+/** How far the mountain reaches to each side (high walls at the edge). */
+export const WORLD_X = 300;
+/** Where the timed run starts and ends (the finish is the gate into the town). */
 export const START_S = 8;
-export const FINISH_S = 985;
+export const FINISH_S = 1880;
+/** The town at the bottom. */
+export const TOWN_S0 = 1860, TOWN_S1 = 2080;
 
 /**
- * Slope steepness in degrees at points down the run; straight lines between them.
+ * Slope steepness in degrees at points down the front face; straight lines between them.
  * Each jump line is a flatter deck (about 13 degrees) with the kickers at its end and a steep landing after it.
  */
 const SLOPE: [number, number][] = [
@@ -22,8 +30,18 @@ const SLOPE: [number, number][] = [
   [562, 13], [580, 13], [583, 25], [618, 24], [628, 18],      // jump line C
   [700, 19], [708, 16], [800, 16],                             // open part, the gully
   [808, 12], [830, 12], [833, 27], [880, 26], [892, 18],      // the big air
-  [960, 15], [975, 8], [995, 3], [1060, 2],                    // rollers, the finish
+  [960, 17], [1000, 20], [1100, 21], [1140, 17],              // rollers, the long cruise
+  [1345, 17],                                                  // the halfpipe
+  [1365, 12], [1385, 12], [1388, 26], [1425, 25], [1435, 18], // jump line D, first step
+  [1445, 12], [1465, 12], [1468, 25], [1505, 24], [1515, 18], // second step
+  [1600, 21], [1700, 18],                                      // the lower glades
+  [1760, 12], [1820, 7], [1860, 4], [1900, 3], [2150, 2],     // into the town
 ];
+
+function smooth(a: number, b: number, v: number): number {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
 
 function slopeAt(s: number): number {
   if (s <= SLOPE[0][0]) return SLOPE[0][1];
@@ -45,9 +63,19 @@ for (let i = 1, y = 0; i < COUNT; i++) {
   PROFILE[i] = y;
 }
 
-/** Height of the run's centre line at distance s. */
+const T5 = Math.tan((5 * Math.PI) / 180);
+/** Behind the start: a gentle rise to the summit at s = -70, then the back face falls away at about 32 degrees to a basin. */
+function backProfile(s: number): number {
+  if (s >= -40) return -s * T5;
+  const top = 40 * T5 + 3;
+  if (s >= -70) return 40 * T5 + 3 * Math.sin((((-40 - s) / 30) * Math.PI) / 2);
+  const d = -70 - s;
+  return top - (d < 160 ? 0.62 * d : 0.62 * 160 + 0.62 * 40 * (1 - Math.exp(-(d - 160) / 40)));
+}
+
+/** Height of the front face's centre line at distance s. */
 function profile(s: number): number {
-  if (s <= 0) return -s * Math.tan((5 * Math.PI) / 180);
+  if (s <= 0) return backProfile(s);
   const f = s / RES;
   const i = Math.floor(f);
   if (i >= COUNT - 1) return PROFILE[COUNT - 1];
@@ -72,6 +100,13 @@ export const KICKERS: Kicker[] = [
   { x: 0, s0: 816, L: 11, H: 3.3, w: 8 },
   { x: -13, s0: 822, L: 5, H: 1.1, w: 4 },
   { x: 13, s0: 822, L: 5, H: 1.1, w: 4 },
+  // line D: two steps down below the halfpipe
+  { x: 0, s0: 1375, L: 10, H: 3.0, w: 8 },
+  { x: -12, s0: 1379, L: 6, H: 1.6, w: 5 },
+  { x: 12, s0: 1379, L: 6, H: 1.6, w: 5 },
+  { x: 0, s0: 1457, L: 8, H: 2.4, w: 7 },
+  { x: -11, s0: 1460, L: 5, H: 1.2, w: 4 },
+  { x: 11, s0: 1460, L: 5, H: 1.2, w: 4 },
 ];
 
 /** Kickers can be taken away (the slalom has none); the terrain stays. */
@@ -83,31 +118,89 @@ export function kickerAdd(k: Kicker, x: number, s: number): number {
   return k.H * t * t;
 }
 
-const smooth = (a: number, b: number, v: number) => {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
+/** The halfpipe: dug into the front face below the long cruise, running straight down the hill. */
+export const PIPE = { x: 0, s0: 1165, s1: 1335, floor: 4, R: 5.5, maxA: (82 * Math.PI) / 180, ease: 14 };
+/** Half the pipe's width, coping to coping, and how deep it is. */
+export const PIPE_HALF = PIPE.floor + PIPE.R * Math.sin(PIPE.maxA);
+export const PIPE_DEPTH = PIPE.R * (1 - Math.cos(PIPE.maxA));
+
+/** 0 outside the pipe, 1 along its full depth (it eases in and out at the ends). */
+export function pipeAmt(s: number): number {
+  if (s <= PIPE.s0 || s >= PIPE.s1) return 0;
+  return smooth(PIPE.s0, PIPE.s0 + PIPE.ease, s) * (1 - smooth(PIPE.s1 - PIPE.ease, PIPE.s1, s));
+}
+
+/** How far below the deck the pipe is at x (0 on the deck). */
+function pipeCut(x: number, s: number): number {
+  const e = pipeAmt(s);
+  if (!e) return 0;
+  const u = Math.abs(x - PIPE.x);
+  if (u >= PIPE_HALF) return 0;
+  const w = u <= PIPE.floor ? 0 : PIPE.R - Math.sqrt(Math.max(0, PIPE.R * PIPE.R - (u - PIPE.floor) ** 2));
+  return e * (PIPE_DEPTH - w);
+}
+
+/**
+ * Near the top of a pipe wall (where an air goes straight up and comes back down), which wall:
+ * -1 the left one, +1 the right one, 0 not there.
+ */
+export function pipeWall(x: number, s: number): number {
+  if (pipeAmt(s) < 0.9) return 0;
+  const u = x - PIPE.x;
+  if (Math.abs(u) < PIPE.floor + PIPE.R * 0.55 || Math.abs(u) > PIPE_HALF + 1.2) return 0;
+  return Math.sign(u);
+}
+
+/** Drop points around the mountain, like a map of where to start: x, s, and the way you face (yaw). */
+export interface Drop { id: string; name: string; note: string; x: number; s: number; yaw: number }
+export const DROPS: Drop[] = [
+  { id: 'summit', name: 'Summit', note: 'The park run, top to town', x: 0, s: -6, yaw: 0 },
+  { id: 'back', name: 'Back side', note: 'Steep powder over the top', x: 0, s: -76, yaw: Math.PI },
+  { id: 'left', name: 'Left ridge', note: 'Into the left forest valley', x: -86, s: 240, yaw: -1.2 },
+  { id: 'right', name: 'Right ridge', note: 'Into the right forest valley', x: 86, s: 620, yaw: 1.2 },
+  { id: 'pipe', name: 'Halfpipe', note: 'Ride wall to wall', x: 0, s: 1135, yaw: 0 },
+  { id: 'town', name: 'Town', note: 'Lights and rails', x: 0, s: 1866, yaw: 0 },
+];
+
+/**
+ * Across the mountain: a wide open face in the middle (a gentle bowl), a ridge each side, steep
+ * forest faces down into a valley on each side, and high walls at the very edge.
+ */
+function across(a: number, town: number): number {
+  let y = 0.0006 * Math.min(a, 70) ** 2 * (1 - 0.8 * town);
+  if (a > 72 && a < 98) y += 6 * Math.sin((Math.PI * (a - 72)) / 26) ** 2;
+  y -= 55 * smooth(95, 190, a);
+  if (a > 200) y += 0.003 * (a - 200) ** 2;
+  if (a > 250) y += 0.035 * (a - 250) ** 2;
+  return y;
+}
 
 /** The snow without kickers. */
 export function baseHeight(x: number, z: number): number {
   const s = -z;
   let y = profile(s);
-  // gentle rolls across the slope
-  y += 0.22 * Math.sin(x * 0.35 + s * 0.05) + 0.15 * Math.sin(x * 0.11 - s * 0.031);
-  // banks at the sides of the run, then the valley sides beyond it
-  const side = Math.max(0, Math.abs(x) - 23);
-  y += 0.12 * Math.min(side, 8) ** 2 + Math.max(0, side - 8) * 0.5;
+  const town = smooth(TOWN_S0 - 30, TOWN_S0, s);
+  const pipe = pipeAmt(s);
+  const a = Math.abs(x);
+  // gentle rolls across the slope (none in the pipe or the town streets), bigger lumps out in the wild
+  const calm = (1 - (a < 14 ? pipe : 0)) * (1 - 0.85 * town);
+  y += calm * (0.22 * Math.sin(x * 0.35 + s * 0.05) + 0.15 * Math.sin(x * 0.11 - s * 0.031));
+  y += smooth(40, 90, a) * (1.6 * Math.sin(x * 0.045 + s * 0.021) * Math.sin(s * 0.013 - x * 0.02) + 0.6 * Math.sin(x * 0.13 + s * 0.09));
+  y += across(a, town);
   // rollers, for natural little airs
   if (s > 185 && s < 245) y += 0.8 * Math.sin((2 * Math.PI * (s - 185)) / 20) * Math.sin((Math.PI * (s - 185)) / 60);
   // whoops: short, quick bumps to pump through
   if (s > 497 && s < 555) y += 0.28 * Math.sin((2 * Math.PI * (s - 497)) / 11.6) * Math.sin((Math.PI * (s - 497)) / 58);
   // the gully: the run dips into a U, so you can carve up the walls
   const g = smooth(705, 720, s) * (1 - smooth(785, 800, s));
-  if (g > 0) y += g * 0.012 * Math.min(Math.abs(x), 30) ** 2;
-  // rollers before the finish
+  if (g > 0) y += g * 0.012 * Math.min(a, 30) ** 2;
+  // rollers before the old finish, and big ones down the long cruise
   if (s > 900 && s < 958) y += 0.45 * Math.sin((2 * Math.PI * (s - 900)) / 19.3) * Math.sin((Math.PI * (s - 900)) / 58);
-  // the end: a soft wall that stops you
-  if (s > 1040) y += (s - 1040) * (s - 1040) * 0.05;
+  if (s > 1000 && s < 1100) y += 0.9 * Math.sin((2 * Math.PI * (s - 1000)) / 25) * Math.sin((Math.PI * (s - 1000)) / 100) * (1 - smooth(30, 60, a));
+  y -= pipeCut(x, s);
+  // the ends: past the town and down in the back basin the snow rises and stops you
+  if (s > TOWN_S1) y += (s - TOWN_S1) * (s - TOWN_S1) * 0.02;
+  if (s < -300) y += (-300 - s) * (-300 - s) * 0.05;
   return y;
 }
 
@@ -135,3 +228,9 @@ export interface Ground {
 }
 
 export const hill: Ground = { height, normal };
+
+/** Which way is straight down the snow at (x, z), as a yaw (0 = down the front face). */
+export function fallLine(x: number, z: number): number {
+  const n = normal(x, z);
+  return Math.atan2(n[0], -n[2]);
+}

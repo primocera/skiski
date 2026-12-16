@@ -1,6 +1,6 @@
 // What sits on the course: trees and rocks you can hit, snowflakes to collect (freestyle),
 // and gates (slalom). Plain data, no three.js. Placed with a fixed seed, so the course is the same every run.
-import { KICKERS, baseHeight, hill } from './terrain';
+import { BACK, DROPS, HILL_L, KICKERS, PIPE, PIPE_HALF, TOWN_S0, TOWN_S1, baseHeight, hill } from './terrain';
 import { newRider, stepRider, type StepEvents } from './rider';
 
 /** Something solid: a circle on the snow, as tall as `h`. */
@@ -22,7 +22,7 @@ function seeded(seed: number) {
 }
 
 /** Kicker zones: the deck before each line and its landing stay clear. */
-const CLEAR: [number, number][] = [[100, 175], [330, 400], [420, 500], [555, 625], [800, 885]];
+const CLEAR: [number, number][] = [[100, 175], [330, 400], [420, 500], [555, 625], [800, 885], [1150, 1345], [1360, 1520]];
 const inClear = (s: number) => CLEAR.some(([a, b]) => s > a && s < b);
 
 function buildTokens(): Token[] {
@@ -40,10 +40,22 @@ function buildTokens(): Token[] {
   // through the open part and the finish rollers
   for (let s = 640; s <= 696; s += 7) t.push({ x: -10 + (s - 640) * 0.35, s, up: 0.9 });
   for (let s = 904; s <= 952; s += 6) t.push({ x: 6 * Math.sin((s - 904) / 7), s, up: 1.0 });
+  // over the crests of the long cruise
+  for (let s = 1006; s <= 1094; s += 12.5) t.push({ x: ((s - 1006) / 12.5) % 2 ? 4 : -4, s, up: 1.3 });
+  // high up the halfpipe walls, both sides in turn
+  for (let s = 1185, k = 0; s <= 1320; s += 15, k++) t.push({ x: PIPE.x + (k % 2 ? 1 : -1) * (PIPE_HALF - 0.6), s, up: 2.2 });
+  // a snake through the lower glades
+  for (let s = 1525; s <= 1690; s += 7) t.push({ x: 14 * Math.sin((s - 1525) / 16), s, up: 0.9 });
+  // down both forest valleys, and down the back side
+  for (let s = 300; s <= 1700; s += 45) { t.push({ x: -215 + 12 * Math.sin(s / 70), s, up: 0.9 }); t.push({ x: 215 + 12 * Math.sin(s / 80 + 1), s: s + 20, up: 0.9 }); }
+  for (let s = -95; s >= -230; s -= 9) t.push({ x: 16 * Math.sin((-95 - s) / 14), s, up: 0.9 });
+  // along the town street
+  for (let s = 1872; s <= 1940; s += 8) t.push({ x: 0, s, up: 0.9 });
   // in the air above each big kicker, on the path of a straight hit at a normal speed
   for (const k of KICKERS) {
     if (k.H < 1.4) continue;
     const r = newRider(hill, k.x, -(k.s0 - 20));
+    r.yaw = 0;
     r.v = 17;
     const path: { x: number; s: number; up: number }[] = [];
     for (let i = 0; i < 900; i++) {
@@ -80,17 +92,30 @@ function buildObstacles(): Obstacle[] {
     out.push({ x, s, r, h: r * 1.1, kind: 'rock' });
     n++;
   }
+  // the lower glades
+  for (let tries = 0, n = 0; n < 32 && tries < 3000; tries++) {
+    const x = rnd(-32, 32), s = rnd(1530, 1690);
+    if (tooClose(x, s, 6.5)) continue;
+    out.push({ x, s, r: 0.7, h: rnd(4, 6), kind: 'tree' });
+    n++;
+  }
   return out.sort((a, b) => a.s - b.s);
+}
+
+/** The middle of the slalom: down the centre, round the side of the halfpipe. */
+export function gateLine(s: number): number {
+  const sm = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  return 22 * sm(1080, 1150, s) * (1 - sm(1345, 1400, s));
 }
 
 function buildGates(): Gate[] {
   const rnd = seeded(21);
   const g: Gate[] = [];
   let side = 1;
-  for (let s = 40; s < 970; s += rnd(19, 25)) {
+  for (let s = 40; s < TOWN_S0 - 10; s += rnd(19, 25)) {
     side = -side;
-    const steep = s > 330 && s < 420 ? 0.6 : 1; // calmer on the steep landing
-    g.push({ x: side * rnd(4, 7.5) * steep + rnd(-2, 2), s, w: 4.5, red: side > 0 });
+    const steep = (s > 330 && s < 420) || (s > 1380 && s < 1515) ? 0.6 : 1; // calmer on the steep landings
+    g.push({ x: gateLine(s) + side * rnd(4, 7.5) * steep + rnd(-2, 2), s, w: 4.5, red: side > 0 });
   }
   return g;
 }
@@ -98,3 +123,63 @@ function buildGates(): Gate[] {
 export const TOKENS = buildTokens();
 export const OBSTACLES = buildObstacles();
 export const GATES = buildGates();
+
+// ---- the forest: all over the mountain, off the groomed middle, with glades; every tree is solid ----
+export const LIFT_X = -50;
+
+function buildForest(): Obstacle[] {
+  const rnd = seeded(99);
+  const out: Obstacle[] = [];
+  const near = (x: number, s: number, d: number) => TOKENS.some((t) => Math.abs(t.s - s) < d && Math.hypot(t.x - x, t.s - s) < d);
+  const sm = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const STEP = 6.5;
+  for (let s = -BACK + 12; s < HILL_L - 10; s += STEP) for (let x0 = -292; x0 <= 292; x0 += STEP) {
+    const x = x0 + rnd(-2.6, 2.6), ss = s + rnd(-2.6, 2.6), a = Math.abs(x);
+    // clumps and clearings
+    const clump = 0.5 + 0.5 * Math.sin(x * 0.05 + ss * 0.031) * Math.sin(ss * 0.021 - x * 0.043);
+    let d: number;
+    if (ss > TOWN_S0 - 25 && a < 75) d = 0;                    // the town has its own
+    else if (ss < -40) d = a < 45 ? 0.05 * clump : 0.35 * clump; // the back side: open powder up the middle
+    else if (a < 38) d = 0;                                     // the groomed park
+    else if (a < 70) d = 0.18 * sm(38, 60, a) * clump;          // thin trees at the edge of the run
+    else if (a < 98) d = 0.3 * clump;                           // the ridges
+    else if (a < 195) d = 0.5 * clump + 0.06;                   // the steep forest faces
+    else if (a < 250) d = 0.3 * clump;                          // the valley floors
+    else d = 0.32;                                              // the walls
+    if (Math.abs(x - LIFT_X) < 6 && ss > -30) d = 0;
+    if (rnd() >= d) continue;
+    if (DROPS.some((p) => Math.hypot(p.x - x, p.s - ss) < 14) || near(x, ss, 3)) continue;
+    const h = rnd(3.6, 8.5);
+    out.push({ x, s: ss, r: 0.32 + h * 0.07, h, kind: 'tree' });
+  }
+  return out;
+}
+export const FOREST = buildForest();
+
+// ---- the town: a street of chalets down to a square with a big tree ----
+export interface House { x: number; s: number; hx: number; hs: number; wall: number; roof: number; color: number; side: number }
+export const STREET = 12;           // half width of the street
+export const SQUARE = { s0: 1948, s1: 1992, half: 24 };
+export const TOWN_TREE = { x: 0, s: 1970, r: 2.4, h: 13 };
+
+function buildTown(): House[] {
+  const rnd = seeded(1225);
+  const out: House[] = [];
+  for (const side of [-1, 1]) {
+    // the front row along the street, then a second row behind
+    for (const row of [0, 1]) {
+      let s = TOWN_S0 + 14 + row * 6;
+      while (s < TOWN_S1 - 6) {
+        const hs = rnd(3.4, 5), hx = rnd(3.6, 5.4);
+        const inSquare = s + 2 * hs > SQUARE.s0 && s < SQUARE.s1;
+        const edge = (inSquare ? SQUARE.half : STREET) + row * 17;
+        if (row === 0 || rnd() < 0.75) {
+          out.push({ x: side * (edge + hx + rnd(0.5, 2)), s: s + hs, hx, hs, wall: rnd(3.6, 5.5), roof: rnd(2.2, 3.4), color: Math.floor(rnd(0, 5)), side });
+        }
+        s += 2 * hs + rnd(2.5, 6);
+      }
+    }
+  }
+  return out;
+}
+export const HOUSES = buildTown();

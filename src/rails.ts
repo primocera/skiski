@@ -30,6 +30,9 @@ export const JIBS: Jib[] = [
   { type: 'box', x: 12, w: 0.7, lead: 'ramp', wobble: 1, pts: rainbow },
   { type: 'box', x: -6, w: 0.8, lead: 'ramp', wobble: 0.55, pts: [{ s: 965, up: 0.35 }, { s: 979, up: 0.35 }] },
   { type: 'rail', x: 6, w: 0.1, lead: 'ramp', wobble: 0.8, pts: [{ s: 966, up: 0.45 }, { s: 980, up: 0.45 }] },
+  // down the town street
+  { type: 'box', x: -5, w: 0.8, lead: 'ramp', wobble: 0.5, pts: [{ s: 1898, up: 0.4 }, { s: 1912, up: 0.4 }] },
+  { type: 'rail', x: 5, w: 0.1, lead: 'ramp', wobble: 0.75, pts: [{ s: 1904, up: 0.45 }, { s: 1920, up: 0.45 }] },
 ];
 
 /** A feature worked out in world space: its top as points, the length of each piece, its direction. */
@@ -338,8 +341,7 @@ export function bumpJibs(r: Rider, js: JibState, ev: StepEvents, lines: readonly
     if (vn >= 0) continue;
     fx -= 1.3 * vn * nx; fz -= 1.3 * vn * nz;
     r.v = Math.hypot(fx, fz) * 0.7;
-    if (fz < -0.5) r.yaw = clamp(Math.atan2(fx, -fz), -TUNE.MAX_YAW, TUNE.MAX_YAW);
-    else r.yaw = (nx >= 0 ? 1 : -1) * 0.7;
+    if (Math.hypot(fx, fz) > 0.5) r.yaw = Math.atan2(fx, -fz);
     r.yawRate = 0;
     ev.hit = Math.max(ev.hit, -vn);
   }

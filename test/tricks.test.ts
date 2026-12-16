@@ -151,35 +151,32 @@ group('switch and the snow', () => {
     expect(t.switch).toBe(true);
   });
 
-  test('holding Grab on the snow is a tail press', () => {
+  test('grabs are for the air: holding one on the snow does nothing', () => {
     const r = newRider(hill);
     const t = newTricks();
     hold(t, r, { ...idle(), grab: true }, 0.6);
-    expect(t.press).toBe(-1);
-    expect(stepTricks(t, r, idle(), H, noEv()).butter?.name).toBe('Tail Press');
+    expect(t.press).toBe(0);
   });
 });
 
-group('the wind-up', () => {
-  test('a sideways drag on the kicker leaves the lip already spinning', () => {
+group('steering on the kickers', () => {
+  test('a sideways drag on the kicker steers as usual and starts no spin', () => {
     const k = KICKERS[0];
-    const ride = (x: number) => {
-      const r = newRider(hill, k.x, -(k.s0 - 30));
-      r.v = 14;
-      const t = newTricks();
-      let spinAtTakeoff = 0;
-      for (let i = 0; i < 4 / H && spinAtTakeoff === 0; i++) {
-        const ev = noEv();
-        const dx = onKicker(r.x, r.z) ? x : 0; // line up straight, drag once on the kicker
-        const inp = trickRiderInput(t, { steer: dx, brake: 0, jump: false });
-        stepRider(r, inp, hill, H, ev);
-        stepTricks(t, r, { ...idle(), x: dx }, H, ev);
-        if (ev.takeoff) { for (let j = 0; j < 12; j++) stepTricks(t, r, idle(), H, noEv()); spinAtTakeoff = t.spin || 1e-9; }
-      }
-      return spinAtTakeoff;
-    };
-    expect(ride(1)).toBeGreaterThan(0.3);
-    expect(Math.abs(ride(0))).toBeLessThan(0.01);
+    const r = newRider(hill, k.x, -(k.s0 - 30));
+    r.v = 14;
+    const t = newTricks();
+    let spinAtTakeoff = 0, steer = 0;
+    for (let i = 0; i < 4 / H && !spinAtTakeoff; i++) {
+      const ev = noEv();
+      const dx = onKicker(r.x, r.z) ? 0.5 : 0;
+      const inp = trickRiderInput(t, { steer: dx, brake: 0, jump: false });
+      if (dx) steer = inp.steer;
+      stepRider(r, inp, hill, H, ev);
+      stepTricks(t, r, { ...idle(), x: dx }, H, ev);
+      if (ev.takeoff) { for (let j = 0; j < 12; j++) stepTricks(t, r, idle(), H, noEv()); spinAtTakeoff = t.spin || 1e-9; }
+    }
+    expect(steer).toBe(0.5);
+    expect(Math.abs(spinAtTakeoff)).toBeLessThan(0.1); // only the drag in the air itself (a wind-up gave over 0.3)
   });
 });
 

@@ -22,16 +22,19 @@
     <div class="stat small" id="score-box"><b id="score">0</b> pts</div>
     <div class="stat tiny" id="weather"></div>
   </div>
-  <button id="restart" type="button">Restart</button>
+  <div class="top-buttons">
+    <button id="drop" type="button">Drop</button>
+    <button id="restart" type="button">Restart</button>
+  </div>
   <div id="trick" hidden><div id="trick-name"></div><div id="trick-pts"></div><div id="trick-combo"></div></div>
-  <button id="grab" type="button" aria-label="Grab">Grab</button>
+  <button id="walk" type="button">Walk</button>
 </div>
 <div id="hint" hidden>Drag left and right to carve. Drag down to skid to a stop. Tap to jump.</div>
 
 <div class="panel" id="start" hidden>
   <div class="card">
     <h1>Kicker <b>Run</b></h1>
-    <p>A long run at sunset. Pick how you want to ride it.</p>
+    <p>A whole mountain at sunset. Ride anywhere.</p>
     <div class="modes">
       <button class="go" id="go-free" type="button">Freestyle<small>Kickers, trees and snowflakes</small></button>
       <button class="go alt" id="go-slalom" type="button">Slalom<small>Gates against the clock</small></button>
@@ -39,12 +42,23 @@
     <div class="how">
       <div><strong>Drag sideways</strong>Carve left and right</div>
       <div><strong>Drag down</strong>Skid to a stop</div>
-      <div><strong>Tap</strong>Jump</div>
-      <div><strong>In the air</strong>Drag to spin and flip, hold Grab</div>
+      <div><strong>Hold still, let go</strong>Jump (hold longer, jump higher)</div>
+      <div><strong>In the air</strong>Drag to spin and flip</div>
+      <div><strong>Touch in the air</strong>Grab: left or right hand, two fingers both</div>
       <div><strong>Swipe up</strong>Turn round, ride switch</div>
-      <div><strong>Keyboard</strong>Arrows, Space, G to grab</div>
+      <div><strong>Drop</strong>Start anywhere on the mountain</div>
+      <div><strong>Walk</strong>Off your skis and on foot</div>
     </div>
     <div class="gear" id="gear"></div>
+  </div>
+</div>
+
+<div class="panel" id="drops" hidden>
+  <div class="card">
+    <h1>Drop <b>in</b></h1>
+    <p>Pick where on the mountain to start.</p>
+    <div class="drop-list" id="drop-list"></div>
+    <button class="go" id="drop-close" type="button">Back to riding</button>
   </div>
 </div>
 

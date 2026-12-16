@@ -5,8 +5,9 @@
 import type { Rider, RiderInput, StepEvents } from './rider';
 import { KICKERS, features } from './terrain';
 
-export type Grab = 'mute' | 'tail' | 'japan' | 'safety';
-export const GRABS: readonly Grab[] = ['mute', 'tail', 'japan', 'safety'];
+export type Grab = 'mute' | 'tail' | 'japan' | 'safety' | 'truck';
+export const GRABS: readonly Grab[] = ['mute', 'tail', 'japan', 'safety', 'truck'];
+const GRAB_NAME: Record<Grab, string> = { mute: 'Mute', tail: 'Tail', japan: 'Japan', safety: 'Safety', truck: 'Truck Driver' };
 
 const DEG = Math.PI / 180;
 
@@ -41,7 +42,7 @@ export const TRICK = {
   PRESS_MIN: 0.4,     // a press shorter than this does not score
   BUTTER: 5,          // butter spin rate at full drag, rad/s
   BUTTER_OK: 60 * DEG,
-  PRESS_STEER: 0.3,   // steering kept while you press
+  PRESS_STEER: 0.65,  // steering kept while you press
 };
 
 /** What the player is doing this step. x: -1..1 (right +), y: -1..1 (up +). */
@@ -90,7 +91,7 @@ export interface TrickEvents {
 export function newTricks(): Tricks {
   return {
     switch: false, startSwitch: false, spin: 0, flip: 0, spinRate: 0, flipRate: 0, windSpin: 0, cork: 0, tilt: 0,
-    grab: null, grabAmt: 0, grabTime: { mute: 0, tail: 0, japan: 0, safety: 0 },
+    grab: null, grabAmt: 0, grabTime: { mute: 0, tail: 0, japan: 0, safety: 0, truck: 0 },
     wind: 0, pivot: 0, press: 0, pressAmt: 0, pressTime: 0, pressSwitch: false, upTime: 0, butter: 0,
     spinLeft: 0, flipLeft: 0, crash: 0, wobble: 0,
   };
@@ -160,7 +161,7 @@ function rotate(t: Tricks, inp: TrickInput, h: number): void {
   t.tilt += (want.cork * T.CORK_TILT - t.tilt) * ease(want.cork ? 6 : 3, h);
 
   // grabs: the pose blends in, the time counts while it is held
-  const g = inp.grab && t.crash <= 0 ? (t.grab ?? inp.grabDir) : null;
+  const g = inp.grab && t.crash <= 0 ? inp.grabDir : null;
   t.grab = g;
   t.grabAmt += ((g ? 1 : 0) - t.grabAmt) * ease(g ? 12 : 9, h);
   if (g) t.grabTime[g] += h;
@@ -185,7 +186,7 @@ function endPress(t: Tricks, ev: TrickEvents): void {
   t.press = 0; t.pressTime = 0; t.butter = 0;
 }
 
-function onSnow(t: Tricks, r: Rider, inp: TrickInput, h: number, ev: TrickEvents): void {
+function onSnow(t: Tricks, _r: Rider, inp: TrickInput, h: number, ev: TrickEvents): void {
   const T = TRICK;
   t.crash = Math.max(0, t.crash - h);
   t.wobble = Math.max(0, t.wobble - h);
@@ -197,15 +198,13 @@ function onSnow(t: Tricks, r: Rider, inp: TrickInput, h: number, ev: TrickEvents
   t.tilt *= Math.exp(-8 * h);
   const ok = t.crash <= 0;
 
-  // wind-up: a sideways drag on the kicker coils the spin you will leave the lip with
-  const kick = ok && onKicker(r.x, r.z);
+  // steering stays yours everywhere: no wind-up on the kickers any more (spins start in the air)
+  t.wind = 0;
   const wx = Math.abs(inp.x) > T.DEAD ? clamp(inp.x, -1, 1) : 0;
-  if (kick && wx) t.wind += (wx - t.wind) * ease(T.WIND_UP, h);
-  else t.wind *= Math.exp(-(kick ? 1 : 5) * h);
 
-  // presses: hold the drag up for the nose, hold Grab for the tail
+  // a press: hold the drag up for the nose
   t.upTime = ok && inp.y > T.PRESS_Y ? t.upTime + h : 0;
-  const want = !ok || kick ? 0 : inp.grab ? -1 : t.upTime >= T.PRESS_HOLD ? 1 : 0;
+  const want = !ok ? 0 : t.upTime >= T.PRESS_HOLD ? 1 : 0;
   if (t.press && want !== t.press) endPress(t, ev);
   if (want && !t.press) { t.press = want; t.pressSwitch = t.switch; t.pressTime = 0; t.butter = 0; }
   if (t.press) {
@@ -230,7 +229,6 @@ export function mainGrab(t: Tricks): Grab | null {
 }
 
 const NUM = ['', '', 'Double ', 'Triple ', 'Quad '];
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /** The trick so far: its name and its points (before the landing counts). */
 export function describe(t: Tricks, airTime: number): { name: string; points: number } {
@@ -255,7 +253,7 @@ export function describe(t: Tricks, airTime: number): { name: string; points: nu
     parts.push(`${cork ? 'Cork ' : ''}${halves * 180}`);
     points += 180 * halves * (1 + 0.25 * (halves - 1)) * (cork ? 1.25 : 1);
   }
-  if (grab) { parts.push(`${t.grabTime[grab] >= T.TWEAK ? 'Tweaked ' : ''}${cap(grab)}`); points += grabPts; }
+  if (grab) { parts.push(`${t.grabTime[grab] >= T.TWEAK ? 'Tweaked ' : ''}${GRAB_NAME[grab]}`); points += grabPts * (grab === 'truck' ? 1.25 : 1); }
   if (!parts.length) {
     if (airTime < 1.4) return { name: '', points: 0 };
     parts.push('Big Air');
@@ -312,7 +310,6 @@ export function stepTricks(t: Tricks, r: Rider, inp: TrickInput, h: number, ev: 
 export function trickRiderInput(t: Tricks, inp: RiderInput): RiderInput {
   if (t.crash > 0) { inp.steer = 0; inp.brake = 0.7; inp.jump = false; }
   else if (t.press) inp.steer *= TRICK.PRESS_STEER;
-  else if (Math.abs(t.wind) > 0.05) inp.steer *= TRICK.WIND_STEER;
   return inp;
 }
 

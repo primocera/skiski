@@ -4,15 +4,15 @@
 // neon skis. That costs a few sums per pixel and no extra lights.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FINISH_S, START_S, baseHeight } from './terrain';
+import { FINISH_S, START_S, TOWN_S0, TOWN_S1, baseHeight } from './terrain';
 
 // lamp grid: one row each side, the two rows offset by half a gap
 export const LAMP_SP = 34;
-export const LAMP_N = 30;
+export const LAMP_N = 54;
 export const LAMP_L0 = 14, LAMP_R0 = 31; // first lamp on the left and on the right
-export const LAMP_X = 28.5;              // posts stand on the bank, past where you can ride
+export const LAMP_X = 37;                // posts stand out at the side of the park
 const ARM = 1.7, POST_H = 6.6;
-const POOL_X = 21.5;                     // where the light lands on the snow (thrown in over the run)
+const POOL_X = 30;                        // where the light lands on the snow (thrown in towards the run)
 
 /** Where every lamp head is (x, s, side). */
 export function lampSpots(): { x: number; s: number; side: number }[] {
@@ -50,6 +50,9 @@ vec3 snowGlow(vec2 p) {
     // the start and finish arches are floodlit
     vec2 a = vec2(p.x * 0.8, s - ${f(START_S)}), b = vec2(p.x * 0.6, s - ${f(FINISH_S)});
     l += 1.1 * exp(-dot(a, a) * 0.012) + 1.1 * exp(-dot(b, b) * 0.008);
+    // the town: warm light from the windows and the Christmas lights along the street
+    float tw = smoothstep(${f(TOWN_S0 - 5)}, ${f(TOWN_S0 + 15)}, s) * (1.0 - smoothstep(${f(TOWN_S1 - 20)}, ${f(TOWN_S1)}, s));
+    l += tw * exp(-p.x * p.x * 0.0035) * (0.8 + 0.25 * sin(s * 0.55));
     g += lampColor * l * nightAmt;
   }
   vec2 d = p - skiPos;

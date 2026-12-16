@@ -1,11 +1,18 @@
 // Things on the course that move or change: snowflakes to collect, slalom gates, and the chairlift.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BEHIND, HILL_L, baseHeight } from './terrain';
+import { BEHIND, TOWN_S0, baseHeight } from './terrain';
 import { GATES, TOKENS } from './course';
 import { LIFT_X } from './world';
 
 const d = new THREE.Object3D();
+
+/** Where the chairlift's towers stand (distance down the hill), from just above the town to the top. */
+export function liftTowers(): number[] {
+  const out: number[] = [];
+  for (let s = TOWN_S0 - 20; s >= -BEHIND; s -= 72) out.push(s);
+  return out;
+}
 
 /** Gold snowflakes that spin and bob; ride through one to take it. */
 export class Tokens {
@@ -133,7 +140,7 @@ export class Chairlift {
     const towerGeo = new THREE.BoxGeometry(0.5, 9, 0.5); towerGeo.translate(0, 4.5, 0);
     const armGeo = new THREE.BoxGeometry(4.6, 0.3, 0.3);
     const towers: THREE.BufferGeometry[] = [];
-    for (let s = HILL_L - 20; s >= -BEHIND; s -= 72) {
+    for (const s of liftTowers()) {
       const z = -s, y = baseHeight(LIFT_X, z);
       towers.push(towerGeo.clone().translate(LIFT_X, y, z), armGeo.clone().translate(LIFT_X, y + 9, z));
       this.up.push(new THREE.Vector3(LIFT_X - 2.1, y + 8.8, z));

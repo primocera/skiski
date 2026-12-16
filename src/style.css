@@ -98,11 +98,16 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 #trick.crash #trick-name { color: var(--pink); }
 #trick.bank #trick-pts { font-size: 26px; }
 @keyframes trick-in { from { transform: scale(0.85); opacity: 0; } }
-#grab {
+#walk {
   position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom));
-  width: 76px; height: 76px; border-radius: 50%; border: 2px solid var(--line); pointer-events: auto; touch-action: none;
-  background: rgba(18, 15, 38, 0.4); color: var(--ink); font: 700 15px/1 var(--font); cursor: pointer;
-  opacity: 0.45; transition: opacity 0.15s, background 0.15s;
+  width: 68px; height: 68px; border-radius: 50%; border: 2px solid var(--line); pointer-events: auto; touch-action: none;
+  background: rgba(18, 15, 38, 0.45); color: var(--ink); font: 700 15px/1 var(--font); cursor: pointer;
 }
-#grab.air { opacity: 1; background: rgba(255, 143, 180, 0.35); border-color: var(--pink); }
-#grab:active { background: rgba(255, 143, 180, 0.6); }
+#walk.on { background: rgba(255, 143, 180, 0.4); border-color: var(--pink); }
+.top-buttons { display: flex; gap: 8px; pointer-events: none; }
+#drop {
+  pointer-events: auto; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line);
+  background: rgba(18, 15, 38, 0.45); color: var(--ink); font: 700 15px/1 var(--font); cursor: pointer;
+}
+.drop-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.drop-list .go { margin: 0; padding: 12px 10px; border-radius: 18px; display: grid; gap: 5px; }

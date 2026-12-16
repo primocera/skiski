@@ -1,13 +1,13 @@
 // Everything that stays put: sky with a low sun, light, the snow, kickers, trees, rocks, the start and
 // finish arches and far mountains.
 import * as THREE from 'three';
-import { BEHIND, FINISH_S, HILL_L, HILL_W, KICKERS, START_S, baseHeight, kickerAdd, type Kicker } from './terrain';
-import { OBSTACLES } from './course';
+import { BACK, BEHIND, FINISH_S, HILL_L, HILL_W, KICKERS, PIPE, PIPE_HALF, START_S, WORLD_X, baseHeight, kickerAdd, pipeAmt, type Kicker } from './terrain';
+import { FOREST, LIFT_X, OBSTACLES } from './course';
 import { TILE_COUNT, TILE_L, TILE_S0, tileOf, tileV } from './tracks';
 
 export const SUN_DIR = new THREE.Vector3(-0.62, 0.3, -0.72).normalize();
 export const HORIZON = new THREE.Color('#e9d2d6');
-export const LIFT_X = -44;
+export { LIFT_X };
 
 const rand = (a: number, b: number) => a + (b - a) * Math.random();
 /** The kicker lips and flags (one material, so they can glow at night). */
@@ -73,13 +73,12 @@ export function buildLights(scene: THREE.Scene): THREE.DirectionalLight {
   return sun;
 }
 
-/** Grid lines across: 1 m apart on the run, 4 m apart out in the forest. */
+/** Grid lines across: half a metre over the halfpipe walls, 1 m on the park, 2 m to the ridges, 4 m out in the wild. */
 function acrossLines(): number[] {
-  const xs: number[] = [];
-  for (let x = -68; x < -HILL_W / 2; x += 4) xs.push(x);
-  for (let x = -HILL_W / 2; x <= HILL_W / 2; x += 1) xs.push(x);
-  for (let x = HILL_W / 2 + 4; x <= 68; x += 4) xs.push(x);
-  return xs;
+  const half: number[] = [];
+  const step = (a: number) => (a >= PIPE.floor - 0.5 && a < PIPE_HALF + 1 ? 0.5 : a < 40 ? 1 : a < 100 ? 2 : 4);
+  for (let a = 0; a <= WORLD_X; a += step(a)) half.push(a);
+  return [...half.slice(1).reverse().map((a) => -a), ...half];
 }
 
 /**
@@ -89,16 +88,21 @@ function acrossLines(): number[] {
 export function buildSnow(materials: THREE.Material[]): THREE.Group {
   const g = new THREE.Group();
   const xs = acrossLines();
-  for (let t = 0; t < TILE_COUNT; t++) {
-    const s0 = Math.max(-BEHIND, TILE_S0 + t * TILE_L), s1 = Math.min(HILL_L, TILE_S0 + (t + 1) * TILE_L);
+  // the back side (behind the track map) reads tile 0's untouched edge
+  for (let t = -1; t < TILE_COUNT; t++) {
+    const s0 = t < 0 ? -BACK : Math.max(-BEHIND, TILE_S0 + t * TILE_L), s1 = t < 0 ? -BEHIND : Math.min(HILL_L, TILE_S0 + (t + 1) * TILE_L);
     if (s1 <= s0) continue;
-    const rows = Math.round(s1 - s0);
+    // rows 2 m apart, 1 m where the snow bends quickly (the pipe's ends)
+    const ss: number[] = [];
+    for (let s = s0; s < s1 - 1e-6;) { ss.push(s); s += pipeAmt(s) > 0 && pipeAmt(s) < 1 ? 1 : 2; }
+    ss.push(s1);
+    const rows = ss.length - 1;
     const pos: number[] = [], uv: number[] = [], idx: number[] = [];
     for (let j = 0; j <= rows; j++) {
-      const s = s0 + ((s1 - s0) * j) / rows;
+      const s = ss[j];
       for (const x of xs) {
         pos.push(x, baseHeight(x, -s), -s);
-        uv.push((x + HILL_W / 2) / HILL_W, tileV(t, s));
+        uv.push((x + HILL_W / 2) / HILL_W, tileV(Math.max(0, t), s));
       }
     }
     const n = xs.length;
@@ -111,7 +115,7 @@ export function buildSnow(materials: THREE.Material[]): THREE.Group {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, materials[t]);
+    const mesh = new THREE.Mesh(geo, materials[Math.max(0, t)]);
     mesh.receiveShadow = true;
     g.add(mesh);
   }
@@ -178,27 +182,54 @@ function pineGeometry(): THREE.BufferGeometry {
 }
 const pineMaterial = () => new THREE.MeshLambertMaterial({ color: '#2b2a5e', flatShading: true });
 
-/** The forest on both sides of the run, as one instanced mesh, with a gap for the chairlift. */
-export function buildForest(): THREE.InstancedMesh {
-  const n = 1900;
-  const mesh = new THREE.InstancedMesh(pineGeometry(), pineMaterial(), n);
+/**
+ * The forest all over the mountain (every tree is solid: see FOREST), in bands down the hill so the
+ * bands out of sight, and out of the sun's small shadow box, are skipped.
+ */
+export function buildForest(): THREE.Group {
+  const g = new THREE.Group();
+  const geo = pineGeometry(), mat = pineMaterial();
   const d = new THREE.Object3D();
-  let i = 0;
-  while (i < n) {
-    const side = i % 2 ? 1 : -1;
-    const x = side * rand(25.5, 66), z = -rand(-BEHIND + 2, HILL_L + 10);
-    if (Math.abs(x - LIFT_X) < 5) continue;
-    // fewer trees right at the edge of the run, so you can see out
-    if (Math.abs(x) < 29 && Math.random() < 0.4) continue;
-    const s = rand(0.7, 1.9);
-    d.position.set(x, baseHeight(x, z) - 0.3, z);
-    d.scale.set(s, s * rand(0.85, 1.3), s);
-    d.rotation.y = rand(0, 6);
-    d.updateMatrix();
-    mesh.setMatrixAt(i++, d.matrix);
+  const BAND = 120;
+  const bands = new Map<number, number[]>();
+  FOREST.forEach((t, i) => {
+    const k = Math.floor(t.s / BAND) * 2 + (t.x < 0 ? 0 : 1);
+    let list = bands.get(k);
+    if (!list) bands.set(k, (list = []));
+    list.push(i);
+  });
+  for (const list of bands.values()) {
+    const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((i, j) => {
+      const t = FOREST[i], sc = t.h / 4.8;
+      d.position.set(t.x, baseHeight(t.x, -t.s) - 0.3, -t.s);
+      d.scale.set(sc * (0.8 + ((i * 37) % 10) / 25), sc, sc * (0.8 + ((i * 53) % 10) / 25));
+      d.rotation.y = (i * 2.39) % 6.28;
+      d.updateMatrix();
+      mesh.setMatrixAt(j, d.matrix);
+    });
+    mesh.computeBoundingSphere();
+    mesh.castShadow = true;
+    g.add(mesh);
   }
-  mesh.castShadow = true;
-  return mesh;
+  return g;
+}
+
+/** The halfpipe's coping: a dark edge along the top of each wall, and a banner over the drop in. */
+export function buildPipe(): THREE.Group {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({ color: '#5b4fc4' });
+  for (const side of [-1, 1]) {
+    const pts: THREE.Vector3[] = [];
+    for (let s = PIPE.s0 + PIPE.ease; s <= PIPE.s1 - PIPE.ease; s += 2) {
+      const x = PIPE.x + side * (PIPE_HALF - 0.05);
+      pts.push(new THREE.Vector3(x, baseHeight(x, -s) + 0.04, -s));
+    }
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, 0.09, 5), mat);
+    g.add(tube);
+  }
+  g.add(arch(PIPE.s0 - 4, PIPE_HALF + 3, 'HALFPIPE', '#ff6f9f'));
+  return g;
 }
 
 /** The trees and rocks you can hit (they are in the course data, so the physics knows them). */
@@ -277,7 +308,7 @@ function arch(s: number, halfW: number, text: string, bg: string): THREE.Group {
 
 export function buildArches(): THREE.Group {
   const g = new THREE.Group();
-  g.add(arch(START_S, 9, 'KICKER RUN', '#ff6f9f'), arch(FINISH_S, 15, 'FINISH', '#5b4fc4'));
+  g.add(arch(START_S, 9, 'KICKER RUN', '#ff6f9f'), arch(FINISH_S, 13, 'FINISH · TOWN', '#5b4fc4'));
   return g;
 }
 
