@@ -4,7 +4,8 @@
 // neon skis. That costs a few sums per pixel and no extra lights.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FINISH_S, PIPE, PIPE_HALF, START_S, TOWN_S0, TOWN_S1, baseHeight } from './terrain';
+import { FINISH_S, PIPE, PIPE_HALF, START_S, TOWN_S0, baseHeight } from './terrain';
+import { CHURCH_TOWER_S, LIFT_BASE, LIFT_X, RINK, SQUARE, STREET, TOWN_TREE } from './course';
 
 // lamp grid: one row each side, the two rows offset by half a gap
 export const LAMP_SP = 34;
@@ -50,14 +51,33 @@ vec3 snowGlow(vec2 p) {
     // the start and finish arches are floodlit
     vec2 a = vec2(p.x * 0.8, s - ${f(START_S)}), b = vec2(p.x * 0.6, s - ${f(FINISH_S)});
     l += 1.1 * exp(-dot(a, a) * 0.012) + 1.1 * exp(-dot(b, b) * 0.008);
-    // the town: warm light from the windows and the Christmas lights along the street
-    float tw = smoothstep(${f(TOWN_S0 - 5)}, ${f(TOWN_S0 + 15)}, s) * (1.0 - smoothstep(${f(TOWN_S1 - 20)}, ${f(TOWN_S1)}, s));
-    l += tw * exp(-p.x * p.x * 0.0035) * (0.8 + 0.25 * sin(s * 0.55));
     // the halfpipe: lit from the glowing lines along its decks, brightest up the walls
     float pp = smoothstep(${f(PIPE.s0)}, ${f(PIPE.s0 + 12)}, s) * (1.0 - smoothstep(${f(PIPE.s1 - 12)}, ${f(PIPE.s1)}, s));
     float pu = abs(p.x - ${f(PIPE.x)}) - ${f(PIPE_HALF)};
     l += pp * (0.45 * step(pu, 0.0) + 0.75 * exp(-pu * pu * 0.12));
+    // the town: lanterns and windows along the street, the market down the square, the big tree,
+    // the rink, the church door and the lift station; a softer wash round the houses behind
+    float ax = abs(p.x);
+    float st = smoothstep(${f(TOWN_S0 + 5)}, ${f(TOWN_S0 + 20)}, s) * (1.0 - smoothstep(${f(CHURCH_TOWER_S - 4)}, ${f(CHURCH_TOWER_S + 2)}, s));
+    float eg = ax - ${f(STREET - 1.5)};
+    l += st * (0.6 * exp(-eg * eg * 0.03) * (0.75 + 0.25 * sin(s * 0.571)) + 0.35 * exp(-ax * ax * 0.006));
+    float bk = ax - 36.0;
+    l += smoothstep(${f(TOWN_S0 + 15)}, ${f(TOWN_S0 + 30)}, s) * (1.0 - smoothstep(2060.0, 2075.0, s)) * 0.25 * exp(-bk * bk * 0.004);
+    float sq = smoothstep(${f(SQUARE.s0 - 4)}, ${f(SQUARE.s0 + 2)}, s) * (1.0 - smoothstep(${f(SQUARE.s1 - 2)}, ${f(SQUARE.s1 + 4)}, s));
+    float mk = ax - 18.5;
+    l += sq * (0.3 * (1.0 - smoothstep(20.0, 27.0, ax)) + 0.7 * exp(-mk * mk * 0.08));
+    vec2 tr = vec2(p.x - ${f(TOWN_TREE.x)}, s - ${f(TOWN_TREE.s)});
+    l += 1.2 * exp(-dot(tr, tr) * 0.012);
+    float rk = (1.0 - smoothstep(${f(RINK.hx - 1)}, ${f(RINK.hx + 2)}, abs(p.x - ${f(RINK.x)}))) * (1.0 - smoothstep(${f(RINK.hs - 1)}, ${f(RINK.hs + 2)}, abs(s - ${f(RINK.s)})));
+    l += 0.5 * rk;
+    vec2 ch = vec2(p.x * 0.7, s - ${f(CHURCH_TOWER_S - 4)});
+    l += 0.9 * exp(-dot(ch, ch) * 0.012);
+    vec2 lf = vec2(p.x - ${f(LIFT_X)}, (s - ${f(LIFT_BASE.s)}) * 0.8);
+    l += 0.9 * exp(-dot(lf, lf) * 0.012);
+    l += step(${f(LIFT_X)}, p.x) * step(p.x, ${f(-STREET)}) * 0.4 * exp(-(s - ${f(LIFT_BASE.s)}) * (s - ${f(LIFT_BASE.s)}) * 0.12);
     g += lampColor * l * nightAmt;
+    // the tree's lights tint the snow under it, the rink's lights the ice
+    g += nightAmt * (vec3(0.45, 0.1, 0.12) * exp(-dot(tr, tr) * 0.035) + vec3(0.08, 0.2, 0.45) * rk);
   }
   vec2 d = p - skiPos;
   g += skiColor * exp(-dot(d, d) * 0.8);

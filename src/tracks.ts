@@ -31,7 +31,8 @@ export class Tracks {
   constructor() {
     const w = Math.round(HILL_W * PX_PER_M), h = Math.round(TILE_L * PX_PER_M);
     for (let i = 0; i < TILE_COUNT; i++) {
-      this.targets.push(new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }));
+      // one channel is enough (the snow reads .r): a quarter of the memory
+      this.targets.push(new THREE.WebGLRenderTarget(w, h, { format: THREE.RedFormat, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }));
       // Track space: X = world x, Y = distance down the hill (s = -z). It matches the snow mesh's uv.
       const s0 = TILE_S0 + i * TILE_L;
       this.cameras.push(new THREE.OrthographicCamera(-HILL_W / 2, HILL_W / 2, s0 + TILE_L, s0, -1, 1));

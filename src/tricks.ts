@@ -1,5 +1,5 @@
 // Tricks: spins, flips, corks and grabs in the air, how you land them, switch riding (skiing
-// backwards) with a quick pivot, a spin wind-up on the kicker, and presses and butters on the snow.
+// backwards) with a quick pivot, a spin pre-wound while you load a jump, and presses and butters on the snow.
 // Plain numbers, no three.js, so it can be tested. Angles are radians.
 // Spin positive = turning to the right; flip positive = backflip; press +1 = nose, -1 = tail.
 import type { Rider, RiderInput, StepEvents } from './rider';
@@ -20,8 +20,8 @@ export const TRICK = {
   CORK_LO: 25 * DEG,  // a drag between these angles from the horizontal is a cork
   CORK_HI: 65 * DEG,
   CORK_TILT: 1.15,    // how far a cork tips the spin axis, radians
-  WIND_SPIN: 8.5,     // spin you leave the lip with from a full wind-up, rad/s
-  WIND_UP: 4,         // how fast the wind-up builds, 1/s
+  WIND_SPIN: 5.5,     // spin you take off with from a full pre-wind, rad/s (a head start, about a 180)
+  WIND_UP: 8,         // how fast the pre-wind follows the finger, 1/s
   WIND_FADE: 1.2,     // how fast a wind-up spin fades in the air, 1/s
   WIND_STEER: 0.1,    // steering kept while you wind up (so you stay on the kicker)
   SPIN_OK: 50 * DEG,  // land a spin this close to a half turn, or crash
@@ -46,7 +46,10 @@ export const TRICK = {
 };
 
 /** What the player is doing this step. x: -1..1 (right +), y: -1..1 (up +). */
-export interface TrickInput { x: number; y: number; grab: boolean; grabDir: Grab; pivot: boolean }
+export interface TrickInput {
+  x: number; y: number; grab: boolean; grabDir: Grab; pivot: boolean;
+  wind?: number; // -1..1, a spin pre-wound while loading a jump (a small sideways move of the held finger)
+}
 
 export interface Tricks {
   switch: boolean;      // riding backwards
@@ -198,8 +201,10 @@ function onSnow(t: Tricks, _r: Rider, inp: TrickInput, h: number, ev: TrickEvent
   t.tilt *= Math.exp(-8 * h);
   const ok = t.crash <= 0;
 
-  // steering stays yours everywhere: no wind-up on the kickers any more (spins start in the air)
-  t.wind = 0;
+  // a pre-wind while you load a jump: the upper body winds up, and you take off with a little spin.
+  // It only adds to the takeoff; steering stays yours.
+  const w = ok && !t.press ? clamp(inp.wind ?? 0, -1, 1) : 0;
+  t.wind += (w - t.wind) * ease(T.WIND_UP, h);
   const wx = Math.abs(inp.x) > T.DEAD ? clamp(inp.x, -1, 1) : 0;
 
   // a press: hold the drag up for the nose
@@ -264,6 +269,17 @@ export function describe(t: Tricks, airTime: number): { name: string; points: nu
   return { name, points: Math.round(points / 10) * 10 };
 }
 
+/**
+ * How it would land right now: off the half turn (or whole flip) is a crash, a bit off is sketchy,
+ * and so is landing with a grab still held (let go before you touch down to land clean).
+ */
+export function landingOdds(t: Tricks, spinErr = Math.abs(offBy(t.spin, Math.PI)), flipErr = Math.abs(offBy(t.flip, 2 * Math.PI))): Landing['result'] {
+  const T = TRICK;
+  if (spinErr > T.SPIN_OK || flipErr > T.FLIP_OK) return 'crash';
+  if (spinErr > T.SPIN_CLEAN || flipErr > T.FLIP_CLEAN || t.grab) return 'sketchy';
+  return 'clean';
+}
+
 /** Touch down: clean, sketchy or a crash, and the trick's name and points. */
 export function land(t: Tricks, r: Rider, airTime: number): Landing {
   const T = TRICK;
@@ -275,9 +291,7 @@ export function land(t: Tricks, r: Rider, airTime: number): Landing {
   t.spinLeft = offBy(t.spin, Math.PI);
   t.flipLeft = offBy(t.flip, 2 * Math.PI);
   t.spinRate = 0; t.flipRate = 0; t.windSpin = 0;
-  let result: Landing['result'] = 'clean';
-  if (spinErr > T.SPIN_OK || flipErr > T.FLIP_OK) result = 'crash';
-  else if (spinErr > T.SPIN_CLEAN || flipErr > T.FLIP_CLEAN || t.grab) result = 'sketchy';
+  const result = landingOdds(t, spinErr, flipErr);
   const perfect = result === 'clean' && spinErr <= T.SPIN_PERFECT && flipErr <= T.FLIP_PERFECT;
   if (result === 'crash') {
     t.crash = T.CRASH_TIME;
@@ -310,7 +324,7 @@ export function stepTricks(t: Tricks, r: Rider, inp: TrickInput, h: number, ev: 
 
 /**
  * What the tricks do to the riding: while you tumble you cannot steer or jump and the snow slows
- * you; winding up or pressing, a sideways drag mostly goes into the trick, not the carve.
+ * you; pressing, a sideways drag goes partly into the butter, not the carve.
  */
 export function trickRiderInput(t: Tricks, inp: RiderInput): RiderInput {
   if (t.crash > 0) { inp.steer = 0; inp.brake = 0.7; inp.jump = false; }

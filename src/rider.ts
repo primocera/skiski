@@ -1,7 +1,7 @@
 // The skier's physics: plain numbers, no three.js, so it can be tested and tuned on its own.
 // An arcade model: on the snow you move along it at a speed; off a lip you fly; landing projects
 // your velocity back onto the slope.
-import { PIPE, PIPE_HALF, WORLD_X, pipeAmt, pipeWall, type Ground } from './terrain';
+import { PIPE, PIPE_HALF, TOWN_S0, WORLD_X, pipeAmt, pipeWall, type Ground } from './terrain';
 
 export const TUNE = {
   G: 13.2,          // gravity, a little stronger than real for snappier airs
@@ -17,6 +17,8 @@ export const TUNE = {
   PIPE_PULL: 1,     // on a pipe wall gravity bends your line back down (1 = as much as real)
   PUMP: 0.3,        // carving down a pipe wall, gravity counts this much extra: speed for the next wall
   PIPE_VY: 6.2,     // out of the pipe, upward speed past this is mostly soaked up (keeps airs about 2 to 3 m)
+  RUN: 6.2,         // a run, dragging far, m/s
+  DEEP: 0.6,        // pace kept wading through deep snow off the groomed park
 };
 
 export interface Rider {
@@ -230,9 +232,27 @@ export class PostGrid {
   }
 }
 
+/** Off the groomed park (out past the trees' edge, or over the top on the back side), but not in the town. */
+export function deepSnow(x: number, z: number): boolean {
+  const s = -z;
+  return (Math.abs(x) > 38 || s < -20) && s < TOWN_S0 - 30;
+}
+
 /**
- * On foot: walk the way the stick points (a world direction, length 0..1), slower uphill,
- * turning to face where you go. A tap hops. Off the ground the usual air physics carries you.
+ * Walking pace for a drag of `m` (0..1): a walk that builds to full by halfway, a run past 0.7,
+ * slower uphill and in deep snow.
+ */
+export function walkPace(m: number, grade: number, deep: boolean): number {
+  const T = TUNE;
+  if (m <= 0.08) return 0;
+  const run = clamp((m - 0.7) / 0.3, 0, 1);
+  const pace = T.WALK * clamp(m / 0.5, 0, 1) + (T.RUN - T.WALK) * run;
+  return pace * clamp(1 - Math.max(0, grade) * 1.1, 0.3, 1) * (deep ? T.DEEP : 1);
+}
+
+/**
+ * On foot: walk the way the stick points (a world direction, length 0..1; far is a run), slower
+ * uphill and in deep snow, turning to face where you go. A tap hops. Off the ground the usual air physics carries you.
  */
 export function stepWalk(r: Rider, dx: number, dz: number, jump: boolean, g: Ground, h: number, ev: StepEvents): void {
   const T = TUNE;
@@ -245,8 +265,8 @@ export function stepWalk(r: Rider, dx: number, dz: number, jump: boolean, g: Gro
   }
   const fx = Math.sin(r.yaw), fz = -Math.cos(r.yaw);
   const grade = (g.height(r.x + fx * 0.5, r.z + fz * 0.5) - g.height(r.x, r.z)) / 0.5;
-  const target = m > 0.08 ? T.WALK * m * clamp(1 - Math.max(0, grade) * 1.1, 0.3, 1) : 0;
-  r.v += (target - r.v) * Math.min(1, 8 * h);
+  const target = walkPace(m, grade, deepSnow(r.x, r.z));
+  r.v += (target - r.v) * Math.min(1, (target > r.v ? 5 : 8) * h);
   r.yawRate = 0;
   r.brake = 0;
   if (jump) {

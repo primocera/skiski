@@ -17,7 +17,7 @@ export class Snowfall {
   private camVel = new THREE.Vector3();
   private v = new THREE.Vector3();
 
-  constructor(private pixelRatio: number) {
+  constructor(pixelRatio: number) {
     const pos = new Float32Array(COUNT * 3), seed = new Float32Array(COUNT * 3);
     for (let i = 0; i < COUNT; i++) {
       pos[i * 3] = Math.random() * BOX.x;
@@ -113,7 +113,8 @@ export class Snowfall {
     this.lastCam.copy(camera.position);
     (u.relVel.value as THREE.Vector3).set(wind.x * 0.95, -fall, wind.z * 0.95).sub(this.camVel);
     u.blur.value = 0.011 + 0.009 * density;
-    (u.viewport.value as THREE.Vector2).set(innerWidth * this.pixelRatio, innerHeight * this.pixelRatio);
+    const pr = u.scale.value / 420; // the pixel ratio, which can change (perf.ts)
+    (u.viewport.value as THREE.Vector2).set(innerWidth * pr, innerHeight * pr);
     // most of the box sits in front of the camera
     camera.getWorldDirection(this.fwd);
     (u.center.value as THREE.Vector3).copy(camera.position).addScaledVector(this.fwd, BOX.z * 0.32);

@@ -28,7 +28,9 @@
   </div>
   <div id="trick" hidden><div id="trick-name"></div><div id="trick-pts"></div><div id="trick-combo"></div></div>
   <button id="walk" type="button">Walk</button>
+  <button id="rewind" type="button" aria-label="Rewind (hold to keep going back)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5v14L2 12zM21 5v14l-9-7z"/></svg></button>
 </div>
+<div id="rewind-veil"></div>
 <div id="hint" hidden>Drag left and right to carve. Drag down to skid to a stop. Tap to jump.</div>
 
 <div class="panel" id="start" hidden>
@@ -44,10 +46,12 @@
       <div><strong>Drag down</strong>Skid to a stop</div>
       <div><strong>Hold still, let go</strong>Jump (hold longer, jump higher)</div>
       <div><strong>In the air</strong>Drag to spin and flip</div>
-      <div><strong>Touch in the air</strong>Grab: left or right hand, two fingers both</div>
+      <div><strong>Touch in the air</strong>Grab: left or right hand, two fingers both. Let go to land clean</div>
       <div><strong>Swipe up</strong>Turn round, ride switch</div>
       <div><strong>Drop</strong>Start anywhere on the mountain</div>
       <div><strong>Walk</strong>Off your skis and on foot</div>
+      <div><strong>Rewind</strong>Tap to go back, hold to keep going</div>
+      <div><strong>Loading a jump</strong>Nudge sideways to pre-wind a spin</div>
     </div>
     <div class="gear" id="gear"></div>
   </div>
@@ -56,8 +60,11 @@
 <div class="panel" id="drops" hidden>
   <div class="card">
     <h1>Drop <b>in</b></h1>
-    <p>Pick where on the mountain to start.</p>
-    <div class="drop-list" id="drop-list"></div>
+    <p>Tap a dot on the map, or pick one.</p>
+    <div class="drop-body">
+      <div class="drop-map-box"><canvas id="drop-map" aria-label="Map of the mountain"></canvas></div>
+      <div class="drop-list" id="drop-list"></div>
+    </div>
     <button class="go" id="drop-close" type="button">Back to riding</button>
   </div>
 </div>
