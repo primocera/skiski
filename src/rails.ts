@@ -4,37 +4,11 @@
 // instead, so you pop on with a jump. On it you hold the balance yourself with small drags sideways.
 import { TUNE, type Rider, type RiderInput, type StepEvents } from './rider';
 import { baseHeight, hill, type Ground } from './terrain';
-import { roofAdd } from './villagemap';
+import { JIBS, type Jib } from './jibspans';
+import { HOME_MAP } from './course';
+import { withHomes } from './homes';
 
-export type JibType = 'box' | 'rail';
-/** A point on the top: s down the hill, `up` metres above the snow there. */
-export interface JibPoint { s: number; up: number }
-export interface Jib {
-  type: JibType;
-  x: number;           // across the hill (every feature runs straight down)
-  w: number;           // width of the top
-  lead: 'ramp' | 'bump'; // ramp: ride straight on; bump: a hump to pop on from with a tap
-  wobble: number;      // how hard it is to stay on, 1 = normal
-  pts: JibPoint[];
-}
-
-/** An easy wide box at the top, a jib line in the side-hits zone and the open part, a rainbow over a finish roller. */
-const rainbow: JibPoint[] = Array.from({ length: 9 }, (_, i) => ({ s: 916 + i * 2, up: 0.4 + 0.95 * Math.sin((Math.PI * i) / 8) }));
-export const JIBS: Jib[] = [
-  { type: 'box', x: 0, w: 1.0, lead: 'ramp', wobble: 0.4, pts: [{ s: 56, up: 0.35 }, { s: 68, up: 0.35 }] },
-  { type: 'rail', x: 10, w: 0.1, lead: 'ramp', wobble: 0.65, pts: [{ s: 76, up: 0.4 }, { s: 87, up: 0.4 }] },
-  { type: 'rail', x: -5, w: 0.1, lead: 'bump', wobble: 1, pts: [{ s: 432, up: 0.8 }, { s: 448, up: 0.8 }] },
-  { type: 'rail', x: 5, w: 0.1, lead: 'bump', wobble: 1.15, pts: [{ s: 462, up: 0.75 }, { s: 470, up: 1.3 }, { s: 479, up: 0.45 }] },
-  { type: 'box', x: -3.5, w: 0.6, lead: 'ramp', wobble: 0.75, pts: [{ s: 642, up: 0.4 }, { s: 654, up: 0.4 }] },
-  { type: 'rail', x: 8, w: 0.1, lead: 'bump', wobble: 1, pts: [{ s: 662, up: 0.85 }, { s: 679, up: 0.85 }] },
-  { type: 'box', x: -4, w: 0.6, lead: 'ramp', wobble: 1, pts: [{ s: 681, up: 0.45 }, { s: 688, up: 0.95 }, { s: 696, up: 0.4 }] },
-  { type: 'box', x: 12, w: 0.7, lead: 'ramp', wobble: 1, pts: rainbow },
-  { type: 'box', x: -6, w: 0.8, lead: 'ramp', wobble: 0.55, pts: [{ s: 965, up: 0.35 }, { s: 979, up: 0.35 }] },
-  { type: 'rail', x: 6, w: 0.1, lead: 'ramp', wobble: 0.8, pts: [{ s: 966, up: 0.45 }, { s: 980, up: 0.45 }] },
-  // down the town street
-  { type: 'box', x: -5, w: 0.8, lead: 'ramp', wobble: 0.5, pts: [{ s: 1898, up: 0.4 }, { s: 1912, up: 0.4 }] },
-  { type: 'rail', x: 5, w: 0.1, lead: 'ramp', wobble: 0.75, pts: [{ s: 1904, up: 0.45 }, { s: 1920, up: 0.45 }] },
-];
+export { JIBS, type Jib, type JibPoint, type JibType } from './jibspans';
 
 /** A feature worked out in world space: its top as points, the length of each piece, its direction. */
 export interface JibLine {
@@ -111,10 +85,10 @@ export function leadAdd(j: Jib, x: number, s: number): number {
   return h * smooth(side);
 }
 
-/** The hill with the ramps and bumps, and the village's barn roofs, on it (freestyle only; the slalom rides the plain hill). */
+/** The hill with the snow ramps and bumps on it (freestyle only). */
 export function parkHeight(x: number, z: number): number {
   const s = -z;
-  let add = s < 250 ? roofAdd(x, s) : 0;
+  let add = 0;
   for (const j of JIBS) {
     if (Math.abs(x - j.x) > 1.6 || s < j.pts[0].s - 6 || s > j.pts[0].s) continue;
     add = Math.max(add, leadAdd(j, x, s));
@@ -122,16 +96,9 @@ export function parkHeight(x: number, z: number): number {
   return hill.height(x, z) + add;
 }
 
-export const park: Ground = {
-  height: parkHeight,
-  normal(x, z) {
-    const e = 0.3;
-    const hx = (parkHeight(x + e, z) - parkHeight(x - e, z)) / (2 * e);
-    const hz = (parkHeight(x, z + e) - parkHeight(x, z - e)) / (2 * e);
-    const l = Math.hypot(hx, 1, hz);
-    return [-hx / l, 1 / l, -hz / l];
-  },
-};
+/** What you ride on: the snow with the houses' roofs and drifts; in freestyle the ramps up to the rails too. */
+export const park: Ground = withHomes({ height: parkHeight, normal: hill.normal }, HOME_MAP);
+export const slalomHill: Ground = withHomes(hill, HOME_MAP);
 
 // ---- riding them ----
 

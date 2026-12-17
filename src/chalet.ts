@@ -1,12 +1,11 @@
-// The building blocks of both villages: houses are put together from coloured pieces merged into one mesh,
-// with windows, wreaths, small firs and Christmas lights. The bottom town (town.ts), the old village at the
+// The building blocks of both villages: things are put together from coloured pieces merged into one mesh,
+// with windows, wreaths, small firs and Christmas lights. (The houses themselves are in homeview.ts.) The bottom town (town.ts), the old village at the
 // top (village.ts) and the lights through the forest (trail.ts) are all made with these, and share one set
 // of materials.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { baseHeight } from './terrain';
 import { patchSnowGlow } from './night';
-import type { OldHouse } from './villagemap';
 
 export const PLASTER = ['#efe4cc', '#e6cfa8', '#d8a878', '#c97b68', '#f4efe6'];
 export const WOOD = ['#6e4529', '#5b3720', '#7d5233'];
@@ -230,55 +229,6 @@ export function archLights(K: Kit, s: number, half: number, gap = 0.36): void {
     const x = sx * (half - 0.22), y = ground(x, s);
     K.bulbs.line(V(x, y + 0.4, z + sz * 0.2), V(x, top - 0.7, z + sz * 0.2), gap, { colors: [WARM], kind: TWINKLE });
   }
-}
-
-// weathered wood and fieldstone, for the old houses up the mountain
-const OLD_WOOD = ['#4a3226', '#5a3d2a', '#3f2c27', '#6a4a30'];
-
-/** An old mountain house: log walls on a stone foundation that fills in below, down the slope. `rich`: more lights. */
-export function oldHouse(K: Kit, h: OldHouse, rich = true): void {
-  const { solid, fine, glow, bulbs, rnd } = K;
-  const z = -h.s, out = -h.side, y = h.y, top = y + h.wall, fx = h.x + out * h.hx, rotOut = out > 0 ? Math.PI / 2 : -Math.PI / 2;
-  const wood = OLD_WOOD[Math.floor(h.look * 4) % 4], shut = h.look < 0.6 ? SHUTTERS[Math.floor(h.look * 10) % 2] : null;
-  // stone up to knee height and down to the lowest snow, logs above
-  const stoneTop = y + 0.75, stoneLow = h.low - 0.7;
-  solid.box(h.hx * 2 + 0.24, stoneTop - stoneLow, h.hs * 2 + 0.24, STONE, h.x, (stoneTop + stoneLow) / 2, z);
-  solid.box(h.hx * 2, top - stoneTop, h.hs * 2, wood, h.x, (top + stoneTop) / 2, z);
-  fine.box(h.hx * 2 + 0.3, 0.2, h.hs * 2 + 0.3, DARK, h.x, stoneTop, z);
-  // a deep roof: the ridge across, the gable end to the street
-  const over = 0.75, w = h.hs + over, L = h.hx * 2 + over * 2, eave = (h.roof * over) / w;
-  attic(solid, wood, h.x, top, z, h.hs, eave, h.roof, h.hx * 2);
-  for (const sd of [-1, 1]) {
-    slope(solid, SNOW, h.x, top, z, w, h.roof, L, 0.5, sd, 0.25);
-    slope(fine, DARK, h.x, top, z, w, h.roof, L + 0.04, 0.14, sd, -0.06);
-  }
-  fine.box(L, 0.4, 0.7, SNOW, h.x, top + h.roof + 0.32, z);
-  if (h.chimney) {
-    const cx = h.x + h.side * h.hx * 0.4, cz = z + h.chimney * w * 0.45, low = top + h.roof * 0.4, ct = top + h.roof + 0.9;
-    solid.box(0.85, ct - low, 0.85, STONE, cx, (ct + low) / 2, cz);
-    fine.box(1.0, 0.2, 1.0, SNOW, cx, ct + 0.1, cz);
-    K.smoke.push(cx, ct + 0.3, cz);
-  }
-  // small windows: the street end and the two long sides
-  const dz = -h.door;
-  windowAt(K, fx, y + 1.75, z - h.hs * 0.45, rotOut, 0.75, 0.75, shut);
-  windowAt(K, fx, top + eave + (h.roof - eave) * 0.25, z, rotOut, 0.6, 0.6);
-  for (const wx of [-0.45, 0.45]) windowAt(K, h.x + wx * h.hx, y + 1.8, z + h.hs, 0, 0.75, 0.75, shut);
-  if (rich) windowAt(K, h.x, y + 1.8, z - h.hs, Math.PI, 0.75, 0.75, shut);
-  // where the foundation stands tall, a cellar window in the stone
-  if (y - h.low > 1.5) glow.plane(0.5, 0.35, '#ffa64a', h.x - h.hx * 0.4, y - 0.25, z - h.hs - 0.12, Math.PI, 0.03);
-  fine.box(0.12, 2.0, 1.2, DARK, fx + out * 0.1, y + 0.95, dz);
-  fine.box(0.14, 1.8, 0.95, '#6b2f25', fx + out * 0.13, y + 0.9, dz);
-  solid.box(1.0, 0.7, 1.5, STONE, fx + out * 0.55, y - 0.33, dz);
-  bulbs.add(fx + out * 0.35, y + 2.05, dz - 0.8, WARM, STEADY, h.look * 6, 1.8);
-  if (h.look > 0.65) wreath(K, fx + out * 0.2, y + 1.35, dz, rotOut);
-  // one warm string up the gable, most in plain gold; a few houses have icicles off the eave you ride towards
-  const r = rnd(), sc: Scheme = r < 0.6 ? { colors: [WARM], kind: TWINKLE } : r < 0.8 ? { colors: ['#ff3b4e', WARM], kind: STEADY } : { colors: MULTI, kind: CHASE };
-  const gx = h.x + out * (h.hx + over + 0.08), peak = V(gx, top + h.roof + 0.05, z), gap = rich ? 0.74 : 1;
-  bulbs.line(V(gx, top, z - w), peak, gap, sc);
-  bulbs.line(peak, V(gx, top, z + w), gap, sc);
-  const a = V(h.x - L / 2, top - 0.08, z + w + 0.04), b = V(h.x + L / 2, top - 0.08, z + w + 0.04);
-  if (rich && r < 0.35) bulbs.icicles(a, b, 0.65); else bulbs.line(a, b, gap, sc);
 }
 
 // ---- the materials, shared by everything with lights on it ----

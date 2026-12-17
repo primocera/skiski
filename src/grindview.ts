@@ -21,10 +21,12 @@ export class GrindHud {
   /** A popup when a grind ends: "50-50 12 m", and clean or not. */
   popup(ge: GrindEvents): void {
     const e = ge.grindEnd;
-    if (!e || e.metres < 1) return;
-    const sub = e.exit === 'fall' ? 'Fell off' : e.exit === 'pop' ? 'Popped off' : 'Clean';
-    this.popEl.innerHTML = `<b>${e.kind}</b> ${Math.round(e.metres)} m<small>${sub}</small>`;
-    this.popEl.classList.toggle('bad', !e.clean);
+    if (e && e.metres >= 1) this.show(e.kind, e.metres, e.exit === 'fall' ? 'Fell off' : e.exit === 'pop' ? 'Popped off' : 'Clean', !e.clean);
+  }
+
+  show(what: string, metres: number, sub: string, bad = false): void {
+    this.popEl.innerHTML = `<b>${what}</b> ${Math.round(metres)} m<small>${sub}</small>`;
+    this.popEl.classList.toggle('bad', bad);
     this.popEl.hidden = false;
     this.popEl.classList.remove('show'); void this.popEl.offsetWidth; this.popEl.classList.add('show');
     clearTimeout(this.timer);

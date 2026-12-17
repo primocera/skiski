@@ -1,4 +1,4 @@
-// The town at the bottom of the mountain: a street of chalets with balconies and smoking chimneys,
+// The town at the bottom of the mountain: a street of chalets (homes.ts: new ones every time, some to ride over)
 // down to a square with a big Christmas tree, a market and an ice rink, a church closing the street,
 // and the chairlift's bottom station up a lane on the left. Christmas lights everywhere: along the roofs
 // and balconies, icicles off the eaves, across the street, round the trees, the rink and the entrance arch.
@@ -7,15 +7,19 @@
 // and chase) and the chimney smoke.
 import * as THREE from 'three';
 import { FINISH_S, baseHeight } from './terrain';
-import { CHURCH, CHURCH_TOWER_S, HOUSES, LIFT_BASE, LIFT_X, RINK, SQUARE, STREET, TOWN_TREE, seeded, type House } from './course';
+import { CHURCH, CHURCH_TOWER_S, HOMES, LIFT_BASE, LIFT_X, RINK, SQUARE, STREET, TOWN_TREE, seeded } from './course';
+import { areaDist, footprint, inTheWay, toWorld, touch } from './homes';
+import { buildHome } from './homeview';
+import { SEED } from './seed';
 import {
-  CHASE, DARK, GREEN, MULTI, PLASTER, RED, SHUTTERS, SNOW, STEADY, STEEL, STONE, TWINKLE, V, WARM, WINDOW, WOOD,
+  CHASE, DARK, GREEN, MULTI, RED, SHUTTERS, SNOW, STEADY, STEEL, STONE, TWINKLE, V, WARM, WINDOW, WOOD,
   archLights, asRect, attic, dress, floorOf, ground, litTree, newKit, overlaps, scheme, slope, stall, windowAt, wreath,
   type Kit, type Mats, type Rect, type Round,
 } from './chalet';
 import type { Block, Post } from './rider';
 import type { Pool } from './glowmap';
 
+const HOUSES = HOMES.filter((h) => h.zone === 'town');
 const ARCH_HALF = 13;                    // the finish arch's posts (world.ts)
 const LAMP_X = STREET + 0.35, LAMP_H = 4.4;
 const RING_R = 10, RING_N = 16, RING_H = 2.4;
@@ -42,12 +46,12 @@ interface Layout {
 }
 
 function layout(): Layout {
-  const rnd = seeded(4242);
+  const rnd = seeded(SEED * 13 + 4242);
   const L: Layout = {
     lamps: [], stalls: [], benches: [], snowmen: [], sleds: [], piles: [], fences: [], trees: [], ring: [],
     rinkBoards: [], rinkPosts: [], church: [], hut: { x: LIFT_X, s: LIFT_BASE.s + 4.4, hx: 1.7, hs: 1.0, h: 2.9 }, liftPosts: [], paths: [],
   };
-  const taken: Rect[] = HOUSES.map((h) => ({ x: h.x, s: h.s, hx: h.hx, hs: h.hs, h: 0 }));
+  const taken: Rect[] = [];
   // open ground: the street, the lane to the lift, and the lanes either side of the square
   const laneEnd = LIFT_X + LIFT_BASE.hx;
   const open: Rect[] = [
@@ -55,7 +59,8 @@ function layout(): Layout {
     { x: (laneEnd - STREET) / 2, s: LIFT_BASE.s, hx: (-laneEnd - STREET) / 2, hs: LIFT_BASE.lane, h: 0 },
     ...[-1, 1].map((sd) => ({ x: sd * 14.5, s: (SQUARE.s0 + SQUARE.s1) / 2, hx: 4, hs: (SQUARE.s1 - SQUARE.s0) / 2, h: 0 })),
   ];
-  const fits = (r: Rect, m = 0.3) => !taken.some((t) => overlaps(r, t, m)) && !open.some((o) => overlaps(r, o));
+  const fits = (r: Rect, m = 0.3) => !taken.some((t) => overlaps(r, t, m)) && !open.some((o) => overlaps(r, o))
+    && !HOUSES.some((h) => touch(footprint(h), { x: r.x, s: r.s, yaw: 0, hu: r.hx, hv: r.hs }, m)) && !inTheWay(HOUSES, r.x, r.s, Math.min(r.hx, r.hs) + 0.2);
   const take = <T extends Rect | Round>(list: T[], item: T, check = false): boolean => {
     const r: Rect = 'r' in item ? asRect(item as Round) : (item as Rect);
     if (check && !fits(r)) return false;
@@ -94,12 +99,15 @@ function layout(): Layout {
     else take(L.stalls, { x: side * STALL_X, s, hx: 1.1, hs: 1.45, h: 3.2, side });
   }
 
-  // street lanterns in pairs, from below the arch to the square, and from the square to the church
+  // street lanterns in pairs, at uneven distances, from below the arch to the square and on to the church
   const lampRow = (from: number, to: number) => {
-    for (let s = from; s < to; s += 11) for (const sd of [-1, 1]) take(L.lamps, { x: sd * LAMP_X, s, r: 0.12, h: LAMP_H });
+    for (let s = from; s < to; s += rnd(8, 17)) {
+      const pair = [-1, 1].map((sd) => ({ x: sd * (LAMP_X + rnd(0, 1.6)), s: s + rnd(-2, 2), r: 0.12, h: LAMP_H }));
+      if (pair.every((l) => fits(asRect(l), 0.2))) pair.forEach((l) => take(L.lamps, l));
+    }
   };
-  lampRow(1885, SQUARE.s0 - 3);
-  lampRow(SQUARE.s1 + 5, CHURCH_TOWER_S - 4);
+  lampRow(1887, SQUARE.s0 - 5);
+  lampRow(SQUARE.s1 + 7, CHURCH_TOWER_S - 6);
 
   // lit trees flanking the church door, benches by the nave, the churchyard fence
   for (const sd of [-1, 1]) {
@@ -116,19 +124,14 @@ function layout(): Layout {
     take(L.sleds, { x: x + (x < 0 ? 1.2 : -1.2), s: s + 0.4, hx: 0.3, hs: 0.6, h: 0.45 }, true);
   }
 
-  // by the houses: a lit tree by the door, piles of shovelled snow, front gardens and paths behind
-  for (const h of HOUSES) {
-    const out = -h.side, fx = h.x + out * h.hx, door = h.s - 0.5 * h.hs;
-    if (rnd() < 0.7) take(L.trees, { x: fx + out * 0.85, s: door - 1.15, r: 0.45, h: rnd(1.5, 2.1) }, true);
-    if (rnd() < 0.45) take(L.piles, { x: h.x + h.side * h.hx * 0.4, s: h.s - h.hs - 1.1, r: rnd(0.6, 0.9), h: rnd(0.5, 0.8) }, true);
-    if (h.row === 1) {
-      const gx = fx + out * 3.5, ends = [h.s - h.hs, door - 0.8, door + 0.8, h.s + h.hs];
-      const path: Path = { x0: fx, s0: door, x1: out * (STREET - 0.5), s1: door, w: 1.3 };
-      const pr: Rect = { x: (path.x0 + path.x1) / 2, s: door, hx: Math.abs(path.x1 - path.x0) / 2, hs: 0.65, h: 0 };
-      if (!HOUSES.some((o) => o !== h && overlaps(pr, { x: o.x, s: o.s, hx: o.hx, hs: o.hs, h: 0 }))) L.paths.push(path);
-      for (const [a, b] of [[ends[0], ends[1]], [ends[2], ends[3]]]) take(L.fences, { x: gx, s: (a + b) / 2, hx: 0.06, hs: (b - a) / 2, h: 0.9 }, true);
-      for (const ss of [-1, 1]) take(L.fences, { x: (fx + gx) / 2, s: h.s + ss * h.hs, hx: 1.75, hs: 0.06, h: 0.9 }, true);
-    }
+  // round the houses: small lit trees, piles of shovelled snow, a bit of fence
+  for (const h of HOUSES) for (let k = 0; k < 3; k++) {
+    const a = rnd(0, 6.28), d = rnd(1.1, 1.8), [x, s] = toWorld(h, Math.cos(a) * (h.hu + d), Math.sin(a) * (h.hv + d)), what = rnd();
+    if (areaDist(footprint(h), x, s) < 0.6) continue;
+    if (what < 0.5) take(L.trees, { x, s, r: 0.5, h: rnd(1.5, 2.8) }, true);
+    else if (what < 0.8) { const r = rnd(0.6, 1.1); take(L.piles, { x, s, r, h: r * 0.8 }, true); }
+    else if (rnd() < 0.5) take(L.fences, { x, s, hx: rnd(1.2, 2.2), hs: 0.06, h: 0.9 }, true);
+    else take(L.fences, { x, s, hx: 0.06, hs: rnd(1.2, 2.2), h: 0.9 }, true);
   }
 
   // trodden paths: up the lane to the lift, and along the market stalls
@@ -138,10 +141,10 @@ function layout(): Layout {
 }
 const LAYOUT = layout();
 
-/** Everything solid in town: houses, the church, stalls, benches, fences and sleds as blocks; lamps, trees and the rest as posts. */
+/** Everything solid in town but the houses (those are in HOME_MAP): the church, stalls, benches, fences and sleds as blocks; lamps, trees and the rest as posts. */
 export function townColliders(): { blocks: Block[]; posts: Post[] } {
   const L = LAYOUT;
-  const blocks: Block[] = HOUSES.map((h) => ({ x: h.x, z: -h.s, hx: h.hx, hz: h.hs, top: floorOf(h) + h.wall + h.roof }));
+  const blocks: Block[] = [];
   for (const r of [...L.church, L.hut, ...L.stalls, ...L.benches, ...L.fences, ...L.sleds, ...L.rinkBoards]) {
     blocks.push({ x: r.x, z: -r.s, hx: r.hx, hz: r.hs, top: floorOf(r) + r.h });
   }
@@ -156,7 +159,6 @@ export function townColliders(): { blocks: Block[]; posts: Post[] } {
 /** The light the town throws on the snow: doors and windows, street lanterns, the market, the big tree, the rink, the church. */
 export function townPools(): Pool[] {
   const L = LAYOUT, out: Pool[] = [];
-  for (const h of HOUSES) out.push({ x: h.x - h.side * (h.hx + 0.8), s: h.s - 0.5 * h.hs, r: 3.8, amt: 0.5 }, { x: h.x, s: h.s, r: h.hx + 4.5, amt: 0.3 });
   for (const l of L.lamps) out.push({ x: l.x - Math.sign(l.x) * 0.8, s: l.s, r: 5, amt: 0.6 });
   for (const t of L.stalls) out.push({ x: t.x - t.side * 2, s: t.s, r: 3.4, amt: 0.6 });
   for (const t of L.trees) out.push({ x: t.x, s: t.s, r: 2, amt: 0.4 });
@@ -169,75 +171,6 @@ export function townPools(): Pool[] {
 }
 
 // ---- the town's parts ----
-function house(K: Kit, h: House): void {
-  const { solid, bulbs, rnd } = K;
-  const y0 = floorOf(h), z = -h.s, out = -h.side, two = h.wall > 4.6;
-  const fx = h.x + out * h.hx, rotOut = out > 0 ? Math.PI / 2 : -Math.PI / 2;
-  const split = two ? 2.7 : h.wall, top = y0 + h.wall;
-  const wood = WOOD[h.color % WOOD.length], shut = rnd() < 0.75 ? SHUTTERS[(h.color + h.row) % SHUTTERS.length] : null;
-  // plaster below, wood above on the tall ones, dark corner boards; sunk a little into the snow
-  solid.box(h.hx * 2, split + 1, h.hs * 2, PLASTER[h.color], h.x, y0 + (split - 1) / 2, z);
-  if (two) {
-    solid.box(h.hx * 2, h.wall - split, h.hs * 2, wood, h.x, y0 + (split + h.wall) / 2, z);
-    solid.box(h.hx * 2 + 0.14, 0.2, h.hs * 2 + 0.14, DARK, h.x, y0 + split, z);
-  }
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.fine.box(0.24, h.wall + 0.2, 0.24, DARK, h.x + sx * h.hx, y0 + h.wall / 2 - 0.1, z + sz * h.hs);
-  // the roof: a wooden attic under two snowy slopes, the ridge across, the gable end to the street
-  const over = 0.7, w = h.hs + over, L = h.hx * 2 + over * 2, eave = (h.roof * over) / w;
-  attic(solid, wood, h.x, top, z, h.hs, eave, h.roof, h.hx * 2);
-  for (const sd of [-1, 1]) {
-    slope(solid, SNOW, h.x, top, z, w, h.roof, L, 0.34, sd, 0.17);
-    slope(solid, DARK, h.x, top, z, w, h.roof, L + 0.02, 0.12, sd, -0.05);
-    for (const gx of [-1, 1]) slope(solid, DARK, h.x + gx * (L / 2 - 0.04), top, z, w, h.roof, 0.14, 0.36, sd, 0.02);
-  }
-  solid.box(L, 0.3, 0.55, SNOW, h.x, top + h.roof + 0.2, z);
-  // a chimney, with smoke
-  if (h.chimney) {
-    const cx = h.x + h.side * h.hx * 0.4, cz = z + h.chimney * w * 0.45, roofY = top + h.roof * 0.55, ct = top + h.roof + 0.9;
-    solid.box(0.75, ct - roofY + 0.5, 0.75, STONE, cx, (ct + roofY - 0.5) / 2, cz);
-    solid.box(0.95, 0.2, 0.95, SNOW, cx, ct + 0.1, cz);
-    K.smoke.push(cx, ct + 0.3, cz);
-  }
-  // windows on the end facing the street and on both long sides, a door with a wreath and a lamp
-  const floors = two ? [1.45, 3.75] : [1.6];
-  const door = z + 0.5 * h.hs;
-  for (const fl of floors) for (const ws of [-0.5, 0.5]) {
-    if (fl === floors[0] && ws > 0) continue;
-    windowAt(K, fx, y0 + fl, z + ws * h.hs, rotOut, 0.95, 0.9, shut);
-  }
-  for (const sz of [-1, 1]) for (const fl of floors) for (const wx of [-0.45, 0.45]) {
-    windowAt(K, h.x + wx * h.hx, y0 + fl, z + sz * h.hs, sz > 0 ? 0 : Math.PI, 0.95, 0.9, shut);
-  }
-  if (h.roof > 2.6) windowAt(K, fx, top + eave + (h.roof - eave) * 0.3, z, rotOut, 0.55, 0.55);
-  K.fine.box(0.1, 2.25, 1.35, DARK, fx + out * 0.03, y0 + 1.05, door);
-  K.fine.box(0.12, 2.0, 1.1, '#5b2b24', fx + out * 0.06, y0 + 0.95, door);
-  K.fine.box(0.75, 0.12, 1.7, SNOW, fx + out * 0.37, y0 + 2.35, door);
-  wreath(K, fx + out * 0.06, y0 + 1.4, door, rotOut);
-  bulbs.add(fx + out * 0.3, y0 + 2.1, door - 0.95, WARM, STEADY, rnd() * 6, 1.8);
-  // a balcony on the upper floor, its rail strung with lights
-  if (h.balcony) {
-    const by = y0 + split, bw = h.hs * 0.86, bx = fx + out * 0.65;
-    K.fine.box(1.3, 0.16, bw * 2, wood, bx, by, z);
-    K.fine.box(1.3, 0.08, bw * 2, SNOW, bx, by + 0.12, z);
-    K.fine.box(0.1, 0.1, bw * 2, wood, fx + out * 1.27, by + 1.0, z);
-    for (const sz of [-1, 1]) K.fine.box(1.3, 0.1, 0.1, wood, bx, by + 1.0, z + sz * bw);
-    for (let k = -bw; k <= bw + 1e-3; k += 0.42) K.fine.box(0.07, 0.95, 0.12, wood, fx + out * 1.27, by + 0.5, z + k);
-    bulbs.line(V(fx + out * 1.32, by + 1.08, z - bw), V(fx + out * 1.32, by + 1.08, z + bw), 0.32, { colors: MULTI, kind: CHASE });
-  }
-  // Christmas lights up the gable facing the street, and icicles off the eaves
-  const sc = scheme(rnd);
-  const gx = h.x + out * (h.hx + over + 0.08);
-  const peak = V(gx, top + h.roof + 0.05, z);
-  bulbs.line(V(gx, top + 0.02, z - w), peak, 0.42, sc);
-  bulbs.line(peak, V(gx, top + 0.02, z + w), 0.42, sc);
-  const x0 = h.x - h.hx - over, x1 = h.x + h.hx + over;
-  if (h.row === 0) {
-    for (const sz of [-1, 1]) bulbs.icicles(V(x0, top - 0.08, z + sz * (w + 0.04)), V(x1, top - 0.08, z + sz * (w + 0.04)), 0.34);
-  } else {
-    bulbs.line(V(x0, top - 0.06, z + w + 0.04), V(x1, top - 0.06, z + w + 0.04), 0.5, sc);
-  }
-}
-
 function church(K: Kit): void {
   const { solid, glow, bulbs } = K;
   const C = CHURCH, nave = LAYOUT.church[0], tower = LAYOUT.church[1];
@@ -382,10 +315,10 @@ function street(K: Kit): void {
     solid.box(0.42, 0.1, 0.42, STEEL, l.x + inX * 0.55, y + l.h - 0.35, z);
     bulbs.add(l.x + inX * 0.55, y + l.h - 0.6, z, '#ffcc80', STEADY, l.s, 2.6);
   }
-  LAYOUT.lamps.filter((l) => l.x < 0).forEach((l, i) => {
-    const z = -l.s, a = V(-LAMP_X, ground(-LAMP_X, l.s) + LAMP_H + 0.05, z), b = V(LAMP_X, ground(LAMP_X, l.s) + LAMP_H + 0.05, z);
-    bulbs.line(a, b, 0.5, i % 2 ? { colors: [WARM], kind: TWINKLE } : { colors: MULTI, kind: CHASE }, 1.0);
-  });
+  for (let i = 0; i + 1 < LAYOUT.lamps.length; i += 2) {
+    const [l, q] = [LAYOUT.lamps[i], LAYOUT.lamps[i + 1]], end = (m: Round) => V(m.x, ground(m.x, m.s) + LAMP_H + 0.05, -m.s);
+    bulbs.line(end(l), end(q), 0.6, i % 4 ? { colors: [WARM], kind: TWINKLE } : { colors: MULTI, kind: CHASE }, 0.9);
+  }
   // the finish arch at the way into town
   archLights(K, FINISH_S, ARCH_HALF);
 }
@@ -472,16 +405,18 @@ function bits(K: Kit): void {
 }
 
 export class Town {
-  readonly group: THREE.Group;
+  readonly group = new THREE.Group();
 
   constructor(M: Mats) {
-    const K = newKit(seeded(2512));
-    for (const h of HOUSES) house(K, h);
-    church(K);
-    liftStation(K);
-    square(K);
-    street(K);
-    bits(K);
-    this.group = dress(K, M);
+    // in blocks down the hill, so the ones out of view are skipped
+    const rnd = seeded(2512), CUTS = [1925, 1975, 2025], kits = [0, 1, 2, 3].map(() => newKit(rnd));
+    const kit = (s: number) => kits[CUTS.filter((c) => s > c).length];
+    for (const h of HOUSES) buildHome(kit(h.s), h);
+    church(kit(CHURCH.s));
+    liftStation(kit(LIFT_BASE.s));
+    square(kit(TOWN_TREE.s));
+    street(kit(1900));
+    bits(kits[2]);
+    for (const k of kits) this.group.add(dress(k, M));
   }
 }

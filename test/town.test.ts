@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { FINISH_S } from '../src/terrain';
-import { CHURCH, CHURCH_TOWER_S, HOUSES, SQUARE, STREET } from '../src/course';
+import { CHURCH, CHURCH_TOWER_S, SQUARE, STREET } from '../src/course';
 import { JIBS, leadSpan } from '../src/rails';
 import { townColliders } from '../src/town';
 
@@ -13,8 +13,8 @@ function blocked(x0: number, x1: number, s0: number, s1: number): boolean {
 }
 
 describe('the town', () => {
-  test('every house and plenty more is solid', () => {
-    expect(blocks.length).toBeGreaterThan(HOUSES.length + 20);
+  test('plenty is solid besides the houses', () => {
+    expect(blocks.length).toBeGreaterThan(20);
     expect(posts.length).toBeGreaterThan(40);
   });
 

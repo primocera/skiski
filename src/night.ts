@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { KICKERS, PIPE, PIPE_HALF, baseHeight } from './terrain';
-import { FOREST, GATES, OBSTACLES, TOKENS } from './course';
+import { FIXED_TOKENS, FOREST, GATES, HOMES, OBSTACLES } from './course';
+import { inTheWay } from './homes';
 import { GLOW_L, GLOW_MAX, GLOW_S0, GLOW_W, GlowMap, type Pool } from './glowmap';
 
 // lamp grid: one row each side, the two rows offset by about half a gap, just inside the trees
@@ -24,7 +25,8 @@ function lampFits(x: number, s: number): boolean {
   if (FOREST.some((f) => Math.abs(f.s - s) < 5 && Math.hypot(f.x - x, f.s - s) < f.r + LAMP_TREE + 0.15)) return false;
   if (OBSTACLES.some((o) => Math.hypot(o.x - x, o.s - s) < o.r + LAMP_TREE + 0.15)) return false;
   if (KICKERS.some((k) => Math.abs(x - k.x) < k.w / 2 + 2.5 && s > k.s0 - 15 && s < k.s0 + k.L + 30)) return false;
-  if (TOKENS.some((k) => k.up < 6 && Math.hypot(k.x - x, k.s - s) < 1.8)) return false;
+  if (inTheWay(HOMES, x, s, 1)) return false;
+  if (FIXED_TOKENS.some((k) => k.up < 6 && Math.hypot(k.x - x, k.s - s) < 1.8)) return false;
   return !GATES.some((g) => Math.abs(x - g.x) < g.w / 2 + 1 && Math.abs(g.s - s) < 6);
 }
 

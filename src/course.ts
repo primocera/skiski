@@ -1,8 +1,12 @@
 // What sits on the course: trees and rocks you can hit, snowflakes to collect (freestyle),
-// and gates (slalom). Plain data, no three.js. Placed with a fixed seed, so the course is the same every run.
-import { BACK, DROPS, HILL_L, KICKERS, PIPE, PIPE_HALF, TOWN_S0, TOWN_S1, WORLD_X, baseHeight, hill, ridgeSwing } from './terrain';
+// and gates (slalom). Plain data, no three.js. Placed with a fixed seed, so the course is the same every run;
+// only the houses (homes.ts) are new each time.
+import { BACK, DROPS, HILL_L, KICKERS, PIPE, PIPE_HALF, TOWN_S0, WORLD_X, baseHeight, hill, ridgeSwing } from './terrain';
 import { newRider, stepRider, type StepEvents } from './rider';
 import { HITS, LAKE, inHit, type Hit } from './wild';
+import { HomeMap, areaDist, footprint, inTheWay, planHomes, roofFlakes, wayOn, type Area, type Home } from './homes';
+import { JIB_SPANS } from './jibspans';
+import { SEED } from './seed';
 
 /** Something solid: a circle on the snow, as tall as `h`. */
 export interface Obstacle { x: number; s: number; r: number; h: number; kind: 'tree' | 'rock' }
@@ -77,7 +81,7 @@ function buildObstacles(): Obstacle[] {
   const rnd = seeded(7);
   const out: Obstacle[] = [];
   const tooClose = (x: number, s: number, gap: number) =>
-    out.some((o) => Math.hypot(o.x - x, o.s - s) < gap) || TOKENS.some((t) => Math.hypot(t.x - x, t.s - s) < 2.2);
+    out.some((o) => Math.hypot(o.x - x, o.s - s) < gap) || FIXED_TOKENS.some((t) => Math.hypot(t.x - x, t.s - s) < 2.2);
   // the glade: pines in the middle of the run, with room to weave between them
   for (let tries = 0, n = 0; n < 26 && tries < 2000; tries++) {
     const x = rnd(-21, 21), s = rnd(262, 330);
@@ -171,7 +175,9 @@ function buildWildTokens(): Token[] {
 }
 
 const BASE_TOKENS = buildTokens();
-export const TOKENS = [...BASE_TOKENS, ...buildWildTokens()];
+const WILD_TOKENS = buildWildTokens();
+/** The flakes that are always in the same place (the ones over the houses' roofs come on top, in TOKENS). */
+export const FIXED_TOKENS = [...BASE_TOKENS, ...WILD_TOKENS];
 export const OBSTACLES = buildObstacles();
 export const GATES = buildGates();
 
@@ -193,6 +199,43 @@ export function gateDist(x: number, s: number): number {
   }
   return best;
 }
+// ---- fixed places: the town's street, square, rink and church, the lift's two stations, the village's chapel and tree ----
+export const STREET = 12;           // half width of the street
+export const SQUARE = { s0: 1946, s1: 2008, half: 24 };
+export const TOWN_TREE = { x: 0, s: 1960, r: 2.4, h: 13 };
+/** The ice rink in the lower half of the square, with a gap in the boards at each end. */
+export const RINK = { x: 0, s: 1992, hx: 8, hs: 6, gap: 2.5 };
+/** The church closes the street at the bottom; its tower stands in front of the nave, facing up the street. */
+export const CHURCH = { x: 0, s: 2062, hx: 5.5, hs: 9, wall: 6.5, roof: 4.5, tower: 1.8, towerH: 15 };
+export const CHURCH_TOWER_S = CHURCH.s - CHURCH.hs - CHURCH.tower + 0.3;
+/** The chairlift's bottom station, at the lift's x, up a lane off the top of the street on the left. */
+export const LIFT_BASE = { s: 1890, hx: 4, hs: 5.5, wheel: 3.3, lane: 2.5 };
+/** The old village: the lit tree beside the start, and the chapel on the right with its clock tower at the street. */
+export const VTREE = { x: -17, s: -11, r: 1.7, h: 9 };
+export const CHAPEL = { x: 23.2, s: 30, hx: 4, hs: 2.8, wall: 4.2, roof: 3.4, tower: 1.35, towerX: 18, towerH: 10 };
+/** The chairlift's top station, up a lane off the start on the left. */
+export const LIFT_TOP = { s: -20, hx: 3.5, hs: 4.5, wheel: 4.4 };
+
+// ---- the houses: new ones every time (see homes.ts) ----
+const area = (x: number, s: number, hu: number, hv: number): Area => ({ x, s, yaw: 0, hu, hv });
+const KEEP: Area[] = [
+  area(0, -6, 13, 24), area(VTREE.x, VTREE.s, 3, 3), area(-16.6, 1, 2, 2), area(17.6, -17.5, 2, 6), // the start and its square
+  area(CHAPEL.x, CHAPEL.s, CHAPEL.hx + 1.2, CHAPEL.hs + 1.2), area(CHAPEL.towerX, CHAPEL.s, 2.6, 2.6),
+  area(LIFT_X, LIFT_TOP.s, 5, 7), area((LIFT_X - 15) / 2, LIFT_TOP.s, (-LIFT_X - 15) / 2, 2.2), area(LIFT_X, 900, 4.8, 1000),
+  area(PIPE.x, (PIPE.s0 + PIPE.s1) / 2, PIPE_HALF + 7, (PIPE.s1 - PIPE.s0) / 2 + 25), // the halfpipe, with room to fly out
+  area(0, (TOWN_S0 + CHURCH_TOWER_S) / 2, 8, (CHURCH_TOWER_S - TOWN_S0) / 2), area(0, (SQUARE.s0 + SQUARE.s1) / 2, SQUARE.half - 0.5, (SQUARE.s1 - SQUARE.s0) / 2 + 1.5),
+  area(CHURCH.x, CHURCH.s - 2, CHURCH.hx + 3, CHURCH.hs + 5), area(LIFT_X, LIFT_BASE.s, LIFT_BASE.hx + 3, LIFT_BASE.hs + 3),
+  area((LIFT_X - STREET) / 2, LIFT_BASE.s, (-LIFT_X - STREET) / 2, LIFT_BASE.lane + 0.8),
+];
+export const planFor = (seed: number): Home[] => planHomes(seeded(seed * 7919 + 17), {
+  posts: [...OBSTACLES, { x: CHAPEL.towerX, s: CHAPEL.s, r: 2 }, { x: CHAPEL.x, s: CHAPEL.s, r: 5 }, VTREE], // nothing solid in the way onto a roof
+  keep: KEEP, flakes: FIXED_TOKENS, line: gateDist, drops: DROPS, rails: JIB_SPANS,
+});
+export const HOMES = planFor(SEED);
+export const HOME_MAP = new HomeMap(HOMES);
+/** A roof in the way of a fixed flake takes its place: the roof has its own. */
+export const TOKENS: Token[] = [...FIXED_TOKENS.filter((t) => !HOMES.some((h) => h.drift && Math.abs(h.s - t.s) < 40 && (areaDist(footprint(h), t.x, t.s) < 1.8 || areaDist(wayOn(h), t.x, t.s) < 0.5))), ...roofFlakes(HOMES)];
+
 /** Too near the slalom line or a park obstacle for a tree. */
 const offLimits = (x: number, s: number) =>
   gateDist(x, s) < 4 || OBSTACLES.some((o) => Math.abs(o.s - s) < 5 && Math.hypot(o.x - x, o.s - s) < 5);
@@ -236,7 +279,7 @@ function buildBoulders(): Obstacle[] {
     if (s > 1760 && a < 110) continue;
     if (Math.abs(x - LIFT_X) < 5) continue;
     if (DROPS.some((p) => Math.hypot(p.x - x, p.s - s) < 25) || inHit(x, s, 4)) continue;
-    if (TOKENS.some((k) => Math.abs(k.s - s) < 7 && Math.hypot(k.x - x, k.s - s) < 7)) continue;
+    if (FIXED_TOKENS.some((k) => Math.abs(k.s - s) < 7 && Math.hypot(k.x - x, k.s - s) < 7)) continue;
     if (out.some((o) => Math.hypot(o.x - x, o.s - s) < 14)) continue;
     out.push({ x, s, r, h, kind: 'rock' });
   }
@@ -248,61 +291,12 @@ export const BOULDERS = buildBoulders();
 export const CABIN = { x: -34, s: -278, hx: 3.4, hs: 2.8, wall: 2.8, roof: 2 };
 
 // the forest, kept off the wild's hits, its flakes, its boulders and the cabin
-const WILD_TOKENS = TOKENS.slice(BASE_TOKENS.length);
 export const FOREST = buildForest().filter((o) =>
   !inHit(o.x, o.s) &&
   !WILD_TOKENS.some((k) => Math.abs(k.s - o.s) < 3.5 && Math.hypot(k.x - o.x, k.s - o.s) < 3.5) &&
   !BOULDERS.some((b) => Math.abs(b.s - o.s) < 4 && Math.hypot(b.x - o.x, b.s - o.s) < b.r + o.r + 1) &&
-  Math.hypot(o.x - CABIN.x, o.s - CABIN.s) > 8);
+  Math.hypot(o.x - CABIN.x, o.s - CABIN.s) > 8 && !(Math.abs(o.x) < 60 && inTheWay(HOMES, o.x, o.s, o.r + 1)));
 
 /** Everything solid out in the wild besides the forest: the boulders and the cabin (as a round post). */
 export const WILD_SOLID: Obstacle[] = [...BOULDERS, { x: CABIN.x, s: CABIN.s, r: 4, h: CABIN.wall + CABIN.roof, kind: 'rock' }];
 
-// ---- the town: a street of chalets down to a square with a big tree, a market and a rink, a church at the end ----
-export interface House {
-  x: number; s: number; hx: number; hs: number; wall: number; roof: number; color: number; side: number;
-  row: number;       // 0 along the street, 1 behind
-  balcony: boolean;  // a balcony on the end facing the street (tall front-row houses)
-  chimney: number;   // which roof slope has a chimney: -1, 1, or 0 for none
-}
-export const STREET = 12;           // half width of the street
-export const SQUARE = { s0: 1946, s1: 2008, half: 24 };
-export const TOWN_TREE = { x: 0, s: 1960, r: 2.4, h: 13 };
-/** The ice rink in the lower half of the square, with a gap in the boards at each end. */
-export const RINK = { x: 0, s: 1992, hx: 8, hs: 6, gap: 2.5 };
-/** The church closes the street at the bottom; its tower stands in front of the nave, facing up the street. */
-export const CHURCH = { x: 0, s: 2062, hx: 5.5, hs: 9, wall: 6.5, roof: 4.5, tower: 1.8, towerH: 15 };
-export const CHURCH_TOWER_S = CHURCH.s - CHURCH.hs - CHURCH.tower + 0.3;
-/** The chairlift's bottom station, at the lift's x, up a lane off the top of the street on the left. */
-export const LIFT_BASE = { s: 1890, hx: 4, hs: 5.5, wheel: 3.3, lane: 2.5 };
-
-function buildTown(): House[] {
-  const rnd = seeded(1225);
-  const out: House[] = [];
-  // no houses on the lift station, its yard, or the lane to it
-  const keep = [
-    { x: LIFT_X, s: LIFT_BASE.s, hx: LIFT_BASE.hx + 4, hs: LIFT_BASE.hs + 3 },
-    { x: (LIFT_X - STREET) / 2, s: LIFT_BASE.s, hx: (STREET - LIFT_X) / 2, hs: LIFT_BASE.lane + 1 },
-  ];
-  for (const side of [-1, 1]) {
-    // the front row along the street, then a second row behind
-    for (const row of [0, 1]) {
-      let s = 1884 + row * 6; // below the finish arch
-      while (s < TOWN_S1 - 6) {
-        const hs = rnd(3.4, 5), hx = rnd(3.6, 5.4);
-        const inSquare = s + 2 * hs > SQUARE.s0 && s < SQUARE.s1;
-        const edge = (inSquare ? SQUARE.half : STREET) + row * 17;
-        const x = side * (edge + hx + rnd(0.5, 2)), wall = rnd(3.6, 5.5), roof = rnd(2.2, 3.4), color = Math.floor(rnd(0, 5));
-        const balcony = rnd() < 0.75, chimney = rnd() < 0.65 ? (rnd() < 0.5 ? -1 : 1) : 0, room = rnd() < 0.75;
-        const hit = keep.find((k) => Math.abs(k.x - x) < k.hx + hx && Math.abs(k.s - (s + hs)) < k.hs + hs);
-        if (hit) { s = hit.s + hit.hs + 0.5; continue; }
-        if (row === 0 || room) {
-          out.push({ x, s: s + hs, hx, hs, wall, roof, color, side, row, balcony: balcony && row === 0 && wall > 4.6, chimney });
-        }
-        s += 2 * hs + rnd(2.5, 6);
-      }
-    }
-  }
-  return out;
-}
-export const HOUSES = buildTown();

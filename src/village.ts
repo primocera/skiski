@@ -1,16 +1,15 @@
-// The old village at the top: the run starts in its square and goes down between its houses. Smaller,
-// older and woodier than the town at the bottom: log houses on stone foundations, a chapel with a clock
-// tower, the chairlift's top station, tall lantern masts with strings of lights high over the run, and two
-// snowed-in barns you can ride up and jump off. Where it all stands is in villagemap.ts.
+// The old village at the top: the run starts in its square and goes down between its log houses (and over
+// them, see homes.ts): a chapel with a clock tower, the chairlift's top station, tall lantern masts with
+// strings of lights high over the run. Where it all stands is in villagemap.ts.
 // Built in three blocks down the hill, so the ones past the fog are skipped.
 import * as THREE from 'three';
-import { HILL_W, START_S, baseHeight } from './terrain';
+import { START_S } from './terrain';
 import { LIFT_X, seeded } from './course';
-import { CHAPEL, LIFT_TOP, ROOFS, VMAP, VTREE, roofAdd, roofEnd, type Roof } from './villagemap';
-import { tileOf, tileV } from './tracks';
+import { CHAPEL, LIFT_TOP, VMAP, VTREE } from './villagemap';
+import { buildHome } from './homeview';
 import {
   CHASE, DARK, GREEN, MULTI, RED, SNOW, STEADY, STEEL, STONE, TWINKLE, V, WARM, WINDOW, WOOD,
-  archLights, attic, dress, floorOf, ground, litTree, newKit, oldHouse, slope, smokeOver, stall, windowAt, wreath,
+  archLights, attic, dress, floorOf, ground, litTree, newKit, slope, smokeOver, stall, windowAt, wreath,
   type Kit, type Mats,
 } from './chalet';
 
@@ -132,81 +131,14 @@ function bits(kit: (s: number) => Kit): void {
   VMAP.trees.forEach((t, i) => litTree(kit(t.s), t, { colors: i % 3 ? [WARM] : MULTI, kind: TWINKLE }));
 }
 
-/** The snow on a barn roof and the bank up to it, in the snow's own material (so tracks show on it). */
-function roofSnow(r: Roof, snow: THREE.Material[]): THREE.Mesh {
-  const e = roofEnd(r) - 1e-3, tile = tileOf((r.s0 + e) / 2), nx = 8, ns = 32, hw = r.w / 2 - 1e-3;
-  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
-  const put = (x: number, y: number, s: number) => { pos.push(x, y, -s); uv.push((x + HILL_W / 2) / HILL_W, tileV(tile, s)); return pos.length / 3 - 1; };
-  const S = (k: number) => r.s0 + ((e - r.s0) * k) / ns, X = (i: number) => r.x - hw + (2 * hw * i) / nx;
-  const y = (x: number, s: number) => baseHeight(x, -s) + roofAdd(x, s) + 0.015;
-  // how far the snow reaches down at the edge: to the ground along the bank, a thick layer on the roof
-  const down = (x: number, s: number) => (s < r.s0 + r.ramp ? baseHeight(x, -s) - 0.15 : y(x, s) - 0.55);
-  for (let k = 0; k <= ns; k++) for (let i = 0; i <= nx; i++) put(X(i), y(X(i), S(k)), S(k));
-  for (let k = 0; k < ns; k++) for (let i = 0; i < nx; i++) {
-    const a = k * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
-    idx.push(a, b, c, b, d, c);
-  }
-  // the two sides and the lower end, with their own corners so the edges stay crisp
-  for (const sx of [-1, 1]) for (let k = 0; k < ns; k++) {
-    const x = r.x + sx * hw, s0 = S(k), s1 = S(k + 1);
-    const a = put(x, y(x, s0), s0), b = put(x, y(x, s1), s1), c = put(x, down(x, s0), s0), d = put(x, down(x, s1 - 1e-3), s1);
-    if (sx > 0) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c);
-  }
-  for (let i = 0; i < nx; i++) {
-    const a = put(X(i), y(X(i), e), e), b = put(X(i + 1), y(X(i + 1), e), e), c = put(X(i), y(X(i), e) - 0.55, e), d = put(X(i + 1), y(X(i + 1), e) - 0.55, e);
-    idx.push(a, b, c, b, d, c);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  const m = new THREE.Mesh(g, snow[tile]);
-  m.castShadow = m.receiveShadow = true;
-  return m;
-}
-
-/** The barn under a ride-up roof: log walls that follow the slope, a lit door at the lower end, lights along the edges. */
-function barn(K: Kit, r: Roof): void {
-  const { solid, fine, glow, bulbs } = K;
-  const s0 = r.s0 + r.ramp, e = roofEnd(r), hw = r.w / 2 - 0.2, n = 6;
-  const top = (x: number, s: number) => baseHeight(x, -s) + roofAdd(x, s) - 0.45;
-  const v: number[] = [];
-  const quad = (a: number[], b: number[], c: number[], d: number[]) => v.push(...a, ...b, ...c, ...a, ...c, ...d);
-  for (const sx of [-1, 1]) for (let i = 0; i < n; i++) {
-    const x = r.x + sx * hw, a = s0 + ((e - 0.2 - s0) * i) / n, b = s0 + ((e - 0.2 - s0) * (i + 1)) / n;
-    const ta = [x, top(x, a), -a], tb = [x, top(x, b), -b], la = [x, baseHeight(x, -a) - 0.3, -a], lb = [x, baseHeight(x, -b) - 0.3, -b];
-    if (sx > 0) quad(la, lb, tb, ta); else quad(lb, la, ta, tb);
-  }
-  const ez = -(e - 0.2), xl = r.x - hw, xr = r.x + hw, s = e - 0.2;
-  quad([xr, baseHeight(xr, ez) - 0.3, ez], [xl, baseHeight(xl, ez) - 0.3, ez], [xl, top(xl, s), ez], [xr, top(xr, s), ez]);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-  g.computeVertexNormals();
-  solid.put(g, '#54382a', 0, 0, 0);
-  const y = baseHeight(r.x, ez);
-  fine.box(2.0, 1.9, 0.1, '#6b2f25', r.x, y + 0.85, ez - 0.03);
-  glow.plane(1.4, 0.5, WINDOW, r.x, y + 1.45, ez - 0.08, Math.PI, 0.02);
-  // the edges lit, so you see the way up; red and gold at the end where you fly
-  const H = (x: number, q: number) => baseHeight(x, -q) + roofAdd(x, q) + 0.05;
-  for (const sx of [-1, 1]) {
-    const x = r.x + sx * (r.w / 2 + 0.06), xi = r.x + sx * (r.w / 2 - 0.02);
-    for (let q = r.s0 + 5, i = 0; q < e; q += 0.6, i++) bulbs.add(x, H(xi, q) - 0.06, -q, WARM, CHASE, -i * 0.5, 1.1);
-  }
-  for (let i = 0; i <= 12; i++) {
-    const x = r.x + r.w * (i / 12 - 0.5) * 0.99;
-    bulbs.add(x, H(x, e - 0.01) - 0.2, -(e + 0.08), i % 2 ? '#ff3b4e' : '#ffcf3a', STEADY, i, 1.1);
-  }
-}
-
 export class Village {
   readonly group = new THREE.Group();
 
-  constructor(M: Mats, snow: THREE.Material[]) {
+  constructor(M: Mats) {
     const rnd = seeded(1899);
     const kits = [newKit(rnd), newKit(rnd), newKit(rnd)];
     const kit = (s: number) => kits[CUTS.filter((c) => s > c).length];
-    for (const h of VMAP.houses) oldHouse(kit(h.s), h, h.row === 0);
+    for (const h of VMAP.houses) buildHome(kit(h.s), h);
     chapel(kit(CHAPEL.s));
     topStation(kit(LIFT_TOP.s));
     startSquare(kit(0));
@@ -214,10 +146,6 @@ export class Village {
     archLights(kit(START_S), START_S, 9, 0.5);
     masts(kit);
     bits(kit);
-    for (const r of ROOFS) {
-      barn(kit(r.s0 + r.ramp), r);
-      this.group.add(roofSnow(r, snow));
-    }
     // the smoke of the whole village is one draw call
     const tops = kits.flatMap((k) => k.smoke.splice(0));
     for (const k of kits) this.group.add(dress(k, M));

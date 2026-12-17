@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import './style.css';
 import { DROPS, FINISH_S, HILL_L, START_S, TOWN_S0, baseHeight, features, hill, pipeAmt, PIPE, PIPE_HALF, type Drop } from './terrain';
 import { PostGrid, collide, collideBlocks, deepSnow, newRider, pipeLaunch, pitchBehind, stepRider, stepWalk, wrap, TUNE, type Post, type Rider, type RiderInput, type StepEvents } from './rider';
-import { FOREST, GATES, LIFT_X, OBSTACLES, WILD_SOLID } from './course';
+import { FOREST, GATES, HOMES, HOME_MAP, LIFT_X, OBSTACLES, WILD_SOLID } from './course';
 import { buildWild } from './wildview';
 import { TILE_COUNT, Tracks } from './tracks';
 import { snowMaterial } from './snow';
@@ -21,14 +21,15 @@ import { Chairlift, Gates, Tokens, liftTowers } from './props';
 import { HORIZON, LIP, SUN_DIR, buildArches, buildForest, buildKickers, buildLights, buildMountains, buildObstacles, buildPipe, buildSky, buildSnow, buildFarSnow } from './world';
 import { Town, townColliders, townPools } from './town';
 import { Village } from './village';
-import { VILLAGE, villageColliders, villagePools } from './villagemap';
+import { VILLAGE, homePools, villageColliders, villagePools } from './villagemap';
+import { homeSnow } from './homeview';
 import { Trail, trailColliders, trailPools } from './trail';
 import { Mats } from './chalet';
 import { lampSpots, bakeGlow, lampPools } from './night';
 import { Atmosphere } from './atmosphere';
 import { Picker } from './picker';
 import { addFlakes, lifetime, newlyUnlocked } from './gear';
-import { LINES, bumpJibs, grindPoints, newJibState, noGrindEvents, park, pointAt, stepGrind, tickJibs, tryMount, type GrindEvents } from './rails';
+import { LINES, bumpJibs, grindPoints, newJibState, noGrindEvents, park, pointAt, slalomHill, stepGrind, tickJibs, tryMount, type GrindEvents } from './rails';
 import { buildJibs } from './jibs';
 import { GrindHud, grindBurst, grindDust } from './grindview';
 import { Perf, QUALITY, fogCut, startPixelRatio } from './perf';
@@ -72,10 +73,11 @@ const jibs = buildJibs(snow);
 scene.add(buildSnow(snow), kickers, obstacles, jibs, buildForest(), buildArches(), buildPipe(), buildWild());
 // the old village at the top, lights here and there through the forest, the town at the bottom
 const mats = new Mats(pixelRatio);
-const village = new Village(mats, snow), trail = new Trail(mats), town = new Town(mats);
+const village = new Village(mats), trail = new Trail(mats), town = new Town(mats);
+scene.add(homeSnow(HOMES, snow)); // the snow on all the roofs, and the drifts up to them
 scene.add(village.group, trail.group, trail.ahead, town.group);
 // the light all of that throws on the snow
-bakeGlow([...lampPools(), ...villagePools(), ...trailPools(), ...townPools()]);
+bakeGlow([...lampPools(), ...villagePools(), ...trailPools(), ...townPools(), ...homePools(HOMES)]);
 const tokens = new Tokens();
 const gates = new Gates();
 const lift = new Chairlift();
@@ -107,6 +109,7 @@ const wildPosts = new PostGrid([
 function bump(r0: Rider, ev: StepEvents) {
   collide(r0, wildPosts.near(r0.x, r0.z), ev);
   if (mode === 'freestyle') collide(r0, parkPosts.near(r0.x, r0.z), ev);
+  HOME_MAP.collide(r0, ev);
   const s = -r0.z;
   collideBlocks(r0, s > TOWN_S0 - 10 ? townSolid.blocks : s < VILLAGE.s1 + 12 ? villageSolid.blocks : trailSolid.blocks, ev);
 }
@@ -279,9 +282,9 @@ function swapStep(ev: StepEvents) {
   const before = footSwap;
   footSwap = Math.max(0, footSwap - STEP);
   if (before > SWAP / 2 && footSwap <= SWAP / 2) clickSkis(footTo);
-  if (onFoot) stepWalk(r, 0, 0, false, mode === 'freestyle' ? park : hill, STEP, ev);
+  if (onFoot) stepWalk(r, 0, 0, false, mode === 'freestyle' ? park : slalomHill, STEP, ev);
   else {
-    stepRider(r, { steer: 0, brake: 1, jump: false }, mode === 'freestyle' ? park : hill, STEP, ev);
+    stepRider(r, { steer: 0, brake: 1, jump: false }, mode === 'freestyle' ? park : slalomHill, STEP, ev);
     r.v *= Math.exp(-6 * STEP);
   }
   bump(r, ev);
@@ -454,6 +457,21 @@ function onGrind(ge: GrindEvents) {
     if (mode === 'freestyle' && g.exit !== 'fall' && g.metres > 1) score.addTrick(`${g.kind} ${Math.round(g.metres)} m`, grindPoints(g.metres, g.clean));
     if (ge.grindEnd.exit === 'fall') { shake = Math.max(shake, 0.35); buzz(40); }
   }
+}
+
+// ---- sliding over a house: it counts like a grind, by the metre ----
+let roofM = 0;
+function roofRide(dt: number) {
+  if (!r.air && !onFoot && r.v > 1 && HOME_MAP.roofAt(r.x, r.y, r.z)) {
+    roofM += r.v * dt;
+    if (mode === 'freestyle') score.hold();
+    return;
+  }
+  if (roofM > 3) {
+    grindHud.show('Roof slide', roofM, 'Over the house');
+    if (mode === 'freestyle') score.addTrick(`Roof ${Math.round(roofM)} m`, Math.round(60 + roofM * 14));
+  }
+  roofM = 0;
 }
 
 function snowFx(dt: number) {
@@ -673,7 +691,7 @@ function placeSkier(dt: number) {
   }
   if (!r.air) {
     // along the way you are going (on a steep pipe wall that is nearly straight up)
-    const g = mode === 'freestyle' ? park : hill;
+    const g = mode === 'freestyle' ? park : slalomHill;
     const n = g.normal(r.x, r.z), p = pitchBehind(r, g);
     vN.set(n[0], n[1], n[2]);
     vF.set(Math.sin(r.yaw) * Math.cos(p), Math.sin(p), -Math.cos(r.yaw) * Math.cos(p));
@@ -757,14 +775,14 @@ function moveCamera(dt: number) {
   const footRate = 4 * clamp(Math.cos(wrap(r.yaw - camHeading)) + 0.3, 0, 1) * clamp(r.v / TUNE.WALK, 0, 1);
   camHeading = wrap(camHeading + wrap(heading - camHeading) * Math.min(1, (r.air ? 1.2 : onFoot ? footRate : 2.6) * dt));
   const fx = Math.sin(camHeading), fz = -Math.cos(camHeading);
-  const gy = hill.height(r.x, r.z);
+  const gy = slalomHill.height(r.x, r.z);
   const y = Math.max(r.y, gy);
   // on foot: closer and lower, eased in and out so getting off the skis is not a jump cut
   footCam += ((onFoot ? 1 : 0) - footCam) * Math.min(1, 2.5 * dt);
   const fc = footCam * footCam * (3 - 2 * footCam), mix = (a: number, b: number) => a + (b - a) * fc;
   const dist = mix(7 + clamp(r.v / 25, 0, 1) * 1.5, 3.8 + clamp(r.v - TUNE.WALK, 0, 3) * 0.25);
   want.set(r.x - fx * dist, y + mix(3.3 + (r.air ? 0.6 : 0), 1.7), r.z - fz * dist);
-  const minY = hill.height(want.x, want.z) + mix(1.3, 0.9);
+  const minY = slalomHill.height(want.x, want.z) + mix(1.3, 0.9);
   if (want.y < minY) want.y = minY;
   camPos.lerp(want, Math.min(1, 5 * dt));
   look.set(r.x + fx * mix(6, 3), y + mix(0.4, 1.05), r.z + fz * mix(6, 3));
@@ -817,7 +835,7 @@ function frame(now: number) {
         // walk the way the drag points, seen from the camera (drag far to run)
         const cf = camHeading, mx = walkVec.x, my = walkVec.y;
         const dx = Math.cos(cf) * mx + Math.sin(cf) * my, dz = Math.sin(cf) * mx - Math.cos(cf) * my;
-        stepWalk(r, dx, dz, raw.jump, mode === 'freestyle' ? park : hill, STEP, ev);
+        stepWalk(r, dx, dz, raw.jump, mode === 'freestyle' ? park : slalomHill, STEP, ev);
         bump(r, ev);
         if (raw.jump) { raw.jump = false; input.consumeJump(); }
         if (tin.pivot) { tin.pivot = false; input.consumePivot(); }
@@ -831,7 +849,7 @@ function frame(now: number) {
         stepRider(r, inp, park, STEP, ev);
         bump(r, ev);
         if (!tryMount(r, inp, js, ge)) bumpJibs(r, js, ev);
-      } else { stepRider(r, inp, hill, STEP, ev); bump(r, ev); }
+      } else { stepRider(r, inp, slalomHill, STEP, ev); bump(r, ev); }
       // off the top of a pipe wall: straight up, so you come back down into the pipe
       if (ev.takeoff && !js.grind) {
         const vx = r.vx, vy = r.vy, vz = r.vz;
@@ -854,6 +872,7 @@ function frame(now: number) {
     snowFx(dt);
     trickFx(dt);
     grindDust(spray, r, js, dt);
+    roofRide(dt);
     course(dt);
     $('speed').textContent = String(Math.round(r.v * 3.6));
     // stopped at the very bottom without crossing the finish (it can't really happen, but never get stuck)
@@ -864,7 +883,8 @@ function frame(now: number) {
     // the title screen: the camera drifts down the hill
     r.v = 9; r.yaw = Math.sin(clock * 0.5) * 0.3;
     const ev: StepEvents = { takeoff: false, land: 0, hit: 0 };
-    stepRider(r, { steer: 0, brake: 0, jump: false }, hill, dt, ev);
+    stepRider(r, { steer: 0, brake: 0, jump: false }, slalomHill, dt, ev);
+    HOME_MAP.collide(r, ev);
     if (-r.z > 110) r = newRider(hill);
     if (mode === 'freestyle') tokens.update(dt, clock, r.x, -1e6, r.z); // spin the near ones, take none
     tricks = newTricks();
@@ -873,7 +893,7 @@ function frame(now: number) {
   lift.update(clock, r.z, 400);
   mats.update(clock, atmos.lights, atmos.night);
   trail.update(-camera.position.z, atmos.lights, scene.fog as THREE.Fog);
-  spray.update(dt, mode === 'freestyle' ? park : hill, atmos.wind);
+  spray.update(dt, mode === 'freestyle' ? park : slalomHill, atmos.wind);
   placeSkier(dt);
   moveCamera(dt);
   atmos.update(dt, camera);
