@@ -210,16 +210,29 @@ describe('on the rail', () => {
     }
   });
 
-  test('with no input you fall off to one side, slower', () => {
+  test('with no input you nearly always stay on the rails in the park', () => {
+    let falls = 0, rides = 0;
+    for (const l of LINES) for (let seed = 1; seed <= 30; seed++) {
+      const js = newJibState(seeded(seed));
+      const r = dropOn([l], { speed: 12 });
+      if (!tryMount(r, none, js, noGrindEvents(), [l])) continue;
+      rides++;
+      if (grind(r, js, [l], () => 0).end?.exit === 'fall') falls++;
+    }
+    expect(rides).toBeGreaterThan(200);
+    expect(falls / rides).toBeLessThan(0.05);
+  });
+
+  test('holding a drag to one side takes you off that side, slower', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const js = newJibState(seeded(seed));
       const r = dropOn(LONG, { speed: 12 });
       tryMount(r, none, js, noGrindEvents(), LONG);
       const before = js.grind!.v;
-      const { end, t, ev: e } = grind(r, js, LONG, () => 0);
+      const { end, t, ev: e } = grind(r, js, LONG, () => 1);
       expect(end?.exit).toBe('fall');
       expect(end?.clean).toBe(false);
-      expect(Math.abs(end!.side)).toBe(1);
+      expect(end!.side).toBe(1);
       expect(t).toBeLessThan(3);
       expect(r.air).toBe(true);
       expect(e.takeoff).toBe(true);
@@ -289,7 +302,7 @@ describe('on the rail', () => {
     const js = newJibState(seeded(1));
     const r = dropOn(LONG, { speed: 12 });
     tryMount(r, none, js, noGrindEvents(), LONG);
-    grind(r, js, LONG, () => 0);
+    grind(r, js, LONG, () => 1);
     r.x = 0; r.y = project(LONG[0], r.x, r.z).y + 0.1;
     expect(tryMount(r, none, js, noGrindEvents(), LONG)).toBe(false);
     tickJibs(js, 2);
