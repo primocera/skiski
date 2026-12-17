@@ -2,9 +2,10 @@
 // strings of lights stand down both sides of the first part of the run, what is solid, and the two
 // snowed-in barn roofs you can ride up and jump off. The run itself stays open: nothing solid within 15 m
 // of the middle.
-import { baseHeight } from './terrain';
+import { START_S, baseHeight } from './terrain';
 import { FOREST, LIFT_X, seeded } from './course';
 import type { Block, Post } from './rider';
+import type { Pool } from './glowmap';
 
 export const VILLAGE = { s0: -34, s1: 248 };
 /** The houses stand back from the jump line here (its airs drift sideways). */
@@ -179,4 +180,16 @@ export function villageColliders(): { blocks: Block[]; posts: Post[] } {
     ],
     posts: [...L.masts, ...L.trees, ...L.piles, ...L.liftPosts, L.well, VTREE].map(post),
   };
+}
+
+/** The light the village throws on the snow: its doors and windows, lanterns, stalls, the lit tree, the arch. */
+export function villagePools(): Pool[] {
+  const L = VMAP, out: Pool[] = [];
+  for (const h of L.houses) out.push({ x: h.x - h.side * (h.hx + 0.8), s: h.door, r: 3.6, amt: 0.5 }, { x: h.x, s: h.s, r: h.hx + 4.5, amt: 0.28 });
+  for (const m of L.masts) out.push({ x: m.x - Math.sign(m.x) * 0.5, s: m.s, r: 4.6, amt: 0.6 });
+  for (const t of L.stalls) out.push({ x: t.x - t.side * 2, s: t.s, r: 3, amt: 0.6 });
+  for (const t of L.trees) out.push({ x: t.x, s: t.s, r: 2, amt: 0.4 });
+  out.push({ x: CHAPEL.towerX - 2, s: CHAPEL.s, r: 6, amt: 0.6 }, { x: LIFT_X, s: LIFT_TOP.s, r: 7, amt: 0.8 }, { x: 0, s: START_S, r: 8, amt: 0.4 });
+  out.push({ x: VTREE.x, s: VTREE.s, r: 6, amt: 0.6 }, { x: VTREE.x, s: VTREE.s, r: 4.5, amt: 0.4, color: [1, 0.2, 0.22] });
+  return out;
 }

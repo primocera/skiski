@@ -315,7 +315,8 @@ export class Mats {
         void main(){
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = clamp(size * mix(0.4, 1.15, night) * scale / max(1.0, -mv.z), 1.5, mix(40.0, 72.0, night));
+          // (no wider than a fixed part of the screen, whatever the resolution: near ones would cover the screen)
+          gl_PointSize = clamp(size * mix(0.4, 0.95, night) * scale / max(1.0, -mv.z), 1.5, scale * mix(0.05, 0.085, night));
           vCol = color;
           if (kind < 0.5) vB = 0.6 + 0.4 * sin(time * (1.3 + fract(phase) * 1.7) + phase); // twinkle
           else if (kind < 1.5) vB = 0.3 + 0.7 * pow(0.5 + 0.5 * sin(time * 4.0 + phase), 4.0); // chase
@@ -325,9 +326,8 @@ export class Mats {
       fragmentShader: `uniform float night; varying vec3 vCol; varying float vB;
         void main(){
           float d = length(gl_PointCoord - 0.5) * 2.0;
-          if (d > 1.0) discard;
           float core = smoothstep(mix(0.85, 0.32, night), mix(0.6, 0.16, night), d);
-          float halo = exp(-d * d * 3.5) * night * 0.75;
+          float halo = exp(-d * d * 3.5) * night * 0.75 * smoothstep(1.0, 0.8, d);
           float a = max(core, halo * vB) * mix(0.75 + 0.25 * vB, vB, night);
           gl_FragColor = vec4(vCol * (1.2 + night * 0.8), a);
           #include <colorspace_fragment>

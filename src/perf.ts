@@ -1,27 +1,36 @@
 // Keeping it smooth on phones.
 // - The camera's far plane follows the fog, so anything past the fog is skipped, whatever it is. The sky,
-//   the far mountains and a plain silhouette of the mountain past the fog are drawn first in a pass of
-//   their own, with the far plane as it was.
-// - Quality steps (pixel ratio 2, 1.5, 1.25, 1, then no shadows) go down when frames are slow and back
-//   up when there is room. Phones start low and step up. ?q=low stays at the bottom, ?q=high at the top.
-// - ?stats shows FPS, frame ms, draw calls and triangles in a corner.
+//   the far mountains and a plain silhouette of the mountain past the fog lie at the far plane and are
+//   drawn last, only where nothing nearer is (world.ts).
+// - It starts sharp. Quality steps (pixel ratio and shadows) go down when frames are slow and back up when
+//   there is room. If going down doesn't make frames any faster, the picture was never the problem (a phone
+//   saving power stops at 30 frames a second whatever we draw): it goes back to sharp and stays there.
+// - ?q=low stays at the bottom, ?q=high at the top. ?stats shows FPS, frame ms, draw calls and triangles.
 import * as THREE from 'three';
 
 const q = new URLSearchParams(location.search);
 export const QUALITY = q.get('q') === 'low' ? 'low' : q.get('q') === 'high' ? 'high' : 'auto';
-const PHONE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 600;
 const MAX_PR = Math.min(devicePixelRatio || 1, 2);
 interface Step { pr: number; shadows: boolean }
-const STEPS: Step[] = [{ pr: 1, shadows: false }, ...[1, 1.25, 1.5].filter((p) => p < MAX_PR - 0.01).map((pr) => ({ pr, shadows: true })), { pr: MAX_PR, shadows: true }];
-const START = QUALITY === 'low' ? 0 : QUALITY === 'auto' && PHONE ? 1 : STEPS.length - 1;
+const STEPS: Step[] = [{ pr: Math.min(1.25, MAX_PR), shadows: false }, { pr: Math.min(1.5, MAX_PR), shadows: true }, ...(MAX_PR > 1.8 ? [{ pr: 1.75, shadows: true }] : []), { pr: MAX_PR, shadows: true }];
+const START = QUALITY === 'low' ? 0 : STEPS.length - 1;
 
 /** The pixel ratio to start with. */
 export const startPixelRatio = () => STEPS[START].pr;
 
+// Soft shadows for four reads a pixel instead of seventeen: the plain shadow test, blended between dots.
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
+  /#else \/\/ no percentage-closer filtering:[\s\S]*?#endif/,
+  `#else
+      vec2 sp = shadowCoord.xy * shadowMapSize - 0.5, sf = fract(sp), st = 1.0 / shadowMapSize;
+      vec2 sb = (floor(sp) + 0.5) * st;
+      shadow = mix(
+        mix(texture2DCompare(shadowMap, sb, shadowCoord.z), texture2DCompare(shadowMap, sb + vec2(st.x, 0.0), shadowCoord.z), sf.x),
+        mix(texture2DCompare(shadowMap, sb + vec2(0.0, st.y), shadowCoord.z), texture2DCompare(shadowMap, sb + st, shadowCoord.z), sf.x), sf.y);
+    #endif`);
+
 /** Where the far silhouette starts (just past the fog); shared with its material. */
 export const fogCut = { value: 330 };
-const FAR_LAYER = 1;
-const FAR_MAX = 700; // the far plane for the sky and the far mountains
 
 const WINDOW = 2; // seconds of frames per look
 const SLOW_MS = 22, FAST_MS = 17.6;
@@ -37,7 +46,9 @@ export class Perf {
   private failedAt = STEPS.map(() => -1e9);
   private clock = 0;
   private sun: THREE.DirectionalLight | null = null;
-  private farCam = new THREE.PerspectiveCamera();
+  private from: { step: number; ms: number } | null = null; // where we stepped down from, and how slow it was
+  private locked = 0; // seconds left of leaving it alone
+  private lock = 60;
 
   constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene) {
     if (q.has('stats')) {
@@ -49,13 +60,12 @@ export class Perf {
   }
 
   /**
-   * The sun (its shadows go on the lowest step), what is drawn past the fog, and things that stay put
+   * The sun (its shadows go on the lowest step), and things that stay put
    * whose parts are never culled (sprites moved in the shader): they get a bounding sphere with some
    * room to spare, so they are skipped past the fog like everything else.
    */
-  setup(sun: THREE.DirectionalLight, far: THREE.Object3D[], still: THREE.Object3D[] = []): void {
+  setup(sun: THREE.DirectionalLight, still: THREE.Object3D[] = []): void {
     this.sun = sun;
-    for (const o of far) o.traverse((c) => c.layers.set(FAR_LAYER));
     for (const o of still) o.traverse((c) => {
       const g = (c as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
       if (c.frustumCulled || !g?.getAttribute('position') || (c as THREE.InstancedMesh).isInstancedMesh) return;
@@ -63,30 +73,15 @@ export class Perf {
       g.boundingSphere!.radius += 12;
       c.frustumCulled = true;
     });
-    this.scene.traverse((o) => { if ((o as THREE.Light).isLight) o.layers.enable(FAR_LAYER); });
-    this.renderer.autoClear = false;
-    this.renderer.info.autoReset = false;
     sun.castShadow = STEPS[this.step].shadows;
   }
 
-  /** Draw the frame: the far pass, then everything near with the far plane at the fog. */
+  /** Draw the frame, with the far plane just past the fog. */
   render(camera: THREE.PerspectiveCamera): void {
-    const r = this.renderer, fog = this.scene.fog as THREE.Fog;
-    const far = Math.min(FAR_MAX, fog.far + 20);
+    const fog = this.scene.fog as THREE.Fog, far = fog.far + 20;
     if (Math.abs(camera.far - far) > 0.5) { camera.far = far; camera.updateProjectionMatrix(); }
     fogCut.value = fog.far + 5;
-    r.info.reset();
-    r.clear();
-    const fc = this.farCam;
-    fc.copy(camera);
-    fc.far = FAR_MAX;
-    fc.layers.set(FAR_LAYER);
-    fc.updateProjectionMatrix();
-    r.shadowMap.autoUpdate = false; // the shadows are drawn once, in the near pass
-    r.render(this.scene, fc);
-    r.shadowMap.autoUpdate = true;
-    r.clearDepth();
-    r.render(this.scene, camera);
+    this.renderer.render(this.scene, camera);
   }
 
   /** After each frame: the time since the last one and what the frame itself cost on the CPU (ms). */
@@ -108,11 +103,25 @@ export class Perf {
 
   private adapt(ms: number): void {
     if (QUALITY !== 'auto' || document.hidden) return;
-    if (ms > SLOW_MS && this.step > 0) {
-      this.fails[this.step]++;
-      this.failedAt[this.step] = this.clock;
-      this.set(this.step - 1);
-    } else if (ms < FAST_MS && this.step < STEPS.length - 1) {
+    if (this.locked > 0) { this.locked -= WINDOW; return; }
+    if (ms > SLOW_MS) {
+      this.goodRuns = 0;
+      if (this.step > 0) {
+        this.from ??= { step: this.step, ms };
+        this.fails[this.step]++;
+        this.failedAt[this.step] = this.clock;
+        this.set(this.step - 1);
+      } else if (this.from && ms > this.from.ms * 0.88) {
+        // all the way down and no faster: something else sets the pace, so be sharp
+        this.set(this.from.step);
+        this.from = null;
+        this.locked = this.lock;
+        this.lock *= 4;
+      }
+      return;
+    }
+    this.from = null;
+    if (ms < FAST_MS && this.step < STEPS.length - 1) {
       // a step up after a while of smooth frames; a step that was too slow before waits longer each time
       this.goodRuns++;
       const up = this.step + 1;

@@ -10,7 +10,8 @@ import { LIFT_TOP, ROOFS, VILLAGE, VMAP, roofAdd, roofEnd, villageColliders, typ
 import { Village } from '../src/village';
 import { Mats } from '../src/chalet';
 import { TRAIL, Trail, trailColliders } from '../src/trail';
-import { LAMP_L0, LAMP_N, LAMP_R0, LAMP_SP, LAMP_X, lampGaps, lampSpots } from '../src/night';
+import { LAMP_L0, LAMP_N, LAMP_R0, LAMP_SP, LAMP_X, lampPools, lampSpots } from '../src/night';
+import { GlowMap } from '../src/glowmap';
 import { liftTowers } from '../src/props';
 
 const V = villageColliders(), T = trailColliders(), BODY = 0.35, DT = 1 / 120;
@@ -178,14 +179,15 @@ describe('the lamps', () => {
   });
 
   test('the snow is lit under the lamps that are there, and only those', () => {
-    for (const row of [0, 1] as const) {
-      const gaps = lampGaps(row), side = row ? 1 : -1, s0 = row ? LAMP_R0 : LAMP_L0;
-      for (let k = 0; k < LAMP_N; k++) {
-        const dark = gaps.some(([a, b]) => k >= a && k <= b);
-        expect(spots.some((l) => l.side === side && l.s === s0 + k * LAMP_SP)).toBe(!dark);
-      }
-      expect(gaps.length).toBeLessThan(7); // each one costs the shader a few sums
+    const m = new GlowMap();
+    m.add(lampPools());
+    m.bake();
+    for (let k = 0; k < LAMP_N; k++) for (const side of [-1, 1]) {
+      const s = (side > 0 ? LAMP_R0 : LAMP_L0) + k * LAMP_SP, there = spots.some((l) => l.side === side && l.s === s);
+      if (there) expect(m.at(side * 15.5, s)).toBeGreaterThan(0.3);
+      else expect(m.at(side * 15.5, s)).toBeLessThan(0.02);
     }
+    expect(m.at(60, 700)).toBe(0);
   });
 });
 

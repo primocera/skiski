@@ -19,12 +19,12 @@ import { Rewind, blendRider, blendTricks, copyTricks } from './rewind';
 import { DropMap } from './dropmap';
 import { Chairlift, Gates, Tokens, liftTowers } from './props';
 import { HORIZON, LIP, SUN_DIR, buildArches, buildForest, buildKickers, buildLights, buildMountains, buildObstacles, buildPipe, buildSky, buildSnow, buildFarSnow } from './world';
-import { Town, townColliders } from './town';
+import { Town, townColliders, townPools } from './town';
 import { Village } from './village';
-import { VILLAGE, villageColliders } from './villagemap';
-import { Trail, trailColliders } from './trail';
+import { VILLAGE, villageColliders, villagePools } from './villagemap';
+import { Trail, trailColliders, trailPools } from './trail';
 import { Mats } from './chalet';
-import { lampSpots } from './night';
+import { lampSpots, bakeGlow, lampPools } from './night';
 import { Atmosphere } from './atmosphere';
 import { Picker } from './picker';
 import { addFlakes, lifetime, newlyUnlocked } from './gear';
@@ -46,7 +46,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: QUALITY !== 'low',
 const pixelRatio = startPixelRatio();
 renderer.setPixelRatio(pixelRatio);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.BasicShadowMap; // (made soft with a few reads, see perf.ts)
 const scene = new THREE.Scene();
 const perf = new Perf(renderer, scene);
 scene.fog = new THREE.Fog(HORIZON, 70, 320);
@@ -74,6 +74,8 @@ scene.add(buildSnow(snow), kickers, obstacles, jibs, buildForest(), buildArches(
 const mats = new Mats(pixelRatio);
 const village = new Village(mats, snow), trail = new Trail(mats), town = new Town(mats);
 scene.add(village.group, trail.group, trail.ahead, town.group);
+// the light all of that throws on the snow
+bakeGlow([...lampPools(), ...villagePools(), ...trailPools(), ...townPools()]);
 const tokens = new Tokens();
 const gates = new Gates();
 const lift = new Chairlift();
@@ -81,7 +83,7 @@ scene.add(tokens.mesh, gates.group, lift.group);
 const mountains = buildMountains();
 const farSnow = buildFarSnow(fogCut);
 scene.add(mountains, farSnow);
-perf.setup(sun, [sky, mountains, farSnow, trail.ahead], [village.group, trail.group, town.group]);
+perf.setup(sun, [village.group, trail.group, town.group]);
 const spray = new Spray(pixelRatio);
 scene.add(spray.points);
 const skier = new Skier();
@@ -874,7 +876,7 @@ function frame(now: number) {
   spray.update(dt, mode === 'freestyle' ? park : hill, atmos.wind);
   placeSkier(dt);
   moveCamera(dt);
-  atmos.update(dt, camera, r.x, r.z, r.y - hill.height(r.x, r.z));
+  atmos.update(dt, camera);
   tracks.flush(renderer);
   perf.render(camera);
   perf.frame(gap, performance.now() - t0);

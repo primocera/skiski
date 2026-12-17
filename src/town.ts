@@ -14,6 +14,7 @@ import {
   type Kit, type Mats, type Rect, type Round,
 } from './chalet';
 import type { Block, Post } from './rider';
+import type { Pool } from './glowmap';
 
 const ARCH_HALF = 13;                    // the finish arch's posts (world.ts)
 const LAMP_X = STREET + 0.35, LAMP_H = 4.4;
@@ -150,6 +151,21 @@ export function townColliders(): { blocks: Block[]; posts: Post[] } {
     posts.push({ x: c.x, z: -c.s, r: c.r, top: ground(c.x, c.s) + c.h });
   }
   return { blocks, posts };
+}
+
+/** The light the town throws on the snow: doors and windows, street lanterns, the market, the big tree, the rink, the church. */
+export function townPools(): Pool[] {
+  const L = LAYOUT, out: Pool[] = [];
+  for (const h of HOUSES) out.push({ x: h.x - h.side * (h.hx + 0.8), s: h.s - 0.5 * h.hs, r: 3.8, amt: 0.5 }, { x: h.x, s: h.s, r: h.hx + 4.5, amt: 0.3 });
+  for (const l of L.lamps) out.push({ x: l.x - Math.sign(l.x) * 0.8, s: l.s, r: 5, amt: 0.6 });
+  for (const t of L.stalls) out.push({ x: t.x - t.side * 2, s: t.s, r: 3.4, amt: 0.6 });
+  for (const t of L.trees) out.push({ x: t.x, s: t.s, r: 2, amt: 0.4 });
+  for (const sx of [-1, 0, 1]) out.push({ x: sx * 7, s: FINISH_S, r: 8, amt: 0.35 });
+  const T = TOWN_TREE, R = RINK;
+  out.push({ x: T.x, s: T.s, r: 9, amt: 0.8 }, { x: T.x, s: T.s, r: 6, amt: 0.45, color: [1, 0.22, 0.27] });
+  for (const sx of [-0.6, 0, 0.6]) for (const ss of [-0.5, 0.5]) out.push({ x: R.x + sx * R.hx, s: R.s + ss * R.hs, r: 4, amt: 0.28, color: [0.7, 0.75, 1] });
+  out.push({ x: 0, s: CHURCH_TOWER_S - 4, r: 8, amt: 0.7 }, { x: LIFT_X, s: LIFT_BASE.s, r: 8, amt: 0.8 });
+  return out;
 }
 
 // ---- the town's parts ----

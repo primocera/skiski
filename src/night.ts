@@ -1,13 +1,11 @@
 // Lights on the snow: lamp posts along both edges of the run through the forest with glowing heads and a
-// soft halo, and the light they throw (a little at sunset, all of it at night), the warm light round the
-// old village, the town and the halfpipe. None of it is real lights: the snow shader works out the pools
-// from where the lamps stand (a fixed grid down the hill, with some left out), plus a coloured glow round
-// the skier's neon skis. That costs a few sums per pixel and no extra lights.
+// soft halo, and the light that they, the villages and the halfpipe throw on the snow. None of it is real
+// lights: it is worked out once into a small map (glowmap.ts) that the snow shader reads.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FINISH_S, KICKERS, PIPE, PIPE_HALF, START_S, TOWN_S0, baseHeight } from './terrain';
-import { CHURCH_TOWER_S, FOREST, GATES, LIFT_BASE, LIFT_X, OBSTACLES, RINK, SQUARE, STREET, TOKENS, TOWN_TREE } from './course';
-import { CHAPEL, LIFT_TOP, VTREE } from './villagemap';
+import { KICKERS, PIPE, PIPE_HALF, baseHeight } from './terrain';
+import { FOREST, GATES, OBSTACLES, TOKENS } from './course';
+import { GLOW_L, GLOW_MAX, GLOW_S0, GLOW_W, GlowMap, type Pool } from './glowmap';
 
 // lamp grid: one row each side, the two rows offset by about half a gap, just inside the trees
 export const LAMP_SP = 34;
@@ -32,17 +30,6 @@ function lampFits(x: number, s: number): boolean {
 
 const FITS = [-1, 1].map((side) => Array.from({ length: LAMP_N }, (_, i) => lampFits(side * LAMP_X, (side < 0 ? LAMP_L0 : LAMP_R0) + i * LAMP_SP)));
 
-/** The places in a row (0 left, 1 right) with no lamp, as runs [first, last]; the shader leaves these dark. */
-export function lampGaps(row: 0 | 1): [number, number][] {
-  const out: [number, number][] = [];
-  FITS[row].forEach((ok, i) => {
-    if (ok) return;
-    const last = out[out.length - 1];
-    if (last && last[1] === i - 1) last[1] = i; else out.push([i, i]);
-  });
-  return out;
-}
-
 /** Where every lamp post is (x, s, side). */
 export function lampSpots(): { x: number; s: number; side: number }[] {
   const out: { x: number; s: number; side: number }[] = [];
@@ -53,86 +40,52 @@ export function lampSpots(): { x: number; s: number; side: number }[] {
   return out;
 }
 
+/** The light the lamps and the halfpipe's glowing lines throw on the snow. */
+export function lampPools(): Pool[] {
+  return lampSpots().flatMap((l) => [
+    { x: l.side * POOL_X, s: l.s, r: 6.6, amt: 1 },
+    { x: l.side * POOL_X, s: l.s, r: 2.6, amt: 0.6 },
+  ]);
+}
+export function pipePools(): Pool[] {
+  const out: Pool[] = [];
+  for (let s = PIPE.s0 + 6; s <= PIPE.s1 - 6; s += 2) for (const sx of [-1, 1]) out.push({ x: PIPE.x + sx * PIPE_HALF, s, r: 2.6, amt: 0.45 }, { x: PIPE.x + sx * 4, s, r: 4, amt: 0.11 });
+  return out;
+}
+
+const glowTex = new THREE.DataTexture(new Uint8Array(4), 1, 1);
 /** Shared by every snow material: change them once and the whole hill follows. */
 export const glow = {
   nightAmt: { value: 0 },
-  warmAmt: { value: 0 }, // the lamps and the village lights: 1 at night, some of it at sunset
+  warmAmt: { value: 0 }, // the lamps and the village lights: 1 at night, some of it by day
   lampColor: { value: new THREE.Color(0, 0, 0) },
-  skiPos: { value: new THREE.Vector2(0, 1e5) },
-  skiColor: { value: new THREE.Color(0, 0, 0) },
+  glowMap: { value: glowTex as THREE.Texture },
 };
 
-const f = (v: number) => v.toFixed(2);
-const lampRow = (name: string, s0: number, gaps: [number, number][]) => `
-float ${name}(float s, float x) {
-  float k = clamp(floor((s - ${f(s0)}) / ${f(LAMP_SP)} + 0.5), 0.0, ${f(LAMP_N - 1)});
-  float ds = s - ${f(s0)} - k * ${f(LAMP_SP)};
-  float d2 = ds * ds * 0.7 + x * x * 0.6;
-  float on = 1.0${gaps.map(([a, b]) => ` - step(${f(a - 0.5)}, k) * step(k, ${f(b + 0.5)})`).join('')};
-  return on * (exp(-d2 * 0.026) + 0.7 * exp(-d2 * 0.16));
-}`;
-// (each part of the mountain only works out its own lights)
+/** Work out all the light on the snow, once (see glowmap.ts). */
+export function bakeGlow(pools: readonly Pool[]): void {
+  const m = new GlowMap();
+  m.add(pools);
+  m.add(pipePools(), true);
+  const t = new THREE.DataTexture(m.bake(), GLOW_W, GLOW_L);
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  glow.glowMap.value = t;
+}
+
+const f = (v: number) => v.toFixed(1);
 const GLOW_GLSL = `
-uniform float nightAmt; uniform float warmAmt; uniform vec3 lampColor; uniform vec2 skiPos; uniform vec3 skiColor;
+uniform float nightAmt; uniform float warmAmt; uniform vec3 lampColor; uniform sampler2D glowMap;
 varying vec2 vGlowXZ;
-${lampRow('lampsL', LAMP_L0, lampGaps(0))}
-${lampRow('lampsR', LAMP_R0, lampGaps(1))}
 vec3 snowGlow(vec2 p) {
-  vec3 g = vec3(0.0);
-  float s = -p.y, ax = abs(p.x);
-  if (warmAmt > 0.0 && s < 262.0) {
-    // the old village: lanterns and windows down both sides, a softer wash behind, the arch, the lit
-    // tree, the chapel and the lift station
-    float on = smoothstep(-44.0, -28.0, s) * (1.0 - smoothstep(236.0, 262.0, s));
-    float eg = ax - 14.5, bk = ax - 30.0;
-    float l = on * (0.6 * exp(-eg * eg * 0.03) * (0.75 + 0.25 * sin(s * 0.571)) + 0.22 * exp(-ax * ax * 0.006) + 0.25 * exp(-bk * bk * 0.006));
-    vec2 a = vec2(p.x * 0.8, s - ${f(START_S)}), t = vec2(p.x - ${f(VTREE.x)}, s - ${f(VTREE.s)});
-    vec2 c = vec2(p.x - ${f(CHAPEL.towerX - 3)}, s - ${f(CHAPEL.s)}), w = vec2(p.x - ${f(LIFT_X)}, s - ${f(LIFT_TOP.s)});
-    l += 0.5 * exp(-dot(a, a) * 0.012) + 0.8 * exp(-dot(t, t) * 0.02) + 0.6 * exp(-dot(c, c) * 0.02) + 0.8 * exp(-dot(w, w) * 0.014);
-    g += warmAmt * (lampColor * l + vec3(0.4, 0.1, 0.1) * exp(-dot(t, t) * 0.04));
-  }
-  if (warmAmt > 0.0 && s > 240.0 && s < 1845.0) {
-    // the forest: the lamps, and the halfpipe lit from the glowing lines along its decks, brightest up the walls
-    float l = lampsL(s, p.x + ${f(POOL_X)}) + lampsR(s, p.x - ${f(POOL_X)});
-    float pp = smoothstep(${f(PIPE.s0)}, ${f(PIPE.s0 + 12)}, s) * (1.0 - smoothstep(${f(PIPE.s1 - 12)}, ${f(PIPE.s1)}, s));
-    float pu = abs(p.x - ${f(PIPE.x)}) - ${f(PIPE_HALF)};
-    g += lampColor * (l * warmAmt + nightAmt * pp * (0.45 * step(pu, 0.0) + 0.75 * exp(-pu * pu * 0.12)));
-  }
-  if (warmAmt > 0.0 && s >= 1845.0) {
-    // the finish arch is floodlit
-    vec2 b = vec2(p.x * 0.6, s - ${f(FINISH_S)});
-    float l = 0.8 * exp(-dot(b, b) * 0.008);
-    // the town: lanterns and windows along the street, the market down the square, the big tree,
-    // the rink, the church door and the lift station; a softer wash round the houses behind
-    float st = smoothstep(${f(TOWN_S0 + 5)}, ${f(TOWN_S0 + 20)}, s) * (1.0 - smoothstep(${f(CHURCH_TOWER_S - 4)}, ${f(CHURCH_TOWER_S + 2)}, s));
-    float eg = ax - ${f(STREET - 1.5)};
-    l += st * (0.6 * exp(-eg * eg * 0.03) * (0.75 + 0.25 * sin(s * 0.571)) + 0.35 * exp(-ax * ax * 0.006));
-    float bk = ax - 36.0;
-    l += smoothstep(${f(TOWN_S0 + 15)}, ${f(TOWN_S0 + 30)}, s) * (1.0 - smoothstep(2060.0, 2075.0, s)) * 0.25 * exp(-bk * bk * 0.004);
-    float sq = smoothstep(${f(SQUARE.s0 - 4)}, ${f(SQUARE.s0 + 2)}, s) * (1.0 - smoothstep(${f(SQUARE.s1 - 2)}, ${f(SQUARE.s1 + 4)}, s));
-    float mk = ax - 18.5;
-    l += sq * (0.3 * (1.0 - smoothstep(20.0, 27.0, ax)) + 0.7 * exp(-mk * mk * 0.08));
-    vec2 tr = vec2(p.x - ${f(TOWN_TREE.x)}, s - ${f(TOWN_TREE.s)});
-    l += 1.2 * exp(-dot(tr, tr) * 0.012);
-    float rk = (1.0 - smoothstep(${f(RINK.hx - 1)}, ${f(RINK.hx + 2)}, abs(p.x - ${f(RINK.x)}))) * (1.0 - smoothstep(${f(RINK.hs - 1)}, ${f(RINK.hs + 2)}, abs(s - ${f(RINK.s)})));
-    l += 0.5 * rk;
-    vec2 ch = vec2(p.x * 0.7, s - ${f(CHURCH_TOWER_S - 4)});
-    l += 0.9 * exp(-dot(ch, ch) * 0.012);
-    vec2 lf = vec2(p.x - ${f(LIFT_X)}, (s - ${f(LIFT_BASE.s)}) * 0.8);
-    l += 0.9 * exp(-dot(lf, lf) * 0.012);
-    l += step(${f(LIFT_X)}, p.x) * step(p.x, ${f(-STREET)}) * 0.4 * exp(-(s - ${f(LIFT_BASE.s)}) * (s - ${f(LIFT_BASE.s)}) * 0.12);
-    g += lampColor * l * warmAmt;
-    // the tree's lights tint the snow under it, the rink's lights the ice
-    g += warmAmt * (vec3(0.45, 0.1, 0.12) * exp(-dot(tr, tr) * 0.035) + vec3(0.08, 0.2, 0.45) * rk);
-  }
-  vec2 d = p - skiPos;
-  g += skiColor * exp(-dot(d, d) * 0.8);
-  return g;
+  vec4 t = texture2D(glowMap, vec2(p.x / ${f(GLOW_W)} + 0.5, (-p.y - ${f(GLOW_S0)}) / ${f(GLOW_L)}));
+  t *= t * ${f(GLOW_MAX)};
+  return t.rgb * warmAmt + lampColor * (t.a * nightAmt);
 }`;
 
 interface Patchable { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }
 
-/** Add the lamp pools and the ski glow to the snow shader (called from its onBeforeCompile). */
+/** Add the light on the snow to its shader (called from its onBeforeCompile). */
 export function patchSnowGlow(shader: Patchable): void {
   Object.assign(shader.uniforms, glow);
   shader.vertexShader = shader.vertexShader

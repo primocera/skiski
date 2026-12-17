@@ -8,6 +8,7 @@ import { inHit } from './wild';
 import { VILLAGE, type OldHouse } from './villagemap';
 import { lampSpots } from './night';
 import type { Block, Post } from './rider';
+import type { Pool } from './glowmap';
 import { CHASE, MULTI, STEADY, TWINKLE, WARM, archLights, dress, ground, litTree, newKit, oldHouse, smokeOver, type Mats, type Round } from './chalet';
 
 /** The slalom goes round the halfpipe here, right across the run. */
@@ -71,6 +72,14 @@ export function trailColliders(): { blocks: Block[]; posts: Post[] } {
   };
 }
 
+/** The light they throw on the snow. */
+export function trailPools(): Pool[] {
+  return [
+    ...TRAIL.firs.map((t) => ({ x: t.x, s: t.s, r: 3.4, amt: 0.6 })),
+    ...TRAIL.cabins.map((c) => ({ x: c.x - c.side * c.hx, s: c.s - 1, r: 5, amt: 0.7 })),
+  ];
+}
+
 const BLOCK = 260; // metres of hill in one block
 const AHEAD_S = TOWN_S0 + 105;
 
@@ -78,8 +87,6 @@ export class Trail {
   readonly group = new THREE.Group();
   /** The town's glow in the sky, for the far pass (it is seen from past the fog). */
   readonly ahead: THREE.Mesh;
-  private pools: THREE.ShaderMaterial;
-  private glowAmt = { value: 0 };
 
   constructor(M: Mats) {
     const rnd = seeded(5150), kits = new Map<number, ReturnType<typeof newKit>>();
@@ -100,47 +107,11 @@ export class Trail {
     const smoke = smokeOver(tops, M, rnd);
     if (smoke) this.group.add(smoke);
 
-    // warm light on the snow round each of them: discs that follow the snow, all in one draw call
-    this.pools = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
-      uniforms: { glow: this.glowAmt, color: { value: new THREE.Color('#ffb866') }, fogNear: { value: 70 }, fogFar: { value: 320 } },
-      vertexShader: `attribute float lit; uniform float fogNear; uniform float fogFar; varying float vA;
-        void main(){
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_Position = projectionMatrix * mv;
-          vA = lit * (1.0 - smoothstep(fogNear, fogFar, -mv.z));
-        }`,
-      fragmentShader: `uniform vec3 color; uniform float glow; varying float vA;
-        void main(){
-          gl_FragColor = vec4(color * vA * glow * 0.45, 1.0);
-          #include <colorspace_fragment>
-        }`,
-    });
-    const pos: number[] = [], lit: number[] = [], idx: number[] = [], RING = 6, SEG = 14;
-    const pool = (x: number, s: number, R: number, amt: number) => {
-      const base = pos.length / 3;
-      for (let i = 0; i <= RING; i++) for (let j = 0; j < SEG; j++) {
-        const r = (R * i) / RING, a = (j / SEG) * Math.PI * 2, px = x + Math.cos(a) * r, pz = -s + Math.sin(a) * r, q = 1 - i / RING;
-        pos.push(px, baseHeight(px, pz) + 0.05, pz);
-        lit.push(amt * q * q);
-        if (i === RING) continue;
-        const b = base + i * SEG + j, c = base + i * SEG + ((j + 1) % SEG);
-        idx.push(b, c, b + SEG, c, c + SEG, b + SEG);
-      }
-    };
-    for (const t of TRAIL.firs) pool(t.x, t.s, 6, 0.8);
-    for (const c of TRAIL.cabins) pool(c.x - c.side * c.hx, c.s - 1, 9, 1);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('lit', new THREE.Float32BufferAttribute(lit, 1));
-    g.setIndex(idx);
-    this.group.add(new THREE.Mesh(g, this.pools));
-
     // the glow ahead: a soft patch of warm light standing over the town, behind everything near
     this.ahead = new THREE.Mesh(new THREE.PlaneGeometry(260, 90), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       uniforms: { color: { value: new THREE.Color('#ff9a4a') }, amt: { value: 0 } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }',
       fragmentShader: `uniform vec3 color; uniform float amt; varying vec2 vUv;
         void main(){
           float d = min(1.0, length(vUv)), a = pow(1.0 - d * d, 4.0); // (steep, as the screen's gamma lifts the faint edge)
@@ -149,15 +120,13 @@ export class Trail {
         }`,
     }));
     this.ahead.position.set(0, baseHeight(0, -AHEAD_S) + 14, -AHEAD_S);
-    this.ahead.renderOrder = 5; // after the sky, the mountains and the far snow
+    this.ahead.renderOrder = -5; // over the sky and the mountains, behind all that is near (it lies at the far plane)
+    this.ahead.frustumCulled = false;
     this.ahead.visible = false;
   }
 
   /** Each frame: where the camera is down the hill, how strongly the lights glow, and the fog. */
   update(s: number, lights: number, fog: THREE.Fog): void {
-    this.glowAmt.value = lights;
-    this.pools.uniforms.fogNear.value = fog.near;
-    this.pools.uniforms.fogFar.value = fog.far;
     const sm = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
     // it comes up from 650 m away, and goes again once the town itself comes out of the fog
     const d = AHEAD_S - s, amt = lights * 0.3 * (1 - sm(450, 650, d)) * sm(180, 330, d) * sm(80, 300, fog.far);

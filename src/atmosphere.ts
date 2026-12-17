@@ -50,7 +50,7 @@ export class Atmosphere {
   private fog: THREE.Fog;
   private skyU: Record<string, THREE.IUniform>;
   private rocks: THREE.MeshLambertMaterial;
-  private caps: THREE.MeshLambertMaterial;
+  private caps: { color: THREE.Color; emissive: THREE.Color };
   private rockColor: THREE.Color;
   private capColor: THREE.Color;
   private tokenMat: THREE.MeshLambertMaterial;
@@ -68,7 +68,7 @@ export class Atmosphere {
     this.skyU.sun.value = this.skyU.moon.value = this.lightDir;
     const peak = p.mountains.children[0] as THREE.Mesh;
     this.rocks = peak.material as THREE.MeshLambertMaterial;
-    this.caps = (peak.children[0] as THREE.Mesh).material as THREE.MeshLambertMaterial;
+    this.caps = peak.userData.caps;
     this.rockColor = this.rocks.color.clone();
     this.capColor = this.caps.color.clone();
     this.tokenMat = p.tokens.material as THREE.MeshLambertMaterial;
@@ -134,11 +134,11 @@ export class Atmosphere {
     this.p.lip.emissive.set(t.dark ? '#ff4f8f' : '#000000');
     this.p.lip.emissiveIntensity = t.dark ? 0.9 * t.night : 1;
     this.tokenMat.emissiveIntensity = t.dark ? 1.1 : 0.55;
-    this.update(0, null, 0, 1e5, 0);
+    this.update(0, null);
   }
 
   /** Each frame, after the camera has moved. */
-  update(dt: number, camera: THREE.Camera | null, x: number, z: number, above: number): void {
+  update(dt: number, camera: THREE.Camera | null): void {
     const w = this.weather;
     w.update(dt);
     const l = w.look();
@@ -195,7 +195,7 @@ export class Atmosphere {
     this.lights = Math.min(1, t.windows + 0.25 * l.gloom);
     glow.warmAmt.value = Math.min(1, t.pools + 0.22 * l.gloom);
     this.lamps.update(fogNear, fogFar, Math.min(1, l.overcast + l.snow * 0.5), this.lights);
-    this.neon.update(dt, this.night, x, z, above);
+    this.neon.update(dt, this.night);
 
     const name = this.name;
     if (name !== this.label) {

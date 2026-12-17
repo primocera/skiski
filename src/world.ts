@@ -15,8 +15,14 @@ const rand = (a: number, b: number) => a + (b - a) * Math.random();
 /** The kicker lips and flags (one material, so they can glow at night). */
 export const LIP = new THREE.MeshLambertMaterial({ color: '#ff8fb4' });
 
+// The sky, the far mountains and the silhouette of the mountain past the fog all lie at the far plane, and
+// are drawn after everything near: only where nothing else is, so they cost nothing behind the snow. Among
+// themselves they go in order, the furthest first.
+const AT_FAR = 'gl_Position.z = gl_Position.w;';
+const farOrder = <T extends THREE.Object3D>(o: T, order: number): T => { o.renderOrder = order; o.frustumCulled = false; return o; };
+
 export function buildSky(): THREE.Mesh {
-  return new THREE.Mesh(
+  return farOrder(new THREE.Mesh(
     new THREE.SphereGeometry(680, 32, 16),
     new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
@@ -38,7 +44,7 @@ export function buildSky(): THREE.Mesh {
         time: { value: 0 },
         overcast: { value: 0 },
       },
-      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); ' + AT_FAR + ' }',
       fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; uniform vec3 sun; varying vec3 vDir;
         uniform vec3 moon; uniform vec3 haze; uniform float sunAmt; uniform float overcast;
         uniform vec3 sunC; uniform vec3 cloudC; uniform float clouds; uniform float stars; uniform float moonAmt; uniform float aurora; uniform float time;
@@ -107,7 +113,7 @@ export function buildSky(): THREE.Mesh {
           #include <colorspace_fragment>
         }`,
     }),
-  );
+  ), 10);
 }
 
 export function buildLights(scene: THREE.Scene): THREE.DirectionalLight {
@@ -233,9 +239,10 @@ export function buildFarSnow(cut: { value: number }): THREE.Group {
   const mat = new THREE.MeshBasicMaterial({ color: HORIZON });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.fogCut = cut;
+    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + AT_FAR);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float fogCut;')
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n#ifdef USE_FOG\nif (vFogDepth < fogCut) discard;\n#endif');
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n#ifdef USE_FOG\nif (vFogDepth < fogCut || vFogDepth > 600.0) discard;\n#endif');
   };
   const STEP = 10, LEN = 250;
   for (let s0 = -BACK; s0 < HILL_L; s0 += LEN) {
@@ -245,7 +252,7 @@ export function buildFarSnow(cut: { value: number }): THREE.Group {
     const p = geo.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) p.setY(i, baseHeight(p.getX(i), p.getZ(i)));
     geo.computeBoundingSphere();
-    g.add(new THREE.Mesh(geo, mat));
+    g.add(farOrder(new THREE.Mesh(geo, mat), 12));
   }
   return g;
 }
@@ -434,25 +441,39 @@ export function buildArches(): THREE.Group {
 /** Far mountains in a ring; the group follows the camera so they stay on the horizon. */
 export function buildMountains(): THREE.Group {
   const g = new THREE.Group();
-  const rock = new THREE.MeshLambertMaterial({ color: '#8a84c6', flatShading: true, fog: false });
-  const cap = new THREE.MeshLambertMaterial({ color: '#f5efff', flatShading: true, fog: false });
-  // all the peaks are one mesh and all the caps another (the caps mesh is the child, as atmosphere.ts expects)
-  const peaks: THREE.BufferGeometry[] = [], caps: THREE.BufferGeometry[] = [];
+  // peaks and their snow caps are one mesh, the far ones first; the caps' colours sit beside the rock's
+  const caps = { color: new THREE.Color('#f5efff'), emissive: new THREE.Color(0, 0, 0) };
+  const mat = new THREE.MeshLambertMaterial({ color: '#8a84c6', flatShading: true, fog: false });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.capColor = { value: caps.color };
+    sh.uniforms.capEmissive = { value: caps.emissive };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float cap;\nvarying float vCap;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvCap = cap;\n' + AT_FAR);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 capColor; uniform vec3 capEmissive;\nvarying float vCap;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, capColor, vCap);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = mix(totalEmissiveRadiance, capEmissive, vCap);');
+  };
+  const peaks: { r: number; geos: THREE.BufferGeometry[] }[] = [];
   const m = new THREE.Object3D(), c = new THREE.Object3D();
   m.add(c);
+  const cone = (rad: number, h: number, at: THREE.Matrix4, cap: number) => {
+    const geo = new THREE.ConeGeometry(rad, h, 6, 1, true).applyMatrix4(at);
+    return geo.setAttribute('cap', new THREE.BufferAttribute(new Float32Array(geo.getAttribute('position').count).fill(cap), 1));
+  };
   for (let i = 0; i < 30; i++) {
     const a = -Math.PI + (i / 30) * Math.PI * 2 + rand(-0.05, 0.05);
     const r = rand(480, 560), h = rand(70, 130), rad = rand(60, 100);
     m.position.set(Math.cos(a) * r, h / 2 - 95, Math.sin(a) * r);
     m.rotation.y = rand(0, 6);
-    // the cap is a touch wider than the peak it sits on, so the two never flicker
     c.position.y = h * 0.335;
     m.updateMatrixWorld(true);
-    peaks.push(new THREE.ConeGeometry(rad, h, 6).applyMatrix4(m.matrixWorld));
-    caps.push(new THREE.ConeGeometry(rad * 0.36, h * 0.34, 6).applyMatrix4(c.matrixWorld));
+    peaks.push({ r, geos: [cone(rad, h, m.matrixWorld, 0), cone(rad * 0.36, h * 0.34, c.matrixWorld, 1)] });
   }
-  const peakMesh = new THREE.Mesh(mergeGeometries(peaks)!, rock);
-  peakMesh.add(new THREE.Mesh(mergeGeometries(caps)!, cap));
-  g.add(peakMesh);
+  peaks.sort((p, q) => q.r - p.r);
+  const mesh = farOrder(new THREE.Mesh(mergeGeometries(peaks.flatMap((p) => p.geos))!, mat), 11);
+  mesh.userData.caps = caps;
+  g.add(mesh);
   return g;
 }
