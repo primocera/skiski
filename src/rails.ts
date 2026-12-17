@@ -136,12 +136,13 @@ export const park: Ground = {
 // ---- riding them ----
 
 export const RAIL = {
-  TIP: 7,          // how fast a lean grows on its own (the higher, the twitchier)
-  DAMP: 1.5,       // how fast a wobble settles
-  HOLD: 11,        // how hard a full drag pushes the balance back
-  PUSH: 3.5,       // the random push to start with...
-  PUSH_T: 1,       // ...growing every second on it...
-  PUSH_V: 0.1,     // ...and with speed
+  // gentle on purpose: there is no meter, so riding straight usually stays on and the lean is easy to catch
+  TIP: 4,          // how fast a lean grows on its own (the higher, the twitchier)
+  DAMP: 2.5,       // how fast a wobble settles
+  HOLD: 7,         // how hard a full drag pushes the balance back
+  PUSH: 2,         // the random push to start with...
+  PUSH_T: 0.7,     // ...growing every second on it...
+  PUSH_V: 0.05,    // ...and with speed
   FRICTION: 0.6,   // m/s² on a rail
   BOX_FRICTION: 1.1,
   SLIDE: 1.5,      // skis across rub harder
