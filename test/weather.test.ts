@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { HOLD_MAX, KINDS, LOOKS, NEXT, NIGHT_CHANCE, SHIFT, Weather, rollKind, rollNight, type Look } from '../src/weather';
+import { HOLD_MAX, KINDS, LOOKS, NEXT, SHIFT, Weather, rollKind, type Look } from '../src/weather';
 import { SKIS, addFlakes, isUnlocked, lifetime, newlyUnlocked, nextUnlock, pick, picked, type Store } from '../src/gear';
 
 /** A repeatable random source. */
@@ -94,13 +94,10 @@ describe('the weather', () => {
     expect(hi).toBeLessThanOrEqual(LOOKS.storm.wind + LOOKS.storm.gust + 1e-6);
   });
 
-  test('night comes up about every other run; every state can start a run', () => {
+  test('every state can start a run', () => {
     const rng = seeded(11);
-    let nights = 0;
     const starts = new Set<string>();
-    for (let i = 0; i < 3000; i++) { if (rollNight(rng)) nights++; starts.add(rollKind(rng)); }
-    expect(nights / 3000).toBeGreaterThan(NIGHT_CHANCE - 0.05);
-    expect(nights / 3000).toBeLessThan(NIGHT_CHANCE + 0.05);
+    for (let i = 0; i < 3000; i++) starts.add(rollKind(rng));
     expect(starts.size).toBe(4);
   });
 });

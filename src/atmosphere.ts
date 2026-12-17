@@ -1,9 +1,11 @@
-// The weather and the time of day on screen: takes the numbers from weather.ts and sets the fog,
-// the sky, the light, the falling snow, the far mountains' haze, how strongly the lamps and the
-// village lights glow, and the neon skis. Night or day and the first weather are rolled when a run starts (the menu shows what the
-// first run will be). Test params: ?weather=clear|snow|storm|fog, ?night=1 (or 0), ?skis=cyan.
+// The weather and the time of day on screen: takes the numbers from weather.ts and daytime.ts and sets
+// the fog, the sky, the light, the falling snow, the far mountains' haze, how strongly the lamps and the
+// village lights glow, and the neon skis. The time of day and the first weather are rolled when a run
+// starts (the menu shows what the first run will be). Test params: ?weather=clear|snow|storm|fog,
+// ?time=dawn|morning|sunset|blue|night, ?aurora=1 (or 0), ?skis=cyan.
 import * as THREE from 'three';
-import { NAMES, Weather, isKind, rollKind, rollNight, type WeatherKind } from './weather';
+import { NAMES, Weather, isKind, rollKind, type WeatherKind } from './weather';
+import { AURORA_CHANCE, DAYTIMES, isTime, rollTime, type DayTime, type TimeKind } from './daytime';
 import { Lamps, glow } from './night';
 import { Snowfall } from './snowfall';
 import { NeonSkis } from './neon';
@@ -12,41 +14,6 @@ import type { Skier } from './skier';
 import type { Spray } from './spray';
 import type { Skis } from './gear';
 
-interface Palette {
-  top: string; mid: string; horizon: string; fog: string;
-  gloomTop: string; gloomMid: string; gloomFog: string; // a storm's dark sky
-  hemiSky: string; hemiGround: string; hemiI: number; lightC: string; lightI: number;
-  flakes: string; sprayLit: string; sprayShade: string;
-}
-
-// clear and grey (storm, whiteout) skies, by day and by night; the weather blends between them
-const DAY: Palette = {
-  top: '#1d1940', mid: '#6d64b0', horizon: '#e9d2d6', fog: '#e9d2d6',
-  gloomTop: '#3e3c64', gloomMid: '#77749c', gloomFog: '#a6a3c3',
-  hemiSky: '#d3c9f6', hemiGround: '#ffffff', hemiI: 1.9, lightC: '#ffdcb4', lightI: 2.5,
-  flakes: '#ffffff', sprayLit: '#fff3df', sprayShade: '#c9c3ec',
-};
-const DAY_GREY: Palette = {
-  top: '#58557f', mid: '#9a96bd', horizon: '#d9d6e8', fog: '#d9d6e8',
-  gloomTop: '#3e3c64', gloomMid: '#77749c', gloomFog: '#a6a3c3',
-  hemiSky: '#dcdaf2', hemiGround: '#ffffff', hemiI: 2.4, lightC: '#ebe9ff', lightI: 2.5,
-  flakes: '#fbfbff', sprayLit: '#f6f5ff', sprayShade: '#c6c4e0',
-};
-const NIGHT: Palette = {
-  top: '#02040e', mid: '#0b1236', horizon: '#28336a', fog: '#1d2650',
-  gloomTop: '#0a0e24', gloomMid: '#161c40', gloomFog: '#262d55',
-  hemiSky: '#5a6cc4', hemiGround: '#8f9fe0', hemiI: 0.85, lightC: '#aabcff', lightI: 1.1,
-  flakes: '#c9d2fa', sprayLit: '#a3addf', sprayShade: '#5f69a3',
-};
-const NIGHT_GREY: Palette = {
-  top: '#151b3a', mid: '#262e5a', horizon: '#3d4776', fog: '#3d4776',
-  gloomTop: '#1a2042', gloomMid: '#2a3260', gloomFog: '#3a4472',
-  hemiSky: '#6a76bc', hemiGround: '#9aa4d8', hemiI: 1.05, lightC: '#aab6ee', lightI: 1.1,
-  flakes: '#d2d8f6', sprayLit: '#aab2dc', sprayShade: '#6a72a6',
-};
-
-// the moon sits up and to the right of the run, where you see it on the way down
-const MOON_DIR = new THREE.Vector3(0.15, 0.13, -0.98).normalize();
 const LAMP = new THREE.Color('#ffb866').multiplyScalar(0.85);
 
 const c1 = new THREE.Color(), c2 = new THREE.Color();
@@ -66,13 +33,16 @@ export interface AtmosphereParts {
 
 export class Atmosphere {
   readonly weather = new Weather();
-  night = false;
+  /** The time of day of this run, and whether it has northern lights. */
+  time: TimeKind = 'sunset';
+  aurora = false;
   /** How strongly the lamps, windows and Christmas lights glow: 1 at night, about half at sunset, more in a dark storm. */
   lights = 1;
   /** Where the light comes from now (the sun, or the moon at night). */
   readonly lightDir = SUN_DIR.clone();
   private kind: WeatherKind = 'clear';
   private fresh = true;
+  private rolled = false;
   private snowfall: Snowfall;
   private lamps: Lamps;
   private neon: NeonSkis;
@@ -95,7 +65,7 @@ export class Atmosphere {
     this.skyU = skyMat.uniforms;
     // own colours, so the shared HORIZON constant is never changed
     for (const k of ['top', 'mid', 'horizon']) this.skyU[k].value = (this.skyU[k].value as THREE.Color).clone();
-    this.skyU.moon.value = MOON_DIR;
+    this.skyU.sun.value = this.skyU.moon.value = this.lightDir;
     const peak = p.mountains.children[0] as THREE.Mesh;
     this.rocks = peak.material as THREE.MeshLambertMaterial;
     this.caps = (peak.children[0] as THREE.Mesh).material as THREE.MeshLambertMaterial;
@@ -110,6 +80,11 @@ export class Atmosphere {
     this.roll();
     this.apply();
   }
+
+  private get day(): DayTime { return DAYTIMES[this.time]; }
+
+  /** Dark enough for the neon skis and the halfpipe's lights. */
+  get night(): boolean { return this.day.dark; }
 
   /** The wind now, for the spray. */
   get wind(): { x: number; z: number } { return this.weather.wind; }
@@ -130,26 +105,35 @@ export class Atmosphere {
 
   setSkis(s: Skis): void { this.neon.set(s); }
 
-  /** Short text for the HUD, e.g. "Night · Light snow". */
-  get name(): string { return (this.night ? 'Night · ' : '') + NAMES[this.weather.kind]; }
+  /** Short text for the HUD, e.g. "Blue hour" or "Night · Light snow". */
+  get name(): string { return this.day.name + (this.weather.kind === 'clear' ? '' : ' · ' + NAMES[this.weather.kind]); }
 
   private roll(): void {
-    const w = this.q.get('weather'), n = this.q.get('night');
+    const w = this.q.get('weather'), t = this.q.get('time'), a = this.q.get('aurora');
     this.kind = isKind(w) ? w : rollKind();
-    this.night = n === '1' ? true : n === '0' ? false : rollNight();
+    this.time = isTime(t) ? t : rollTime(this.rolled ? this.time : null);
+    this.rolled = true;
+    this.aurora = this.time === 'night' && (a === '1' || (a !== '0' && Math.random() < AURORA_CHANCE));
+    // northern lights need an open sky
+    if (this.aurora && !isKind(w)) this.kind = 'clear';
   }
 
   private apply(): void {
     this.weather.reset(this.kind);
-    const n = this.night;
-    glow.nightAmt.value = n ? 1 : 0;
+    const t = this.day, sky = this.skyU;
+    glow.nightAmt.value = t.night;
     glow.lampColor.value.copy(LAMP);
-    this.skyU.night.value = n ? 1 : 0;
-    this.lightDir.copy(n ? MOON_DIR : SUN_DIR);
-    // kicker lips and flags, and the snowflakes, glow at night
-    this.p.lip.emissive.set(n ? '#ff4f8f' : '#000000');
-    this.p.lip.emissiveIntensity = n ? 0.9 : 1;
-    this.tokenMat.emissiveIntensity = n ? 1.1 : 0.55;
+    this.lightDir.set(...t.light).normalize();
+    sky.sunC.value.set(t.sunC);
+    sky.cloudC.value.set(t.cloudC);
+    sky.clouds.value = t.clouds;
+    sky.stars.value = t.stars;
+    sky.moonAmt.value = t.moon;
+    sky.aurora.value = this.aurora ? 1 : 0;
+    // kicker lips and flags, and the snowflakes, glow in the dark
+    this.p.lip.emissive.set(t.dark ? '#ff4f8f' : '#000000');
+    this.p.lip.emissiveIntensity = t.dark ? 0.9 * t.night : 1;
+    this.tokenMat.emissiveIntensity = t.dark ? 1.1 : 0.55;
     this.update(0, null, 0, 1e5, 0);
   }
 
@@ -158,8 +142,9 @@ export class Atmosphere {
     const w = this.weather;
     w.update(dt);
     const l = w.look();
-    const clear = this.night ? NIGHT : DAY, grey = this.night ? NIGHT_GREY : DAY_GREY;
+    const t = this.day, clear = t.clear, grey = t.grey;
     const sky = this.skyU;
+    sky.time.value = (sky.time.value + dt) % 3600;
     mixC(sky.top.value, clear.top, grey.top, l.overcast);
     mixC(sky.mid.value, clear.mid, grey.mid, l.overcast);
     mixC(sky.horizon.value, clear.horizon, grey.horizon, l.overcast);
@@ -172,9 +157,12 @@ export class Atmosphere {
     this.fog.color.lerp(c1.set(grey.gloomFog), g);
     sky.haze.value.copy(this.fog.color);
     sky.overcast.value = l.overcast;
-    sky.sunAmt.value = this.night ? 0 : 1 - l.overcast;
-    this.fog.near = l.fogNear;
-    this.fog.far = l.fogFar;
+    sky.sunAmt.value = t.sunAmt * (1 - l.overcast);
+    // (thick weather already hides enough, so the time of day only adds its haze when you can see far)
+    const open = Math.min(1, Math.max(0, (l.fogFar - 125) / 195));
+    const fogNear = l.fogNear * (1 + (t.fogNear - 1) * open), fogFar = l.fogFar * (1 + (t.fogFar - 1) * open);
+    this.fog.near = fogNear;
+    this.fog.far = fogFar;
 
     const lerp = (a: number, b: number) => a + (b - a) * l.cool;
     mixC(this.hemi.color, clear.hemiSky, grey.hemiSky, l.cool);
@@ -186,7 +174,7 @@ export class Atmosphere {
     sun.position.copy(sun.target.position).addScaledVector(this.lightDir, 40);
 
     // the far mountains don't take fog (they are past it), so they fade into the fog colour here
-    const haze = Math.min(1, Math.max(this.night ? 0.08 : 0, (320 - l.fogFar) / 150));
+    const haze = Math.min(1, Math.max(t.dark ? 0.08 : 0, (320 - fogFar) / 150));
     this.rocks.color.copy(this.rockColor).multiplyScalar(1 - haze);
     this.rocks.emissive.copy(this.fog.color).multiplyScalar(haze);
     this.caps.color.copy(this.capColor).multiplyScalar(1 - haze);
@@ -199,13 +187,14 @@ export class Atmosphere {
 
     if (camera) {
       mixC(c1, clear.flakes, grey.flakes, l.cool);
+      const flake = t.flake + (l.flake - t.flake) * Math.min(1, l.snow / Math.max(0.01, t.snow));
       this.snowfall.setColor(c1, this.night ? 0.85 : 0.95);
-      this.snowfall.update(dt, camera, w.wind, l.snow, l.flake, l.fogFar);
+      this.snowfall.update(dt, camera, w.wind, Math.max(l.snow, t.snow), flake, fogFar);
     }
-    // the lights: all the way up at night, a warm glow at sunset that grows when a storm makes it dark
-    this.lights = this.night ? 1 : 0.5 + 0.25 * l.gloom;
-    glow.warmAmt.value = this.night ? 1 : 0.28 + 0.22 * l.gloom;
-    this.lamps.update(l.fogNear, l.fogFar, Math.min(1, l.overcast + l.snow * 0.5), this.lights);
+    // the lights: full in the dark, part of it by day, and more when a storm makes it dark
+    this.lights = Math.min(1, t.windows + 0.25 * l.gloom);
+    glow.warmAmt.value = Math.min(1, t.pools + 0.22 * l.gloom);
+    this.lamps.update(fogNear, fogFar, Math.min(1, l.overcast + l.snow * 0.5), this.lights);
     this.neon.update(dt, this.night, x, z, above);
 
     const name = this.name;

@@ -29,13 +29,25 @@ export function buildSky(): THREE.Mesh {
         moon: { value: new THREE.Vector3(0, 1, 0) },
         haze: { value: HORIZON.clone() },
         sunAmt: { value: 1 },
-        night: { value: 0 },
+        sunC: { value: new THREE.Color('#ffd194') },
+        cloudC: { value: new THREE.Color('#ff9fa0') },
+        clouds: { value: 0 },
+        stars: { value: 0 },
+        moonAmt: { value: 0 },
+        aurora: { value: 0 },
+        time: { value: 0 },
         overcast: { value: 0 },
       },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; uniform vec3 sun; varying vec3 vDir;
-        uniform vec3 moon; uniform vec3 haze; uniform float sunAmt; uniform float night; uniform float overcast;
+        uniform vec3 moon; uniform vec3 haze; uniform float sunAmt; uniform float overcast;
+        uniform vec3 sunC; uniform vec3 cloudC; uniform float clouds; uniform float stars; uniform float moonAmt; uniform float aurora; uniform float time;
         float hash3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float hash2(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+        float noise2(vec2 p){
+          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
         void main(){
           vec3 d = normalize(vDir);
           float h = d.y;
@@ -43,17 +55,51 @@ export function buildSky(): THREE.Mesh {
           c = mix(c, top, smoothstep(0.3, 0.8, h));
           c = mix(c, horizon * 0.92, smoothstep(0.0, -0.2, h));
           float s = max(dot(d, sun), 0.0);
-          c += vec3(1.0, 0.82, 0.58) * (pow(s, 900.0) * 3.0 + pow(s, 16.0) * 0.45) * sunAmt;
-          // night: stars and the moon, hidden by cloud
-          float openSky = night * (1.0 - smoothstep(0.15, 0.6, overcast));
-          if (openSky > 0.0) {
+          float openSky = 1.0 - smoothstep(0.15, 0.6, overcast);
+          // thin clouds in long streaks, lit most on the side of the sun
+          if (clouds * openSky > 0.0 && h > 0.0) {
+            vec2 q = vec2(d.x, d.z) / (h + 0.16) + vec2(time * 0.006, 0.0);
+            float n = noise2(q * vec2(0.9, 2.6)) * 0.6 + noise2(q * vec2(2.3, 6.1) + 7.0) * 0.3 + noise2(q * vec2(5.0, 13.0) + 3.0) * 0.1;
+            float k = smoothstep(0.46, 0.8, n) * smoothstep(0.02, 0.1, h) * (1.0 - smoothstep(0.35, 0.75, h));
+            c = mix(c, cloudC * (0.75 + 0.5 * pow(s, 4.0)), k * clouds * openSky);
+          }
+          // (a faint sun is one already gone down: only its glow is left, low along the horizon)
+          float up = smoothstep(0.5, 0.8, sunAmt);
+          c += sunC * ((pow(s, 900.0) * 3.0 + pow(s, 60.0) * 0.35) * up + pow(s, 10.0) * 0.4 * mix(1.0 - smoothstep(0.0, 0.22, h), 1.0, up)) * sunAmt;
+          if (stars * openSky > 0.0) {
             vec3 q = d * 150.0;
             float sh = hash3(floor(q));
             float star = step(0.992, sh) * smoothstep(0.45, 0.1, length(fract(q) - 0.5)) * (sh - 0.992) * 160.0;
-            c += vec3(0.85, 0.9, 1.0) * star * smoothstep(0.03, 0.2, h) * openSky;
+            star *= 0.75 + 0.25 * sin(time * 2.0 + sh * 9000.0);
+            c += vec3(0.85, 0.9, 1.0) * star * smoothstep(0.03, 0.2, h) * stars * openSky;
+          }
+          if (aurora * openSky > 0.0 && h > 0.02) {
+            // two curtains hanging over the valley, with rays that drift along them
+            float ang = atan(d.x, -d.z);
+            for (int i = 0; i < 2; i++) {
+              float o = float(i);
+              float y0 = 0.15 + 0.13 * o + 0.05 * sin(ang * (3.0 - o) + time * 0.10 + o * 2.0) + 0.02 * sin(ang * 9.0 - time * 0.17);
+              float v = h - y0;
+              float ray = 0.35 + 0.65 * noise2(vec2(ang * 26.0 + time * (0.35 - 0.6 * o), o * 5.0 + time * 0.12));
+              float amp = 0.35 + 0.65 * noise2(vec2(ang * 3.0 - time * 0.05, 9.0 + o * 4.0));
+              float g = smoothstep(-0.015, 0.02, v) * exp(-max(v, 0.0) * 8.0) * ray * amp;
+              c += mix(vec3(0.10, 0.85, 0.45), vec3(0.45, 0.22, 0.85), clamp(v * 4.5, 0.0, 1.0)) * g * (0.75 - 0.25 * o) * aurora * openSky;
+            }
+          }
+          if (moonAmt * openSky > 0.0) {
+            // a shooting star every now and then
+            float cell = floor(time / 7.0), tt = fract(time / 7.0) * 7.0;
+            if (tt < 0.9 && d.z < 0.0) {
+              vec2 p = d.xy / -d.z;
+              vec2 from = vec2(hash2(vec2(cell, 1.0)) * 0.9 - 0.45, 0.35 + 0.35 * hash2(vec2(cell, 2.0)));
+              vec2 way = normalize(vec2(hash2(vec2(cell, 3.0)) < 0.5 ? -1.0 : 1.0, -0.35));
+              vec2 r = p - from - way * tt * 0.55;
+              float along = dot(r, way), off = length(r - way * along);
+              c += vec3(0.9, 0.95, 1.0) * smoothstep(0.0035, 0.0, off) * smoothstep(-0.16, 0.0, along) * step(along, 0.0) * sin(tt / 0.9 * 3.1416) * moonAmt * openSky;
+            }
             float m = max(dot(d, moon), 0.0);
-            c += vec3(0.55, 0.62, 0.9) * (pow(m, 400.0) * 0.5 + pow(m, 14.0) * 0.12) * openSky;
-            c = mix(c, vec3(1.0, 0.98, 0.92), smoothstep(0.99955, 0.9997, m) * openSky);
+            c += vec3(0.55, 0.62, 0.9) * (pow(m, 400.0) * 0.5 + pow(m, 14.0) * 0.12) * moonAmt * openSky;
+            c = mix(c, vec3(1.0, 0.98, 0.92), smoothstep(0.99955, 0.9997, m) * moonAmt * openSky);
           }
           // cloud and fog: the sky goes flat towards the fog colour
           c = mix(c, haze, overcast * mix(1.0, 0.82, smoothstep(0.05, 0.8, h)));

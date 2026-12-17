@@ -88,7 +88,7 @@ vec3 snowGlow(vec2 p) {
     float l = on * (0.6 * exp(-eg * eg * 0.03) * (0.75 + 0.25 * sin(s * 0.571)) + 0.22 * exp(-ax * ax * 0.006) + 0.25 * exp(-bk * bk * 0.006));
     vec2 a = vec2(p.x * 0.8, s - ${f(START_S)}), t = vec2(p.x - ${f(VTREE.x)}, s - ${f(VTREE.s)});
     vec2 c = vec2(p.x - ${f(CHAPEL.towerX - 3)}, s - ${f(CHAPEL.s)}), w = vec2(p.x - ${f(LIFT_X)}, s - ${f(LIFT_TOP.s)});
-    l += 0.9 * exp(-dot(a, a) * 0.012) + 0.8 * exp(-dot(t, t) * 0.02) + 0.6 * exp(-dot(c, c) * 0.02) + 0.8 * exp(-dot(w, w) * 0.014);
+    l += 0.5 * exp(-dot(a, a) * 0.012) + 0.8 * exp(-dot(t, t) * 0.02) + 0.6 * exp(-dot(c, c) * 0.02) + 0.8 * exp(-dot(w, w) * 0.014);
     g += warmAmt * (lampColor * l + vec3(0.4, 0.1, 0.1) * exp(-dot(t, t) * 0.04));
   }
   if (warmAmt > 0.0 && s > 240.0 && s < 1845.0) {
@@ -101,7 +101,7 @@ vec3 snowGlow(vec2 p) {
   if (warmAmt > 0.0 && s >= 1845.0) {
     // the finish arch is floodlit
     vec2 b = vec2(p.x * 0.6, s - ${f(FINISH_S)});
-    float l = 1.1 * exp(-dot(b, b) * 0.008);
+    float l = 0.8 * exp(-dot(b, b) * 0.008);
     // the town: lanterns and windows along the street, the market down the square, the big tree,
     // the rink, the church door and the lift station; a softer wash round the houses behind
     float st = smoothstep(${f(TOWN_S0 + 5)}, ${f(TOWN_S0 + 20)}, s) * (1.0 - smoothstep(${f(CHURCH_TOWER_S - 4)}, ${f(CHURCH_TOWER_S + 2)}, s));

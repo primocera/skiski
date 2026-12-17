@@ -1,6 +1,6 @@
 // The weather, as plain numbers (no three.js, so it can be tested): which state it is in, how far
 // it has blended into the next one, and the wind with its gusts. A run starts in a random state and
-// drifts to a neighbouring one every 20 to 40 seconds, over a slow blend. Night is rolled per run.
+// drifts to a neighbouring one every 20 to 40 seconds, over a slow blend. The time of day is in daytime.ts.
 
 export type WeatherKind = 'clear' | 'snow' | 'storm' | 'fog';
 export const KINDS: WeatherKind[] = ['clear', 'snow', 'storm', 'fog'];
@@ -38,14 +38,10 @@ export const NEXT: Record<WeatherKind, WeatherKind[]> = {
 
 export const HOLD_MIN = 20, HOLD_MAX = 40; // seconds a state stays
 export const SHIFT = 9;                    // seconds to blend into the next one
-export const NIGHT_CHANCE = 1 / 2;
 
 export type Rng = () => number;
 const pick = <T>(a: T[], rng: Rng) => a[Math.min(a.length - 1, Math.floor(rng() * a.length))];
 const smooth = (t: number) => t * t * (3 - 2 * t);
-
-/** Night or day for one run. */
-export const rollNight = (rng: Rng = Math.random) => rng() < NIGHT_CHANCE;
 
 /** A random first state; clear and light snow come up more often than the rough ones. */
 export const rollKind = (rng: Rng = Math.random): WeatherKind => pick(['clear', 'clear', 'snow', 'snow', 'storm', 'fog'], rng);
