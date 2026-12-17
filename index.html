@@ -36,24 +36,23 @@
 <div class="panel" id="start" hidden>
   <div class="card">
     <h1>Kicker <b>Run</b></h1>
-    <p>A whole mountain at sunset. Ride anywhere.</p>
     <div class="modes">
-      <button class="go" id="go-free" type="button">Freestyle<small>Kickers, trees and snowflakes</small></button>
-      <button class="go alt" id="go-slalom" type="button">Slalom<small>Gates against the clock</small></button>
+      <button class="go" id="go-free" type="button">Freestyle</button>
+      <button class="go alt" id="go-slalom" type="button">Slalom</button>
     </div>
-    <div class="how">
-      <div><strong>Drag sideways</strong>Carve left and right</div>
-      <div><strong>Drag down</strong>Skid to a stop</div>
-      <div><strong>Hold still, let go</strong>Jump (hold longer, jump higher)</div>
-      <div><strong>In the air</strong>Drag to spin and flip</div>
-      <div><strong>Touch in the air</strong>Grab: left or right hand, two fingers both. Let go to land clean</div>
-      <div><strong>Swipe up</strong>Turn round, ride switch</div>
-      <div><strong>Drop</strong>Start anywhere on the mountain</div>
-      <div><strong>Walk</strong>Off your skis and on foot</div>
-      <div><strong>Rewind</strong>Tap to go back, hold to keep going</div>
-      <div><strong>Loading a jump</strong>Nudge sideways to pre-wind a spin</div>
+    <div class="more">
+      <button type="button" data-open="gear" aria-controls="gear" aria-expanded="false">Skis</button>
+      <button type="button" data-open="how" aria-controls="how" aria-expanded="false">Controls</button>
     </div>
-    <div class="gear" id="gear"></div>
+    <dl class="how" id="how" hidden>
+      <dt>Drag sideways</dt><dd>Carve</dd>
+      <dt>Drag down</dt><dd>Stop</dd>
+      <dt>Hold still, let go</dt><dd>Jump</dd>
+      <dt>Drag in the air</dt><dd>Spin and flip</dd>
+      <dt>Touch in the air</dt><dd>Grab</dd>
+      <dt>Swipe up</dt><dd>Ride backwards</dd>
+    </dl>
+    <div class="gear" id="gear" hidden></div>
   </div>
 </div>
 

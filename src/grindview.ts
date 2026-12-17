@@ -1,5 +1,6 @@
-// What you see while on a rail or box: the balance meter at the bottom, the name of the grind when you
-// leave, and dust kicked off the skis. The elements are made here, so the page needs no extra markup.
+// What you see of a grind: its name when you leave the rail, and dust kicked off the skis. The balance
+// has no meter: you read it from how far the skier leans. The element is made here, so the page needs
+// no extra markup.
 import './grind.css';
 import type { Spray } from './spray';
 import type { Rider } from './rider';
@@ -8,28 +9,13 @@ import type { GrindEvents, JibState } from './rails';
 const rand = (a: number, b: number) => a + (b - a) * Math.random();
 
 export class GrindHud {
-  private meter = document.createElement('div');
-  private needle = document.createElement('i');
   private popEl = document.createElement('div');
   private timer = 0;
 
   constructor() {
-    this.meter.id = 'balance';
-    this.meter.hidden = true;
-    this.meter.innerHTML = '<span></span>';
-    this.meter.append(this.needle);
     this.popEl.id = 'grind-pop';
     this.popEl.hidden = true;
-    document.body.append(this.meter, this.popEl);
-  }
-
-  /** Show the meter with the needle at the balance (-1 left .. 1 right), or hide it. */
-  balance(js: JibState): void {
-    const g = js.grind;
-    this.meter.hidden = !g;
-    if (!g) return;
-    this.needle.style.left = `${(50 + g.bal * 50).toFixed(1)}%`;
-    this.meter.classList.toggle('edge', Math.abs(g.bal) > 0.65);
+    document.body.append(this.popEl);
   }
 
   /** A popup when a grind ends: "50-50 12 m", and clean or not. */
@@ -45,7 +31,7 @@ export class GrindHud {
     this.timer = window.setTimeout(() => { this.popEl.hidden = true; }, 1600);
   }
 
-  hide(): void { this.meter.hidden = true; this.popEl.hidden = true; }
+  hide(): void { this.popEl.hidden = true; }
 }
 
 /** Dust off the skis while grinding: fine grains thrown back and down, more on a slide. */

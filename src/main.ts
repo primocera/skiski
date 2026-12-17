@@ -191,6 +191,15 @@ function start(m: Mode = mode) {
 }
 $('go-free').addEventListener('click', () => start('freestyle'));
 $('go-slalom').addEventListener('click', () => start('slalom'));
+// Skis and Controls on the start menu: one open at a time
+const more = Array.from(document.querySelectorAll<HTMLButtonElement>('.more button'));
+for (const b of more) b.addEventListener('click', () => {
+  for (const o of more) {
+    const open = o === b && $(o.dataset.open!).hidden;
+    $(o.dataset.open!).hidden = !open;
+    o.setAttribute('aria-expanded', String(open));
+  }
+});
 $('again').addEventListener('click', () => start());
 $('menu').addEventListener('click', () => { rewindClear(); atmos.menu(); picker.refresh(); playing = false; input.enabled = false; $('end').hidden = true; $('hud').hidden = true; $('start').hidden = false; r = newRider(hill); js.grind = null; grindHud.hide(); });
 $('restart').addEventListener('click', () => start());
@@ -629,7 +638,7 @@ function placeSkier(dt: number) {
     basis.makeBasis(vR, vN, vB);
     upQ.setFromRotationMatrix(basis);
     skier.root.quaternion.slerp(upQ, Math.min(1, 20 * dt));
-    lean += (jg.bal * 0.5 - lean) * Math.min(1, 14 * dt);
+    lean += (jg.bal * 0.7 - lean) * Math.min(1, 14 * dt);
     compress = Math.max(0, compress - 2.4 * dt);
     airPose += (0.85 - airPose) * Math.min(1, 8 * dt);
     skier.setTrick(0, 0, 0, 0, 0.9, true);
@@ -834,7 +843,6 @@ function frame(now: number) {
     snowFx(dt);
     trickFx(dt);
     grindDust(spray, r, js, dt);
-    grindHud.balance(js);
     course(dt);
     $('speed').textContent = String(Math.round(r.v * 3.6));
     // stopped at the very bottom without crossing the finish (it can't really happen, but never get stuck)
