@@ -62,6 +62,8 @@ export const glow = {
   warmAmt: { value: 0 }, // the lamps and the village lights: 1 at night, some of it by day
   lampColor: { value: new THREE.Color(0, 0, 0) },
   glowMap: { value: glowTex as THREE.Texture },
+  beam: { value: new THREE.Vector4(0, 0, 0, -1) }, // the ski jet's headlight: where it is and which way it points (x, z)
+  beamAmt: { value: 0 },
 };
 
 /** Work out all the light on the snow, once (see glowmap.ts). */
@@ -78,11 +80,18 @@ export function bakeGlow(pools: readonly Pool[]): void {
 const f = (v: number) => v.toFixed(1);
 const GLOW_GLSL = `
 uniform float nightAmt; uniform float warmAmt; uniform vec3 lampColor; uniform sampler2D glowMap;
+uniform vec4 beam; uniform float beamAmt;
 varying vec2 vGlowXZ;
 vec3 snowGlow(vec2 p) {
   vec4 t = texture2D(glowMap, vec2(p.x / ${f(GLOW_W)} + 0.5, (-p.y - ${f(GLOW_S0)}) / ${f(GLOW_L)}));
   t *= t * ${f(GLOW_MAX)};
-  return t.rgb * warmAmt + lampColor * (t.a * nightAmt);
+  vec3 c = t.rgb * warmAmt + lampColor * (t.a * nightAmt);
+  if (beamAmt > 0.0) {
+    vec2 q = p - beam.xy;
+    float a = dot(q, beam.zw), w = (q.x * beam.w - q.y * beam.z) / (0.8 + max(a, 0.0) * 0.3);
+    c += vec3(1.0, 0.86, 0.6) * (beamAmt * smoothstep(0.0, 4.0, a) * exp(-a * 0.055 - w * w));
+  }
+  return c;
 }`;
 
 interface Patchable { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }

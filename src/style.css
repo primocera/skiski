@@ -110,6 +110,13 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
   width: 68px; height: 68px; border-radius: 50%; border: 2px solid var(--line); pointer-events: auto; touch-action: none;
   background: rgba(18, 15, 38, 0.45); color: var(--ink); font: 700 15px/1 var(--font); cursor: pointer;
 }
+/* Rent the ski jet, or get back on it: shown when you are next to one. */
+#ride {
+  position: fixed; left: 50%; bottom: calc(38px + env(safe-area-inset-bottom)); transform: translateX(-50%); pointer-events: auto; touch-action: none;
+  min-height: 48px; padding: 6px 18px; border: 0; border-radius: 24px; background: var(--pink); color: #2a1020; font: 700 15px/1.2 var(--font); white-space: nowrap; cursor: pointer;
+}
+#ride small { display: block; font-size: 12px; font-weight: 500; }
+#ride:disabled { background: rgba(18, 15, 38, 0.6); color: var(--ink); cursor: default; }
 #walk.on { background: rgba(255, 143, 180, 0.4); border-color: var(--pink); }
 .top-buttons { display: flex; gap: 8px; pointer-events: none; }
 #drop {
@@ -170,3 +177,4 @@ body.rewinding #rewind-veil { opacity: 1; }
 #trick.odds-clean { --odds: #9df2c4; }
 #trick.odds-sketchy { --odds: var(--gold); }
 #trick.odds-crash { --odds: var(--pink); }
+body.sledding #rewind { visibility: hidden; }

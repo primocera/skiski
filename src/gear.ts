@@ -52,6 +52,30 @@ export const isUnlocked = (s: Skis, total: number) => total >= s.need;
 /** Skis that a total of `before` didn't have and `after` does. */
 export const newlyUnlocked = (before: number, after: number) => SKIS.filter((s) => s.need > before && s.need <= after);
 
+// ---- spending them: renting the ski jet. What you spend never takes a pair of skis away again ----
+export const SPENT_KEY = 'kicker-run-spent', RENTED_KEY = 'kicker-run-rented';
+export const RENT_PRICE = 10;
+
+/** Flakes left to spend. */
+export function wallet(store: Store): number {
+  let v = 0;
+  safe(() => { v = Math.floor(Number(store.getItem(SPENT_KEY))); });
+  return Math.max(0, lifetime(store) - (Number.isFinite(v) && v > 0 ? v : 0));
+}
+/** What the next ride costs: the first one is free. */
+export function rentPrice(store: Store): number {
+  let had: string | null = null;
+  safe(() => { had = store.getItem(RENTED_KEY); });
+  return had ? RENT_PRICE : 0;
+}
+/** Pay for a ride; false if you are short. */
+export function rent(store: Store): boolean {
+  const price = rentPrice(store), left = wallet(store);
+  if (left < price) return false;
+  safe(() => { store.setItem(SPENT_KEY, String(lifetime(store) - left + price)); store.setItem(RENTED_KEY, '1'); });
+  return true;
+}
+
 /** The next pair to unlock, if any is left. */
 export const nextUnlock = (total: number) => SKIS.find((s) => s.need > total);
 

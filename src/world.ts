@@ -395,7 +395,7 @@ export function buildObstacles(): THREE.Group {
   return g;
 }
 
-function bannerTexture(text: string, bg: string, fg: string): THREE.CanvasTexture {
+export function bannerTexture(text: string, bg: string, fg: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 1024; c.height = 128;
   const x = c.getContext('2d')!;

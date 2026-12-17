@@ -22,6 +22,7 @@ export interface Pose {
   press?: number;  // -1..1, tail press .. nose press (blend)
   crash?: number;  // 0..1 through a crash, 0 = not crashing
   walk?: Walk;     // on foot
+  sit?: number;    // on the ski jet: how far the handlebar is turned, -1..1
 }
 
 /** On foot: the stride (radians), how much of a stride (0..1), how much of a run and how deep the snow (0..1). */
@@ -41,6 +42,7 @@ export class Skier {
   private torso = new THREE.Group();
   private carried = new THREE.Group(); // the skis on your back when you walk
   private arms: THREE.Group[] = [];
+  private poles: THREE.Mesh[] = [];
   readonly skiTips: THREE.Object3D[] = [];
   private skiMeshes: THREE.Mesh[] = [];
   private skiHome: { p: THREE.Vector3; q: THREE.Quaternion }[] = [];
@@ -116,6 +118,7 @@ export class Skier {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.1, 5), dark);
       pole.position.set(0, -0.62, 0.25); pole.rotation.x = -0.9;
       sh.add(arm, pole);
+      this.poles.push(pole);
       this.torso.add(sh);
       this.arms.push(sh);
     }
@@ -128,6 +131,23 @@ export class Skier {
     this.carried.visible = false;
     this.torso.add(this.carried);
     this.body.add(this.torso);
+  }
+
+  /** On the ski jet: astride the seat, hands on the bars, skis on the back; up off the seat in the air and over bumps. */
+  private sitPose(turn: number, lean: number, crouch: number, air: number, t: number): void {
+    this.skis.visible = false;
+    this.carried.visible = true;
+    const up = clamp(air * 0.16 - crouch * 0.05, -0.05, 0.2), hipY = 0.8 + up, hip = 1.2 - up * 1.6;
+    this.legs.forEach((l, i) => {
+      l.hip.position.y = hipY;
+      l.hip.rotation.x = hip; l.hip.rotation.z = (i ? 1 : -1) * 0.22;
+      l.knee.rotation.x = -hip - 0.12 + up;
+    });
+    const pitch = -0.34 - crouch * 0.35;
+    this.torso.position.y = hipY - 0.02;
+    this.torso.rotation.set(pitch + Math.sin(t * 2.1) * 0.01, -turn * 0.12, 0);
+    this.body.rotation.set(0, 0, -lean);
+    for (const i of [0, 1]) this.arms[i].rotation.set(1.28 + (i ? 1 : -1) * turn * 0.16 + up, 0, (i ? -1 : 1) * 0.06);
   }
 
   /** On foot: legs stride, arms swing, skis on the back; a run leans in, deep snow lifts the knees. */
@@ -159,6 +179,10 @@ export class Skier {
     this.lastT = p.t;
     const g = p.grab ?? 0, kind = p.grabKind ?? 'mute', crash = p.crash ?? 0, press = p.press ?? 0;
     const f = this.updateFlop(dt, crash);
+    const sit = p.sit !== undefined;
+    for (const m of this.poles) m.visible = !sit;
+    for (const l of this.legs) l.hip.rotation.z = 0;
+    if (sit) { this.sitPose(p.sit!, p.lean, p.crouch, p.air, p.t); return; }
     if (p.walk) { this.walkPose(p.walk, p.crouch, p.t); return; }
     this.skis.visible = true;
     this.carried.visible = false;

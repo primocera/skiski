@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import './style.css';
 import { DROPS, FINISH_S, HILL_L, START_S, TOWN_S0, baseHeight, features, hill, pipeAmt, PIPE, PIPE_HALF } from './terrain';
 import { PostGrid, collide, collideBlocks, deepSnow, newRider, pipeLaunch, pitchBehind, stepRider, stepWalk, wrap, TUNE, type Post, type Rider, type RiderInput, type StepEvents } from './rider';
-import { FOREST, GATES, HOMES, HOME_MAP, LIFT_X, OBSTACLES, WILD_SOLID } from './course';
+import { FOREST, GATES, HOMES, HOME_MAP, LIFT_X, OBSTACLES, RENT, WILD_SOLID } from './course';
 import { buildWild } from './wildview';
 import { TILE_COUNT, Tracks } from './tracks';
 import { snowMaterial } from './snow';
@@ -25,10 +25,12 @@ import { VILLAGE, homePools, villageColliders, villagePools } from './villagemap
 import { homeSnow } from './homeview';
 import { Trail, trailColliders, trailPools } from './trail';
 import { Mats } from './chalet';
-import { lampSpots, bakeGlow, lampPools } from './night';
+import { lampSpots, bakeGlow, glow, lampPools } from './night';
 import { Atmosphere } from './atmosphere';
 import { Picker } from './picker';
-import { addFlakes, lifetime, newlyUnlocked } from './gear';
+import { addFlakes, lifetime, newlyUnlocked, rent, rentPrice, wallet } from './gear';
+import { stepSled } from './sled';
+import { buildSled } from './sledview';
 import { LINES, bumpJibs, grindPoints, newJibState, noGrindEvents, park, pointAt, slalomHill, stepGrind, tickJibs, tryMount, type GrindEvents } from './rails';
 import { buildJibs } from './jibs';
 import { GrindHud, grindBurst, grindDust } from './grindview';
@@ -82,6 +84,8 @@ const tokens = new Tokens();
 const gates = new Gates();
 const lift = new Chairlift();
 scene.add(tokens.mesh, gates.group, lift.group);
+const sled = buildSled(mats); // the ski jet you can rent in town
+scene.add(sled);
 const mountains = buildMountains();
 const farSnow = buildFarSnow(fogCut);
 scene.add(mountains, farSnow);
@@ -158,6 +162,7 @@ function setMode(m: Mode) {
   $('score-box').hidden = !free;
   $('drop').hidden = !free;
   $('rewind').hidden = !free;
+  sled.visible = free;
 }
 
 const fmt = (t: number) => {
@@ -184,6 +189,7 @@ function start(m: Mode = mode) {
     Object.assign(r, { air: true, airTime: 0.1, y: p.y + 0.1, vx: 0, vy: -1, vz: -12, v: 12 });
   }
   tracks.reset(); spray.clear(); tokens.reset(); gates.reset();
+  sledReturn();
   setFoot(false, false); pipeAir = false; camHeading = r.yaw;
   rewindClear();
   js.grind = null; js.cool = 0; grindHud.hide();
@@ -220,6 +226,7 @@ $('restart').addEventListener('click', () => start());
 
 // ---- dropping in round the mountain, and getting off your skis ----
 function dropAt(d: Place) {
+  if (sledOn) sledStop();
   r = newRider(hill, d.x, -d.s);
   r.yaw = d.yaw; r.v = 2;
   js.grind = null; grindHud.hide();
@@ -274,9 +281,92 @@ function setFoot(on: boolean, stop = true) {
 // Getting off and on the skis is a short moment, not a pop: skid to a stop and bend down, the skis
 // come off onto your back (or click on under your boots with a stomp), then you stand up.
 const SWAP = 0.5;
+// ---- the ski jet: rent it in town (the first ride is free), get off anywhere and it waits for you there ----
+let sledOn = false, rented = false, sledTurn = 0;
+const sledAt = { x: 0, z: 0, yaw: 0 };
+function sledPark(x: number, z: number, yaw: number) {
+  Object.assign(sledAt, { x, z, yaw });
+  const g = mode === 'freestyle' ? park : slalomHill, n = g.normal(x, z);
+  vN.set(n[0], n[1], n[2]); vF.set(Math.sin(yaw), 0, -Math.cos(yaw)).addScaledVector(vN, -(Math.sin(yaw) * n[0] - Math.cos(yaw) * n[2])).normalize();
+  vR.crossVectors(vF, vN); vB.copy(vF).negate();
+  sled.quaternion.setFromRotationMatrix(basis.makeBasis(vR, vN, vB));
+  sled.position.set(x, g.height(x, z), z);
+  glow.beamAmt.value = 0;
+}
+/** Back outside the hut, for rent again. */
+function sledReturn() { sledOn = rented = false; document.body.classList.remove('sledding'); sledPark(RENT.x, -RENT.s, RENT.yaw); }
+/** Off it: it stays where it is. */
+function sledStop() { sledOn = false; document.body.classList.remove('sledding'); sledPark(r.x, r.z, r.yaw); rewindClear(); }
+function sledStart() {
+  if (!rented) { if (!rent(localStorage)) return; rented = true; }
+  sledOn = true; sledTurn = 0;
+  js.grind = null; grindHud.hide();
+  setFoot(false); pipeAir = false; tricks = newTricks(); rewindClear();
+  timing = false; // the clock is for skiers
+  Object.assign(r, newRider(park, sledAt.x, sledAt.z), { yaw: sledAt.yaw, v: 0 });
+  $('walk').textContent = 'Get off';
+  document.body.classList.add('sledding');
+  $('ride').hidden = true;
+  input.release();
+  flashHint('Hold for gas. Drag to steer. Pull down to brake and back up.', 5000);
+  buzz(20);
+}
+$('ride').addEventListener('click', () => { if (playing && !rw && !sledOn && !r.air && footSwap <= 0 && tricks.crash <= 0) sledStart(); });
+/** The button when you are next to it: the price in town, or just "Get on". */
+let rideText = '';
+function sledButton() {
+  const d = Math.hypot(r.x - sledAt.x, r.z - sledAt.z), show = mode === 'freestyle' && !sledOn && !rw && d < (rented ? 5 : RENT.reach);
+  const el = $('ride') as HTMLButtonElement;
+  el.hidden = !show;
+  if (!show) return;
+  const price = rentPrice(localStorage), have = wallet(localStorage), short = !rented && have < price;
+  const text = rented ? 'Get on' : `Rent ski jet<small>${price ? (short ? `${price} flakes · you have ${have}` : `${price} of your ${have} flakes`) : 'First ride free'}</small>`;
+  if (text !== rideText) { el.innerHTML = rideText = text; el.disabled = short; }
+}
+/** One step of driving. Solid things are felt at the nose as well as under you. */
+function sledStep(ev: StepEvents) {
+  const gas = input.held && raw.brake < 0.1 ? 1 : 0;
+  stepSled(r, { gas, brake: raw.brake, steer: raw.steer }, park, STEP, ev);
+  const fx = Math.sin(r.yaw) * 0.9, fz = -Math.cos(r.yaw) * 0.9;
+  r.x += fx; r.z += fz;
+  bump(r, ev); bumpJibs(r, js, ev);
+  r.x -= fx; r.z -= fz;
+  bump(r, ev);
+  if (!r.air) r.y = park.height(r.x, r.z);
+}
+/** Snow off the belt, and the trail it leaves: the belt in the middle, a ski each side. */
+const sledWas = { x: 0, s: 0, ok: false };
+function sledFx(dt: number) {
+  const fx = Math.sin(r.yaw), fz = -Math.cos(r.yaw), rx = Math.cos(r.yaw), rz = Math.sin(r.yaw);
+  if (r.air) { sledWas.ok = false; return; }
+  const x = r.x - fx * 0.6, s = -(r.z - fz * 0.6);
+  if (!sledWas.ok) Object.assign(sledWas, { x, s, ok: true });
+  else if (Math.hypot(x - sledWas.x, s - sledWas.s) > 0.25) {
+    tracks.strip(sledWas.x, sledWas.s, x, s, 0.62, 0.14, 0.06);
+    for (const sd of [-0.5, 0.5]) tracks.strip(sledWas.x + rx * sd, sledWas.s - rz * sd, x + rx * sd, s - rz * sd, 0.2, 0.12, 0.05);
+    Object.assign(sledWas, { x, s });
+  }
+  let n = ((input.held && raw.brake < 0.1 ? 60 : 0) + Math.abs(r.v) * 4 + Math.abs(r.yawRate) * Math.abs(r.v) * 5) * dt;
+  while (n > 0) {
+    if (n < 1 && Math.random() > n) break;
+    n--;
+    const out = rand(-0.8, 0.8) - Math.sign(r.yawRate) * Math.abs(r.yawRate) * rand(0, 3);
+    spray.emit(r.x - fx * 1.3 + rx * rand(-0.25, 0.25), r.y + 0.12, r.z - fz * 1.3 + rz * rand(-0.25, 0.25),
+      -fx * rand(1, 4) + fx * r.v * 0.35 + rx * out, rand(0.8, 2.8), -fz * rand(1, 4) + fz * r.v * 0.35 + rz * out, rand(0.05, 0.14), rand(0.5, 1));
+  }
+}
 let footSwap = 0, footTo = false;
 $('walk').addEventListener('click', () => {
-  if (!playing || rw || r.air || js.grind || tricks.crash > 0 || footSwap > 0) return;
+  if (sledOn && !rw && !r.air && Math.abs(r.v) < 6) {
+    // step off to its left, or to its right if something stands there
+    const { x, z, yaw } = r;
+    sledStop();
+    const side = openSnow(x - Math.cos(yaw) * 1.3, -(z - Math.sin(yaw) * 1.3)) ? -1.3 : 1.3;
+    r.x = x + Math.cos(yaw) * side; r.z = z + Math.sin(yaw) * side; r.y = park.height(r.x, r.z);
+    setFoot(true);
+    return;
+  }
+  if (!playing || sledOn || rw || r.air || js.grind || tricks.crash > 0 || footSwap > 0) return;
   footTo = !onFoot; footSwap = SWAP;
   $('walk').textContent = footTo ? 'Ski' : 'Walk';
   $('walk').classList.toggle('on', footTo);
@@ -322,7 +412,7 @@ const snapshot = (): Snap => ({
 });
 function rewindClear() { rewind.clear(); rideTime = 0; if (rw) { rw = null; document.body.classList.remove('rewinding'); } }
 function rewindStart() {
-  if (!playing || mode !== 'freestyle' || rw || rewind.size < 2 || map.active) return;
+  if (!playing || mode !== 'freestyle' || sledOn || rw || rewind.size < 2 || map.active) return;
   rw = { head: rideTime, from: rideTime, held: true };
   input.enabled = false; input.release();
   footSwap = 0; js.grind = null; grindHud.hide();
@@ -475,7 +565,7 @@ function onGrind(ge: GrindEvents) {
 // ---- sliding over a house: it counts like a grind, by the metre ----
 let roofM = 0;
 function roofRide(dt: number) {
-  if (!r.air && !onFoot && r.v > 1 && HOME_MAP.roofAt(r.x, r.y, r.z)) {
+  if (!r.air && !onFoot && !sledOn && r.v > 1 && HOME_MAP.roofAt(r.x, r.y, r.z)) {
     roofM += r.v * dt;
     if (mode === 'freestyle') score.hold();
     return;
@@ -488,7 +578,9 @@ function roofRide(dt: number) {
 }
 
 function snowFx(dt: number) {
-  if (r.air || !playing || js.grind) return;
+  if (!playing) return;
+  if (sledOn) { sledFx(dt); return; }
+  if (r.air || js.grind) return;
   const fx = Math.sin(r.yaw), fz = -Math.cos(r.yaw);
   const rx = Math.cos(r.yaw), rz = Math.sin(r.yaw);
   const carve = clamp((Math.abs(r.yawRate) * r.v) / 10, 0, 1);
@@ -606,7 +698,7 @@ function trickFx(dt: number) {
   }
   // the popup: the trick being built in the air, then what landed; the combo banks after a while
   const free = mode === 'freestyle';
-  if (r.air && tricks.crash <= 0) {
+  if (r.air && !sledOn && tricks.crash <= 0) {
     const d = describe(tricks, r.airTime);
     if (d.name) popup(d.name, free ? pts(d.points) : '', free ? comboLine() : '', `live odds-${landingOdds(tricks)}`, 0);
     if (!grabTip && free && !onFoot && r.airTime > 0.3) { grabTip = true; flashHint('Touch to grab · let go before you land', 2600); }
@@ -629,7 +721,7 @@ function trickFx(dt: number) {
 // ---- the run: clock, gates, snowflakes ----
 function course(dt: number) {
   const s = -r.z;
-  if (!timing && !finished && lastS < START_S && s >= START_S) timing = true;
+  if (!timing && !finished && !sledOn && lastS < START_S && s >= START_S) timing = true;
   if (timing) runTime += dt;
   if (mode === 'slalom') {
     while (nextGate < GATES.length && s >= GATES[nextGate].s) {
@@ -669,6 +761,32 @@ function course(dt: number) {
 // ---- skier on screen ----
 function placeSkier(dt: number) {
   skier.root.position.set(r.x, r.y, r.z);
+  if (sledOn) {
+    // the machine follows the snow (in the air it keeps its nose up a little), and leans into turns; you sit on it
+    if (!r.air) {
+      const n = park.normal(r.x, r.z), p = pitchBehind(r, park);
+      vN.set(n[0], n[1], n[2]);
+      vF.set(Math.sin(r.yaw) * Math.cos(p), Math.sin(p), -Math.cos(r.yaw) * Math.cos(p));
+    } else {
+      const l = Math.hypot(r.vx, r.vz) || 1;
+      vN.set(0, 1, 0); vF.set(Math.sin(r.yaw), clamp((r.vy / l) * 0.6 + 0.08, -0.5, 0.6), -Math.cos(r.yaw));
+    }
+    vF.addScaledVector(vN, -vF.dot(vN) * (r.air ? 0 : 1)).normalize();
+    vR.crossVectors(vF, vN).normalize(); vN.crossVectors(vR, vF); vB.copy(vF).negate();
+    upQ.setFromRotationMatrix(basis.makeBasis(vR, vN, vB));
+    skier.root.quaternion.slerp(upQ, Math.min(1, (r.air ? 4 : 14) * dt));
+    sledTurn += (clamp(raw.steer, -1, 1) - sledTurn) * Math.min(1, 8 * dt);
+    lean += ((r.air ? 0 : clamp(0.35 * Math.atan((r.v * r.yawRate) / TUNE.G), -0.25, 0.25)) - lean) * Math.min(1, 7 * dt);
+    compress = Math.max(0, compress - 2.4 * dt);
+    airPose += ((r.air ? 1 : 0) - airPose) * Math.min(1, 6 * dt);
+    sled.position.copy(skier.root.position);
+    sled.quaternion.copy(skier.root.quaternion);
+    skier.setTrick(0, 0, 0, 0, 0.9, false);
+    skier.pose({ crouch: compress, lean: lean * 1.4, skid: 0, air: airPose, t: clock, sit: sledTurn });
+    glow.beam.value.set(r.x, r.z, Math.sin(r.yaw), -Math.cos(r.yaw));
+    glow.beamAmt.value = atmos.lights * (atmos.night ? 1.1 : 0.35);
+    return;
+  }
   const jg = js.grind;
   if (jg) {
     // along the rail, upright, leaning with the balance; arms out, a balanced crouch, skis across on a slide
@@ -793,7 +911,7 @@ function moveCamera(dt: number) {
   // on foot: closer and lower, eased in and out so getting off the skis is not a jump cut
   footCam += ((onFoot ? 1 : 0) - footCam) * Math.min(1, 2.5 * dt);
   const fc = footCam * footCam * (3 - 2 * footCam), mix = (a: number, b: number) => a + (b - a) * fc;
-  const dist = mix(7 + clamp(r.v / 25, 0, 1) * 1.5, 3.8 + clamp(r.v - TUNE.WALK, 0, 3) * 0.25);
+  const dist = (sledOn ? 1.2 : 0) + mix(7 + clamp(r.v / 25, 0, 1) * 1.5, 3.8 + clamp(r.v - TUNE.WALK, 0, 3) * 0.25);
   want.set(r.x - fx * dist, y + mix(3.3 + (r.air ? 0.6 : 0), 1.7), r.z - fz * dist);
   const minY = slalomHill.height(want.x, want.z) + mix(1.3, 0.9);
   if (want.y < minY) want.y = minY;
@@ -833,7 +951,7 @@ function frame(now: number) {
   }
   if (playing && rw) rewindStep(dt);
   else if (playing) {
-    input.air = r.air && !js.grind && !onFoot;
+    input.air = r.air && !js.grind && !onFoot && !sledOn;
     input.read(raw);
     input.readTricks(tin);
     const walkVec = input.vector(1.6);
@@ -844,6 +962,14 @@ function frame(now: number) {
       trickRiderInput(tricks, inp);
       const ge = noGrindEvents();
       const grinding = !!js.grind;
+      if (sledOn) {
+        sledStep(ev);
+        if (raw.jump) { raw.jump = false; input.consumeJump(); }
+        if (tin.pivot) { tin.pivot = false; input.consumePivot(); }
+        onEvents(ev);
+        acc -= STEP;
+        continue;
+      }
       if (footSwap > 0) {
         swapStep(ev);
         if (raw.jump) { raw.jump = false; input.consumeJump(); }
@@ -895,11 +1021,12 @@ function frame(now: number) {
     grindDust(spray, r, js, dt);
     roofRide(dt);
     course(dt);
-    $('speed').textContent = String(Math.round(r.v * 3.6));
+    sledButton();
+    $('speed').textContent = String(Math.round(Math.abs(r.v) * 3.6));
     // stopped at the very bottom without crossing the finish (it can't really happen, but never get stuck)
     if (mode === 'slalom' && !finished && -r.z > HILL_L - 30 && r.v < 1.5 && !r.air) finish();
     rideTime += dt;
-    if (mode === 'freestyle' && !js.grind && footSwap <= 0) rewind.record(rideTime, snapshot);
+    if (mode === 'freestyle' && !js.grind && !sledOn && footSwap <= 0) rewind.record(rideTime, snapshot);
   } else {
     // the title screen: the camera drifts down the hill
     r.v = 9; r.yaw = Math.sin(clock * 0.5) * 0.3;
@@ -924,6 +1051,7 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 setMode('freestyle');
+sledReturn();
 $('loading').hidden = true;
 $('start').hidden = false;
 const q = new URLSearchParams(location.search);

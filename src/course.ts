@@ -216,6 +216,10 @@ export const CHAPEL = { x: 23.2, s: 30, hx: 4, hs: 2.8, wall: 4.2, roof: 3.4, to
 /** The chairlift's top station, up a lane off the start on the left. */
 export const LIFT_TOP = { s: -20, hx: 3.5, hs: 4.5, wheel: 4.4 };
 
+/** The ski jet rental on the right, just inside the town: where the one you can rent stands, and the hut behind it. */
+export const RENT = { x: 11.9, s: 1895, yaw: -0.2, reach: 16 };
+export const HUT = { x: 18.4, s: 1895, hx: 1.7, hs: 2.5, h: 3 };
+
 // ---- the houses: new ones every time (see homes.ts) ----
 const area = (x: number, s: number, hu: number, hv: number): Area => ({ x, s, yaw: 0, hu, hv });
 const KEEP: Area[] = [
@@ -225,6 +229,7 @@ const KEEP: Area[] = [
   area(PIPE.x, (PIPE.s0 + PIPE.s1) / 2, PIPE_HALF + 7, (PIPE.s1 - PIPE.s0) / 2 + 25), // the halfpipe, with room to fly out
   area(0, (TOWN_S0 + CHURCH_TOWER_S) / 2, 8, (CHURCH_TOWER_S - TOWN_S0) / 2), area(0, (SQUARE.s0 + SQUARE.s1) / 2, SQUARE.half - 0.5, (SQUARE.s1 - SQUARE.s0) / 2 + 1.5),
   area(CHURCH.x, CHURCH.s - 2, CHURCH.hx + 3, CHURCH.hs + 5), area(LIFT_X, LIFT_BASE.s, LIFT_BASE.hx + 3, LIFT_BASE.hs + 3),
+  area(16.2, RENT.s, 4.8, 4.6),
   area((LIFT_X - STREET) / 2, LIFT_BASE.s, (-LIFT_X - STREET) / 2, LIFT_BASE.lane + 0.8),
 ];
 export const planFor = (seed: number): Home[] => planHomes(seeded(seed * 7919 + 17), {

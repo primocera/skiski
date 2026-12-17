@@ -7,9 +7,10 @@
 // and chase) and the chimney smoke.
 import * as THREE from 'three';
 import { FINISH_S, baseHeight } from './terrain';
-import { CHURCH, CHURCH_TOWER_S, HOMES, LIFT_BASE, LIFT_X, RINK, SQUARE, STREET, TOWN_TREE, seeded } from './course';
+import { CHURCH, CHURCH_TOWER_S, HOMES, HUT, LIFT_BASE, RENT, LIFT_X, RINK, SQUARE, STREET, TOWN_TREE, seeded } from './course';
 import { areaDist, footprint, inTheWay, toWorld, touch } from './homes';
 import { buildHome } from './homeview';
+import { rentalHut, rentalSign } from './sledview';
 import { SEED } from './seed';
 import {
   CHASE, DARK, GREEN, MULTI, RED, SHUTTERS, SNOW, STEADY, STEEL, STONE, TWINKLE, V, WARM, WINDOW, WOOD,
@@ -73,7 +74,7 @@ function layout(): Layout {
   L.church.push({ x: CHURCH.x, s: CHURCH.s, hx: CHURCH.hx, hs: CHURCH.hs, h: CHURCH.wall + CHURCH.roof });
   L.church.push({ x: CHURCH.x, s: CHURCH_TOWER_S, hx: CHURCH.tower, hs: CHURCH.tower, h: CHURCH.towerH + 4.5 });
   for (const r of L.church) taken.push(r);
-  taken.push(L.hut);
+  taken.push(L.hut, HUT, { x: 13.4, s: RENT.s, hx: 3.2, hs: 3.4, h: 1 });
   for (const sx of [-1, 1]) for (const ss of [-1, 1]) take(L.liftPosts, { x: LIFT_X + sx * 2.9, s: LIFT_BASE.s + ss * 3.8, r: 0.15, h: 4.7 });
   take(L.liftPosts, { x: LIFT_X, s: LIFT_BASE.s, r: 0.4, h: LIFT_BASE.wheel });
 
@@ -145,7 +146,7 @@ const LAYOUT = layout();
 export function townColliders(): { blocks: Block[]; posts: Post[] } {
   const L = LAYOUT;
   const blocks: Block[] = [];
-  for (const r of [...L.church, L.hut, ...L.stalls, ...L.benches, ...L.fences, ...L.sleds, ...L.rinkBoards]) {
+  for (const r of [...L.church, L.hut, HUT, ...L.stalls, ...L.benches, ...L.fences, ...L.sleds, ...L.rinkBoards]) {
     blocks.push({ x: r.x, z: -r.s, hx: r.hx, hz: r.hs, top: floorOf(r) + r.h });
   }
   const t = TOWN_TREE;
@@ -166,7 +167,7 @@ export function townPools(): Pool[] {
   const T = TOWN_TREE, R = RINK;
   out.push({ x: T.x, s: T.s, r: 9, amt: 0.8 }, { x: T.x, s: T.s, r: 6, amt: 0.45, color: [1, 0.22, 0.27] });
   for (const sx of [-0.6, 0, 0.6]) for (const ss of [-0.5, 0.5]) out.push({ x: R.x + sx * R.hx, s: R.s + ss * R.hs, r: 4, amt: 0.28, color: [0.7, 0.75, 1] });
-  out.push({ x: 0, s: CHURCH_TOWER_S - 4, r: 8, amt: 0.7 }, { x: LIFT_X, s: LIFT_BASE.s, r: 8, amt: 0.8 });
+  out.push({ x: 0, s: CHURCH_TOWER_S - 4, r: 8, amt: 0.7 }, { x: LIFT_X, s: LIFT_BASE.s, r: 8, amt: 0.8 }, { x: RENT.x, s: RENT.s, r: 6.5, amt: 0.9 });
   return out;
 }
 
@@ -414,6 +415,8 @@ export class Town {
     for (const h of HOUSES) buildHome(kit(h.s), h);
     church(kit(CHURCH.s));
     liftStation(kit(LIFT_BASE.s));
+    rentalHut(kit(RENT.s));
+    this.group.add(rentalSign());
     square(kit(TOWN_TREE.s));
     street(kit(1900));
     bits(kits[2]);

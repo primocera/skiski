@@ -127,6 +127,9 @@ export class Input {
     return this.jumpQueued ? this.jumpWind : 0;
   }
 
+  /** Holding on (a finger down, or the up key): gas on the ski jet. */
+  get held(): boolean { return this.drag !== null || this.keys.has('ArrowUp') || this.keys.has('KeyW'); }
+
   private get drag(): Finger | null { return this.primary === null ? null : this.fingers.get(this.primary) ?? null; }
 
   /** The drag (or arrows) as x right, y up, about -1..1. `reach` stretches how far a full drag is. */
