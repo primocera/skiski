@@ -291,6 +291,11 @@ export function land(t: Tricks, r: Rider, airTime: number): Landing {
   return { result, perfect, name: trick.name, points: Math.round((trick.points * k) / 10) * 10, spinErr, flipErr };
 }
 
+/** Landed back in the pipe off its wall: you come down facing the other way, so no spin is fakie and a 180 is forwards. */
+export function pipeLanding(t: Tricks, l: Landing): void {
+  if (l.result !== 'crash') t.switch = !t.switch;
+}
+
 /** One physics step, after stepRider. */
 export function stepTricks(t: Tricks, r: Rider, inp: TrickInput, h: number, ev: StepEvents): TrickEvents {
   const out: TrickEvents = { landing: null, pivot: false, butter: null };

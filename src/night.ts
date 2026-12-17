@@ -4,7 +4,7 @@
 // neon skis. That costs a few sums per pixel and no extra lights.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FINISH_S, START_S, TOWN_S0, TOWN_S1, baseHeight } from './terrain';
+import { FINISH_S, PIPE, PIPE_HALF, START_S, TOWN_S0, TOWN_S1, baseHeight } from './terrain';
 
 // lamp grid: one row each side, the two rows offset by half a gap
 export const LAMP_SP = 34;
@@ -53,6 +53,10 @@ vec3 snowGlow(vec2 p) {
     // the town: warm light from the windows and the Christmas lights along the street
     float tw = smoothstep(${f(TOWN_S0 - 5)}, ${f(TOWN_S0 + 15)}, s) * (1.0 - smoothstep(${f(TOWN_S1 - 20)}, ${f(TOWN_S1)}, s));
     l += tw * exp(-p.x * p.x * 0.0035) * (0.8 + 0.25 * sin(s * 0.55));
+    // the halfpipe: lit from the glowing lines along its decks, brightest up the walls
+    float pp = smoothstep(${f(PIPE.s0)}, ${f(PIPE.s0 + 12)}, s) * (1.0 - smoothstep(${f(PIPE.s1 - 12)}, ${f(PIPE.s1)}, s));
+    float pu = abs(p.x - ${f(PIPE.x)}) - ${f(PIPE_HALF)};
+    l += pp * (0.45 * step(pu, 0.0) + 0.75 * exp(-pu * pu * 0.12));
     g += lampColor * l * nightAmt;
   }
   vec2 d = p - skiPos;

@@ -4,15 +4,15 @@
 // walk on foot) and slalom (gates against the clock, top to town).
 import * as THREE from 'three';
 import './style.css';
-import { DROPS, FINISH_S, HILL_L, START_S, TOWN_S0, baseHeight, features, hill, pipeAmt, pipeWall, PIPE_HALF, type Drop } from './terrain';
-import { PostGrid, collide, collideBlocks, newRider, stepRider, stepWalk, wrap, TUNE, type Post, type Rider, type RiderInput, type StepEvents } from './rider';
+import { DROPS, FINISH_S, HILL_L, START_S, TOWN_S0, baseHeight, features, hill, pipeAmt, PIPE, PIPE_HALF, type Drop } from './terrain';
+import { PostGrid, collide, collideBlocks, newRider, pipeLaunch, pitchBehind, stepRider, stepWalk, wrap, TUNE, type Post, type Rider, type RiderInput, type StepEvents } from './rider';
 import { FOREST, GATES, LIFT_X, OBSTACLES } from './course';
 import { TILE_COUNT, Tracks } from './tracks';
 import { snowMaterial } from './snow';
 import { Spray } from './spray';
 import { Skier } from './skier';
 import { Input } from './input';
-import { TRICK, crashProgress, describe, newTricks, stepTricks, trickPose, trickRiderInput, type Grab, type TrickEvents, type TrickInput } from './tricks';
+import { TRICK, crashProgress, describe, newTricks, pipeLanding, stepTricks, trickPose, trickRiderInput, type Grab, type TrickEvents, type TrickInput } from './tricks';
 import { Score } from './score';
 import { Chairlift, Gates, Tokens, liftTowers } from './props';
 import { HORIZON, LIP, SUN_DIR, buildArches, buildForest, buildKickers, buildLights, buildMountains, buildObstacles, buildPipe, buildSky, buildSnow } from './world';
@@ -113,6 +113,20 @@ const lastSki = [{ x: 0, s: 0, ok: false }, { x: 0, s: 0, ok: false }];
 const upQ = new THREE.Quaternion();
 const basis = new THREE.Matrix4();
 const vN = new THREE.Vector3(), vF = new THREE.Vector3(), vR = new THREE.Vector3(), vB = new THREE.Vector3();
+// a pipe air: the wall's normal at the coping, straight up the wall, down the pipe, and how far off straight up you left
+const pipeN = new THREE.Vector3(), pipeA = new THREE.Vector3(), pipeD = new THREE.Vector3();
+let pipeTilt = 0, pipeVy = 1;
+function startPipeAir(vx: number, vy: number, vz: number) {
+  const w = Math.sign(r.x - PIPE.x) || 1, x = PIPE.x + w * (PIPE_HALF - 0.4);
+  const n = hill.normal(x, r.z);
+  pipeN.set(n[0], n[1], n[2]);
+  pipeD.set(0, hill.height(x, r.z - 1) - hill.height(x, r.z), -1);
+  pipeD.addScaledVector(pipeN, -pipeD.dot(pipeN)).normalize();
+  pipeA.crossVectors(pipeD, pipeN).normalize();
+  if (pipeA.y < 0) pipeA.negate();
+  pipeTilt = Math.atan2(vx * pipeD.x + vy * pipeD.y + vz * pipeD.z, Math.abs(vx * pipeA.x + vy * pipeA.y + vz * pipeA.z));
+  pipeVy = Math.max(1, r.vy);
+}
 
 function setMode(m: Mode) {
   mode = m;
@@ -510,15 +524,27 @@ function placeSkier(dt: number) {
     return;
   }
   if (!r.air) {
-    const n = (mode === 'freestyle' ? park : hill).normal(r.x, r.z);
+    // along the way you are going (on a steep pipe wall that is nearly straight up)
+    const g = mode === 'freestyle' ? park : hill;
+    const n = g.normal(r.x, r.z), p = pitchBehind(r, g);
     vN.set(n[0], n[1], n[2]);
-    vF.set(Math.sin(r.yaw), 0, -Math.cos(r.yaw));
+    vF.set(Math.sin(r.yaw) * Math.cos(p), Math.sin(p), -Math.cos(r.yaw) * Math.cos(p));
     vF.addScaledVector(vN, -vF.dot(vN)).normalize();
     vR.crossVectors(vF, vN);
     vB.copy(vF).negate();
     basis.makeBasis(vR, vN, vB);
     upQ.setFromRotationMatrix(basis);
     skier.root.quaternion.slerp(upQ, Math.min(1, 16 * dt));
+  } else if (pipeAir) {
+    // in a pipe air the body turns through straight up, so it comes down facing back down the wall
+    const th = pipeTilt * clamp(r.vy / pipeVy, -1, 1);
+    vF.copy(pipeA).multiplyScalar(Math.cos(th)).addScaledVector(pipeD, Math.sin(th));
+    vN.copy(pipeN);
+    vR.crossVectors(vF, vN);
+    vB.copy(vF).negate();
+    basis.makeBasis(vR, vN, vB);
+    upQ.setFromRotationMatrix(basis);
+    skier.root.quaternion.slerp(upQ, Math.min(1, 8 * dt));
   }
   // lean into turns, but only about half of what the physics would ask for: it reads better
   const targetLean = r.air ? 0 : clamp(0.5 * Math.atan((r.v * r.yawRate) / TUNE.G), -0.42, 0.42);
@@ -641,8 +667,8 @@ function frame(now: number) {
       } else { stepRider(r, inp, hill, STEP, ev); bump(r, ev); }
       // off the top of a pipe wall: straight up, so you come back down into the pipe
       if (ev.takeoff && !js.grind) {
-        const w = pipeWall(r.x, -r.z);
-        if (w && r.vx * w > 0) { r.vx = -w * 0.6; pipeAir = true; }
+        const vx = r.vx, vy = r.vy, vz = r.vz;
+        if (pipeLaunch(r)) { pipeAir = true; startPipeAir(vx, vy, vz); }
       }
       tickJibs(js, STEP);
       if (raw.jump) { raw.jump = false; input.consumeJump(); }
@@ -650,7 +676,7 @@ function frame(now: number) {
         const tev = stepTricks(tricks, r, tin, STEP, ev);
         if (tin.pivot) { tin.pivot = false; input.consumePivot(); }
         // back down a pipe wall you face the other way: no spin lands you riding fakie, a 180 lands you forwards
-        if (tev.landing && pipeAir) { if (tev.landing.result !== 'crash') tricks.switch = !tricks.switch; pipeAir = false; }
+        if (tev.landing && pipeAir) { pipeLanding(tricks, tev.landing); pipeAir = false; }
         if (ev.revert) tricks.switch = !tricks.switch;
         onTricks(tev);
       } else if (ev.takeoff) stepTricks(tricks, r, tin, STEP, ev); // leaving a rail starts the air
