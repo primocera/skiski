@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DROPS, KICKERS, PIPE, PIPE_HALF, fallLine } from './terrain';
 import { CHAPEL, CHURCH, FOREST, HOMES, LIFT_X, TOWN_TREE, VTREE } from './course';
-import { liftTowers } from './props';
+import { liftTowers } from './liftline';
 import { lampSpots } from './night';
 import { CLOUDS, KX, Relief, Z_BACK, Z_FRONT, edgeAt, fromMap, offEdge, surface, toMap } from './mapshape';
 import type { Atmosphere } from './atmosphere';

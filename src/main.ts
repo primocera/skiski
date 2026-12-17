@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import './style.css';
 import { DROPS, FINISH_S, HILL_L, START_S, TOWN_S0, baseHeight, features, hill, pipeAmt, PIPE, PIPE_HALF } from './terrain';
 import { PostGrid, collide, collideBlocks, deepSnow, newRider, pipeLaunch, pitchBehind, stepRider, stepWalk, wrap, TUNE, type Post, type Rider, type RiderInput, type StepEvents } from './rider';
-import { FOREST, GATES, HOMES, HOME_MAP, LIFT_X, OBSTACLES, RENT, WILD_SOLID } from './course';
+import { FOREST, GATES, HOMES, HOME_MAP, LIFT_BASE, LIFT_TOP, LIFT_X, OBSTACLES, RENT, WILD_SOLID, seeded } from './course';
 import { buildWild } from './wildview';
 import { TILE_COUNT, Tracks } from './tracks';
 import { snowMaterial } from './snow';
@@ -17,9 +17,15 @@ import { TRICK, crashProgress, describe, landingOdds, newTricks, pipeLanding, st
 import { Score, type ComboTrick } from './score';
 import { Rewind, blendRider, blendTricks, copyTricks } from './rewind';
 import { MountainMap, type Place } from './mountainmap';
-import { Chairlift, Gates, Tokens, liftTowers } from './props';
+import { Gates, Tokens } from './props';
+import { Gondola } from './gondola';
+import { Herd, type You } from './animals';
+import { AnimalView } from './animalview';
+import { wildLand } from './land';
+import { SEED } from './seed';
+import { CABIN, LIFT_R, liftTowers, type At, type Station } from './liftline';
 import { HORIZON, LIP, SUN_DIR, buildArches, buildForest, buildKickers, buildLights, buildMountains, buildObstacles, buildPipe, buildSky, buildSnow, buildFarSnow } from './world';
-import { Town, townColliders, townPools } from './town';
+import { TOWN_TREES, Town, townColliders, townPools } from './town';
 import { Village } from './village';
 import { VILLAGE, homePools, villageColliders, villagePools } from './villagemap';
 import { homeSnow } from './homeview';
@@ -82,7 +88,7 @@ scene.add(village.group, trail.group, trail.ahead, town.group);
 bakeGlow([...lampPools(), ...villagePools(), ...trailPools(), ...townPools(), ...homePools(HOMES)]);
 const tokens = new Tokens();
 const gates = new Gates();
-const lift = new Chairlift();
+const lift = new Gondola(mats);
 scene.add(tokens.mesh, gates.group, lift.group);
 const sled = buildSled(mats); // the ski jet you can rent in town
 scene.add(sled);
@@ -117,6 +123,12 @@ function bump(r0: Rider, ev: StepEvents) {
   const s = -r0.z;
   collideBlocks(r0, s > TOWN_S0 - 10 ? townSolid.blocks : s < VILLAGE.s1 + 12 ? villageSolid.blocks : trailSolid.blocks, ev);
 }
+
+// the animals: they keep clear of everything solid, and of you
+const herd = new Herd(wildLand([wildPosts, parkPosts], [...townSolid.blocks, ...villageSolid.blocks]), seeded(SEED * 101 + 7), TOWN_TREES);
+const animals = new AnimalView((x, z) => park.height(x, z));
+scene.add(animals.group);
+const you: You = { x: 0, s: 0, v: 0, loud: 1 };
 
 // ---- state ----
 const input = new Input(canvas);
@@ -188,6 +200,7 @@ function start(m: Mode = mode) {
     r = newRider(hill, p.x, p.z);
     Object.assign(r, { air: true, airTime: 0.1, y: p.y + 0.1, vx: 0, vy: -1, vz: -12, v: 12 });
   }
+  liftOff();
   tracks.reset(); spray.clear(); tokens.reset(); gates.reset();
   sledReturn();
   setFoot(false, false); pipeAir = false; camHeading = r.yaw;
@@ -221,25 +234,30 @@ for (const b of more) b.addEventListener('click', () => {
   }
 });
 $('again').addEventListener('click', () => start());
-$('menu').addEventListener('click', () => { rewindClear(); atmos.menu(); picker.refresh(); playing = false; input.enabled = false; $('end').hidden = true; $('hud').hidden = true; $('start').hidden = false; r = newRider(hill); js.grind = null; grindHud.hide(); });
+$('menu').addEventListener('click', () => { rewindClear(); liftOff(); atmos.menu(); picker.refresh(); playing = false; input.enabled = false; $('end').hidden = true; $('hud').hidden = true; $('start').hidden = false; r = newRider(hill); js.grind = null; grindHud.hide(); });
 $('restart').addEventListener('click', () => start());
 
 // ---- dropping in round the mountain, and getting off your skis ----
 function dropAt(d: Place) {
   if (sledOn) sledStop();
-  r = newRider(hill, d.x, -d.s);
-  r.yaw = d.yaw; r.v = 2;
+  liftOff();
+  putDown(d.x, d.s, d.yaw, 2);
+  camHeading = d.yaw;
+  // the camera comes down to you from high behind
+  camPos.set(r.x - Math.sin(d.yaw) * 22, r.y + 26, r.z + Math.cos(d.yaw) * 22);
+  camLook.set(r.x, r.y, r.z);
+  mapClosed();
+}
+/** On your skis on the snow there, everything before it forgotten. */
+function putDown(x: number, s: number, yaw: number, v: number) {
+  r = newRider(hill, x, -s);
+  r.yaw = yaw; r.v = v;
   js.grind = null; grindHud.hide();
   setFoot(false, false); pipeAir = false; rewindClear();
   tricks = newTricks(); compress = 0; lean = 0; airPose = 0;
   for (const l of lastSki) l.ok = false;
   // the timed run only counts from the start gate
   timing = false; finished = false; runTime = 0; lastS = -r.z; lastX = r.x;
-  camHeading = d.yaw;
-  // the camera comes down to you from high behind
-  camPos.set(r.x - Math.sin(d.yaw) * 22, r.y + 26, r.z + Math.cos(d.yaw) * 22);
-  camLook.set(r.x, r.y, r.z);
-  mapClosed();
 }
 function mapClosed() { document.body.classList.remove('mapping'); input.enabled = true; input.release(); acc = 0; }
 /** Nothing solid, no house or drift, and no ramp within a couple of metres. */
@@ -311,17 +329,95 @@ function sledStart() {
   flashHint('Hold for gas. Drag to steer. Pull down to brake and back up.', 5000);
   buzz(20);
 }
-$('ride').addEventListener('click', () => { if (playing && !rw && !sledOn && !r.air && footSwap <= 0 && tricks.crash <= 0) sledStart(); });
-/** The button when you are next to it: the price in town, or just "Get on". */
-let rideText = '';
-function sledButton() {
-  const d = Math.hypot(r.x - sledAt.x, r.z - sledAt.z), show = mode === 'freestyle' && !sledOn && !rw && d < (rented ? 5 : RENT.reach);
+$('ride').addEventListener('click', () => {
+  if (!playing || rw || sledOn || aboard || r.air || js.grind || footSwap > 0 || tricks.crash > 0) return;
+  if (rideWhat === 'sled') sledStart(); else if (rideWhat) calling = rideWhat;
+});
+/** The button when you are next to something to ride: the ski jet (with the price in town), or the gondola. */
+let rideText = '', rideWhat: 'sled' | Station | null = null;
+function rideButton() {
+  const d = Math.hypot(r.x - sledAt.x, r.z - sledAt.z), can = mode === 'freestyle' && !sledOn && !aboard && !rw;
+  rideWhat = !can ? null : d < (rented ? 5 : RENT.reach) ? 'sled' : stationAt(BOARD_REACH);
   const el = $('ride') as HTMLButtonElement;
-  el.hidden = !show;
-  if (!show) return;
+  el.hidden = !rideWhat;
+  if (!rideWhat) return;
+  if (rideWhat !== 'sled') {
+    const text = calling ? 'Your cabin is coming' : rideWhat === 'base' ? 'Ride up<small>Gondola</small>' : 'Ride down<small>Gondola</small>';
+    if (text !== rideText) { el.innerHTML = rideText = text; el.disabled = !!calling; }
+    return;
+  }
   const price = rentPrice(localStorage), have = wallet(localStorage), short = !rented && have < price;
   const text = rented ? 'Get on' : `Rent ski jet<small>${price ? (short ? `${price} flakes · you have ${have}` : `${price} of your ${have} flakes`) : 'First ride free'}</small>`;
   if (text !== rideText) { el.innerHTML = rideText = text; el.disabled = short; }
+}
+// ---- the gondola: up from the town to the old village, or back down; get off at the other end or jump out on the way ----
+const BOARD_REACH = 10, DOCK_REACH = 45, HOP = 0.5;
+let calling: Station | null = null;
+let aboard: { cabin: number; hop: number; x: number; y: number; z: number; yaw: number } | null = null;
+let rideHeading = 0, lookOut = 0;
+const cab: At = { x: 0, y: 0, z: 0, yaw: 0 }, was = new THREE.Vector3();
+/** The station you are within `reach` metres of, if any. */
+function stationAt(reach: number): Station | null {
+  const at = (s: number) => Math.hypot(r.x - (LIFT_X + LIFT_R), r.z + s) < reach;
+  return at(LIFT_BASE.s) ? 'base' : at(LIFT_TOP.s) ? 'top' : null;
+}
+/** Out of it, for whatever comes next. */
+function liftOff() { aboard = null; calling = null; lift.drive.ride = null; document.body.classList.remove('cabin'); }
+/** A cabin is waiting and you asked for it: hop in. */
+function liftBoard(st: Station) {
+  aboard = { cabin: lift.drive.board(st), hop: HOP, x: r.x, y: r.y, z: r.z, yaw: r.yaw };
+  calling = null;
+  js.grind = null; grindHud.hide();
+  setFoot(false); pipeAir = false; tricks = newTricks(); rewindClear();
+  timing = false; // the clock is for skiers
+  // you look back down over the valley to begin with; on the way down that is where you are going
+  rideHeading = st === 'base' ? 0.3 : -0.15; lookOut = 0;
+  $('walk').textContent = 'Jump out';
+  document.body.classList.add('cabin');
+  input.release();
+  flashHint('Hold to go faster. Drag to look around.', 4500);
+  buzz(15);
+}
+/** At the other end: off onto the snow by the lane, facing along it. */
+function liftArrive(st: Station) {
+  liftOff();
+  const at = openSpot(-43.5, st === 'top' ? LIFT_TOP.s : LIFT_BASE.s);
+  putDown(at.x, at.s, st === 'top' ? 1.2 : Math.PI / 2, 4);
+  buzz(15);
+}
+/** Out of the door on the way: a drop onto the snow under the line, clear of the towers. */
+function liftJump() {
+  const { x, y, z } = r, s = -z;
+  if (aboard!.hop > 0) return;
+  if (Math.abs(s - LIFT_BASE.s) < 12) { liftArrive('base'); return; }
+  if (Math.abs(s - LIFT_TOP.s) < 12) { liftArrive('top'); return; }
+  liftOff();
+  putDown(x, s, 0.2, 5);
+  Object.assign(r, { y: Math.max(y, r.y + 0.3), air: true, airTime: 0, vx: 1, vy: 2, vz: -5 });
+  tricks = newTricks();
+  lastS = s; lastX = x;
+  buzz(20);
+}
+/** Each frame: the line runs, and you with it. */
+function liftStep(dt: number) {
+  const near = playing && mode === 'freestyle' && !sledOn && !aboard ? stationAt(DOCK_REACH) : null;
+  if (calling && stationAt(BOARD_REACH + 4) !== calling) calling = null;
+  if (aboard && aboard.hop > 0) aboard.hop = Math.max(0, aboard.hop - dt);
+  const going = !aboard || aboard.hop <= 0, to = lift.drive.ride?.to;
+  const there = going && lift.drive.step(dt, near, !!calling, !!aboard && input.held);
+  if (calling && !r.air && !js.grind && footSwap <= 0 && tricks.crash <= 0 && lift.drive.wait(calling) === 0) liftBoard(calling);
+  if (!aboard) return;
+  was.set(r.x, r.y, r.z);
+  lift.drive.at(aboard.cabin, cab);
+  const k = 1 - aboard.hop / HOP, e = k * k * (3 - 2 * k), fy = cab.y - CABIN.floor + 0.04;
+  r.x = aboard.x + (cab.x - aboard.x) * e; r.z = aboard.z + (cab.z - aboard.z) * e;
+  r.y = aboard.y + (fy - aboard.y) * e + Math.sin(Math.PI * k) * 0.5;
+  r.yaw = wrap(aboard.yaw + wrap(cab.yaw - aboard.yaw) * e);
+  r.v = lift.drive.speed; r.yawRate = 0; r.air = false;
+  rideHeading = wrap(rideHeading + raw.steer * 1.6 * dt);
+  // the camera goes along with the cabin
+  if (aboard.hop <= 0) { was.set(r.x - was.x, r.y - was.y, r.z - was.z); camPos.add(was); camLook.add(was); }
+  if (there && to) liftArrive(to);
 }
 /** One step of driving. Solid things are felt at the nose as well as under you. */
 function sledStep(ev: StepEvents) {
@@ -366,6 +462,7 @@ $('walk').addEventListener('click', () => {
     setFoot(true);
     return;
   }
+  if (aboard && playing) { liftJump(); return; }
   if (!playing || sledOn || rw || r.air || js.grind || tricks.crash > 0 || footSwap > 0) return;
   footTo = !onFoot; footSwap = SWAP;
   $('walk').textContent = footTo ? 'Ski' : 'Walk';
@@ -412,7 +509,7 @@ const snapshot = (): Snap => ({
 });
 function rewindClear() { rewind.clear(); rideTime = 0; if (rw) { rw = null; document.body.classList.remove('rewinding'); } }
 function rewindStart() {
-  if (!playing || mode !== 'freestyle' || sledOn || rw || rewind.size < 2 || map.active) return;
+  if (!playing || mode !== 'freestyle' || sledOn || aboard || rw || rewind.size < 2 || map.active) return;
   rw = { head: rideTime, from: rideTime, held: true };
   input.enabled = false; input.release();
   footSwap = 0; js.grind = null; grindHud.hide();
@@ -761,6 +858,18 @@ function course(dt: number) {
 // ---- skier on screen ----
 function placeSkier(dt: number) {
   skier.root.position.set(r.x, r.y, r.z);
+  if (aboard) {
+    // on the bench, swaying with the cabin, turning to look where the camera looks
+    const sit = 1 - aboard.hop / HOP;
+    upQ.setFromAxisAngle(vN.set(0, 1, 0), -r.yaw);
+    skier.root.quaternion.slerp(upQ, Math.min(1, 12 * dt));
+    skier.root.position.z += Math.cos(r.yaw) * 0.22 * sit; skier.root.position.x -= Math.sin(r.yaw) * 0.22 * sit;
+    lookOut += (clamp(wrap(rideHeading - r.yaw), -1, 1) - lookOut) * Math.min(1, 3 * dt);
+    skier.setTrick(0, 0, 0, 0, 0.9, true);
+    skier.pose({ crouch: 0, lean: 0, skid: 0, air: 0, t: clock, seat: lookOut });
+    lean = compress = airPose = 0;
+    return;
+  }
   if (sledOn) {
     // the machine follows the snow (in the air it keeps its nose up a little), and leans into turns; you sit on it
     if (!r.air) {
@@ -897,6 +1006,21 @@ const camPos = new THREE.Vector3(0, 4, 8), camLook = new THREE.Vector3();
 const want = new THREE.Vector3(), look = new THREE.Vector3();
 let footCam = 0;
 function moveCamera(dt: number) {
+  if (aboard) {
+    // round the cabin, wherever you drag it; kept off the line of the towers
+    const fx = Math.sin(rideHeading), fz = -Math.cos(rideHeading), side = Math.sign(cab.x - LIFT_X) || 1;
+    // (in a station: closer, under the roof, on the cabin's own side of the wheel)
+    const inside = 1 - clamp((Math.min(Math.abs(r.z + LIFT_BASE.s), Math.abs(r.z + LIFT_TOP.s)) - 3) / 9, 0, 1), dist = 7.5 - 3.3 * inside, out = 3.2 + 1.1 * inside;
+    want.set(r.x - fx * dist, r.y + 2.7 - 0.9 * inside, r.z - fz * dist);
+    const off = (want.x - LIFT_X) * side;
+    if (off > -out && off < out) want.x = LIFT_X + side * (off < -1 && !inside ? -out : out);
+    want.y = Math.max(want.y, slalomHill.height(want.x, want.z) + 1.4);
+    camPos.lerp(want, Math.min(1, 4 * dt));
+    camLook.lerp(look.set(r.x + fx * 4, r.y + 0.7, r.z + fz * 4), Math.min(1, 6 * dt));
+    camHeading = rideHeading;
+    aim(dt);
+    return;
+  }
   // the camera swings round behind you (slower in the air, so spins don't whip it); in the pipe it looks down the pipe
   let heading = r.air ? Math.atan2(r.vx, -r.vz) : r.yaw;
   const inPipe = pipeAmt(-r.z) > 0.3 && Math.abs(r.x) < PIPE_HALF + 3;
@@ -918,6 +1042,10 @@ function moveCamera(dt: number) {
   camPos.lerp(want, Math.min(1, 5 * dt));
   look.set(r.x + fx * mix(6, 3), y + mix(0.4, 1.05), r.z + fz * mix(6, 3));
   camLook.lerp(look, Math.min(1, 9 * dt));
+  aim(dt);
+}
+/** Point the camera, and bring the sky and the sun along. */
+function aim(dt: number) {
   camera.position.copy(camPos);
   if (shake > 0.001) {
     const s = shake * shake * 0.35;
@@ -926,7 +1054,7 @@ function moveCamera(dt: number) {
     shake = Math.max(0, shake - 3.5 * dt);
   }
   camera.lookAt(camLook);
-  const fov = baseFov + clamp((r.v - 8) * 0.55, 0, 12);
+  const fov = baseFov + (aboard ? 0 : clamp((r.v - 8) * 0.55, 0, 12));
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, 3 * dt); camera.updateProjectionMatrix(); }
   sky.position.copy(camera.position);
   mountains.position.set(camera.position.x * 0.9, camera.position.y, camera.position.z);
@@ -951,11 +1079,16 @@ function frame(now: number) {
   }
   if (playing && rw) rewindStep(dt);
   else if (playing) {
-    input.air = r.air && !js.grind && !onFoot && !sledOn;
+    input.air = r.air && !js.grind && !onFoot && !sledOn && !aboard;
     input.read(raw);
     input.readTricks(tin);
     const walkVec = input.vector(1.6);
-    acc += dt;
+    if (aboard) {
+      acc = 0;
+      if (raw.jump) input.consumeJump();
+      if (tin.pivot) input.consumePivot();
+      tokens.update(dt, clock, r.x, -1e6, r.z); // spin the near ones, take none
+    } else acc += dt;
     while (acc >= STEP) {
       const ev: StepEvents = { takeoff: false, land: 0, hit: 0 };
       inp.steer = raw.steer; inp.brake = raw.brake; inp.jump = raw.jump;
@@ -1016,17 +1149,19 @@ function frame(now: number) {
       onGrind(ge);
       acc -= STEP;
     }
-    snowFx(dt);
-    trickFx(dt);
-    grindDust(spray, r, js, dt);
-    roofRide(dt);
-    course(dt);
-    sledButton();
+    if (!aboard) {
+      snowFx(dt);
+      trickFx(dt);
+      grindDust(spray, r, js, dt);
+      roofRide(dt);
+      course(dt);
+    }
+    rideButton();
     $('speed').textContent = String(Math.round(Math.abs(r.v) * 3.6));
     // stopped at the very bottom without crossing the finish (it can't really happen, but never get stuck)
     if (mode === 'slalom' && !finished && -r.z > HILL_L - 30 && r.v < 1.5 && !r.air) finish();
     rideTime += dt;
-    if (mode === 'freestyle' && !js.grind && !sledOn && footSwap <= 0) rewind.record(rideTime, snapshot);
+    if (mode === 'freestyle' && !js.grind && !sledOn && !aboard && footSwap <= 0) rewind.record(rideTime, snapshot);
   } else {
     // the title screen: the camera drifts down the hill
     r.v = 9; r.yaw = Math.sin(clock * 0.5) * 0.3;
@@ -1038,7 +1173,13 @@ function frame(now: number) {
     tricks = newTricks();
   }
   gates.update(dt);
-  lift.update(clock, r.z, 400);
+  liftStep(dt);
+  lift.draw(clock, r.z, 340);
+  // the animals see you coming, but not up in a cabin (or on the title screen)
+  Object.assign(you, { x: r.x, s: -r.z, v: r.v, loud: sledOn ? 1.6 : 1 });
+  animals.begin();
+  herd.update(dt, camera.position.x, -camera.position.z, playing && !aboard ? you : null, animals.add);
+  animals.end();
   mats.update(clock, atmos.lights, atmos.night);
   trail.update(-camera.position.z, atmos.lights, scene.fog as THREE.Fog);
   spray.update(dt, mode === 'freestyle' ? park : slalomHill, atmos.wind);

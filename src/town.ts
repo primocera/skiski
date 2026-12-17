@@ -10,6 +10,7 @@ import { FINISH_S, baseHeight } from './terrain';
 import { CHURCH, CHURCH_TOWER_S, HOMES, HUT, LIFT_BASE, RENT, LIFT_X, RINK, SQUARE, STREET, TOWN_TREE, seeded } from './course';
 import { areaDist, footprint, inTheWay, toWorld, touch } from './homes';
 import { buildHome } from './homeview';
+import { bannerTexture } from './world';
 import { rentalHut, rentalSign } from './sledview';
 import { SEED } from './seed';
 import {
@@ -25,6 +26,8 @@ const ARCH_HALF = 13;                    // the finish arch's posts (world.ts)
 const LAMP_X = STREET + 0.35, LAMP_H = 4.4;
 const RING_R = 10, RING_N = 16, RING_H = 2.4;
 const STALL_X = 20.6;
+/** The sign to the gondola, at the corner of its lane on the left as you come down the street. */
+const LIFT_SIGN = { x: -13.1, s: 1893.1 };
 
 // ---- where everything stands (shared by the look and the colliders) ----
 interface Path { x0: number; s0: number; x1: number; s1: number; w: number }
@@ -43,6 +46,7 @@ interface Layout {
   church: Rect[];        // the nave and the tower
   hut: Rect;             // the lift attendant's hut
   liftPosts: Round[];    // the station's canopy posts and the wheel's pylon
+  signPosts: Round[];    // the gondola's sign at the corner of the street
   paths: Path[];
 }
 
@@ -50,7 +54,7 @@ function layout(): Layout {
   const rnd = seeded(SEED * 13 + 4242);
   const L: Layout = {
     lamps: [], stalls: [], benches: [], snowmen: [], sleds: [], piles: [], fences: [], trees: [], ring: [],
-    rinkBoards: [], rinkPosts: [], church: [], hut: { x: LIFT_X, s: LIFT_BASE.s + 4.4, hx: 1.7, hs: 1.0, h: 2.9 }, liftPosts: [], paths: [],
+    rinkBoards: [], rinkPosts: [], church: [], hut: { x: LIFT_X, s: LIFT_BASE.s + 4.4, hx: 1.7, hs: 1.0, h: 2.9 }, liftPosts: [], signPosts: [], paths: [],
   };
   const taken: Rect[] = [];
   // open ground: the street, the lane to the lift, and the lanes either side of the square
@@ -77,6 +81,7 @@ function layout(): Layout {
   taken.push(L.hut, HUT, { x: 13.4, s: RENT.s, hx: 3.2, hs: 3.4, h: 1 });
   for (const sx of [-1, 1]) for (const ss of [-1, 1]) take(L.liftPosts, { x: LIFT_X + sx * 2.9, s: LIFT_BASE.s + ss * 3.8, r: 0.15, h: 4.7 });
   take(L.liftPosts, { x: LIFT_X, s: LIFT_BASE.s, r: 0.4, h: LIFT_BASE.wheel });
+  take(L.signPosts, { ...LIFT_SIGN, r: 0.1, h: 4.4 });
 
   // the square: posts round the tree, the rink, market stalls down both sides, benches by the ice
   const t = TOWN_TREE;
@@ -141,6 +146,8 @@ function layout(): Layout {
   return L;
 }
 const LAYOUT = layout();
+/** The trees in town, for the squirrels. */
+export const TOWN_TREES: readonly { x: number; s: number; r: number; h: number }[] = LAYOUT.trees;
 
 /** Everything solid in town but the houses (those are in HOME_MAP): the church, stalls, benches, fences and sleds as blocks; lamps, trees and the rest as posts. */
 export function townColliders(): { blocks: Block[]; posts: Post[] } {
@@ -151,7 +158,7 @@ export function townColliders(): { blocks: Block[]; posts: Post[] } {
   }
   const t = TOWN_TREE;
   const posts: Post[] = [{ x: t.x, z: -t.s, r: t.r, top: ground(t.x, t.s) + t.h }];
-  for (const c of [...L.lamps, ...L.ring, ...L.rinkPosts, ...L.liftPosts, ...L.trees, ...L.snowmen, ...L.piles]) {
+  for (const c of [...L.lamps, ...L.ring, ...L.rinkPosts, ...L.liftPosts, ...L.signPosts, ...L.trees, ...L.snowmen, ...L.piles]) {
     posts.push({ x: c.x, z: -c.s, r: c.r, top: ground(c.x, c.s) + c.h });
   }
   return { blocks, posts };
@@ -255,6 +262,19 @@ function liftStation(K: Kit): void {
   windowAt(K, hut.x, y + 1.6, hz + hut.hs, 0, 1.4, 0.8);
   glow.box(0.3, 0.4, 0.3, WINDOW, hut.x + hut.hx + 0.2, y + 2.4, hz + hut.hs + 0.2);
   bulbs.add(hut.x + hut.hx + 0.2, y + 2.4, hz + hut.hs + 0.2, WARM, STEADY, 0, 2.2);
+}
+
+/** The sign at the corner, turned towards you as you come into town, with a little roof and lights. */
+function liftSign(K: Kit): THREE.Mesh {
+  const { x, s } = LIFT_SIGN, z = -s, y = ground(x, s), rot = 0.5, c = Math.cos(rot), n = Math.sin(rot);
+  K.solid.box(0.18, 4.6, 0.18, WOOD[1], x, y + 2.1, z);
+  K.solid.box(3.9, 0.12, 0.5, SNOW, x, y + 4.4, z, rot);
+  K.bulbs.line(V(x - 1.9 * c, y + 3.3, z + 1.9 * n + 0.1), V(x + 1.9 * c, y + 3.3, z - 1.9 * n + 0.1), 0.3, { colors: [WARM], kind: CHASE });
+  const face = new THREE.MeshBasicMaterial({ map: bannerTexture('\u2190 GONDOLA', '#b3262b', '#fff3dc') }), side = new THREE.MeshLambertMaterial({ color: '#7c1c20' });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.8, 0.12), [side, side, side, side, face, face]);
+  m.position.set(x + 0.16 * n, y + 3.85, z + 0.16 * c);
+  m.rotation.y = rot;
+  return m;
 }
 
 function square(K: Kit): void {
@@ -416,7 +436,7 @@ export class Town {
     church(kit(CHURCH.s));
     liftStation(kit(LIFT_BASE.s));
     rentalHut(kit(RENT.s));
-    this.group.add(rentalSign());
+    this.group.add(rentalSign(), liftSign(kit(LIFT_SIGN.s)));
     square(kit(TOWN_TREE.s));
     street(kit(1900));
     bits(kits[2]);

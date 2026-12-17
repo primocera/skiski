@@ -11,7 +11,7 @@ import { Mats } from '../src/chalet';
 import { TRAIL, Trail, trailColliders } from '../src/trail';
 import { LAMP_L0, LAMP_N, LAMP_R0, LAMP_SP, LAMP_X, lampPools, lampSpots } from '../src/night';
 import { GlowMap } from '../src/glowmap';
-import { liftTowers } from '../src/props';
+import { liftTowers } from '../src/liftline';
 
 const V = villageColliders(), T = trailColliders(), BODY = 0.35, DT = 1 / 120;
 const noEv = (): StepEvents => ({ takeoff: false, land: 0, hit: 0 });

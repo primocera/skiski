@@ -1,20 +1,10 @@
-// Things on the course that move or change: snowflakes to collect, slalom gates, and the chairlift.
+// Things on the course that move or change: snowflakes to collect and slalom gates.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { TOWN_S0, baseHeight } from './terrain';
-import { GATES, LIFT_BASE, TOKENS } from './course';
-import { LIFT_X } from './world';
-import { LIFT_TOP } from './villagemap';
+import { baseHeight } from './terrain';
+import { GATES, TOKENS } from './course';
 
 const d = new THREE.Object3D();
-
-/** Where the chairlift's towers stand (distance down the hill), from just above the town to below its top station. */
-export function liftTowers(): number[] {
-  const out: number[] = [];
-  for (let s = TOWN_S0 - 20; s >= 0; s -= 72) out.push(s);
-  out.push(4); // one more near the top, so the chairs clear the snow on the way in
-  return out;
-}
 
 /** Gold snowflakes that spin and bob; ride through one to take it. */
 export class Tokens {
@@ -137,89 +127,5 @@ export class Gates {
       this.flash[i] = Math.max(0, this.flash[i] - dt);
       this.paint(i, this.flash[i] > 0 ? this.colors[i].clone().lerp(this.white, this.flash[i] * 1.6) : this.colors[i]);
     }
-  }
-}
-
-/** A chairlift up the side of the run: towers, two cables and chairs going round. */
-export class Chairlift {
-  readonly group = new THREE.Group();
-  private chairs: THREE.InstancedMesh;
-  private up: THREE.Vector3[] = [];   // cable points, bottom to top, on the uphill side
-  private down: THREE.Vector3[] = [];
-  private lenUp: number[] = [0];
-  private n: number;
-  private gap = 16;
-
-  constructor() {
-    const dark = new THREE.MeshLambertMaterial({ color: '#2b2858' });
-    const towerGeo = new THREE.BoxGeometry(0.5, 9, 0.5); towerGeo.translate(0, 4.5, 0);
-    const armGeo = new THREE.BoxGeometry(4.6, 0.3, 0.3);
-    const towers: THREE.BufferGeometry[] = [];
-    // the cable starts at the bottom station in town (built with the town), low enough to get on
-    const sz = -LIFT_BASE.s, sy = baseHeight(LIFT_X, sz) + LIFT_BASE.wheel;
-    this.up.push(new THREE.Vector3(LIFT_X - 2.1, sy, sz));
-    this.down.push(new THREE.Vector3(LIFT_X + 2.1, sy, sz));
-    for (const s of liftTowers()) {
-      const z = -s, y = baseHeight(LIFT_X, z);
-      towers.push(towerGeo.clone().translate(LIFT_X, y, z), armGeo.clone().translate(LIFT_X, y + 9, z));
-      this.up.push(new THREE.Vector3(LIFT_X - 2.1, y + 8.8, z));
-      this.down.push(new THREE.Vector3(LIFT_X + 2.1, y + 8.8, z));
-    }
-    // and ends at the top station in the old village
-    const tz = -LIFT_TOP.s, ty = baseHeight(LIFT_X, tz) + LIFT_TOP.wheel;
-    this.up.push(new THREE.Vector3(LIFT_X - 2.1, ty, tz));
-    this.down.push(new THREE.Vector3(LIFT_X + 2.1, ty, tz));
-    const towerMesh = new THREE.Mesh(mergeGeometries(towers)!, dark);
-    towerMesh.castShadow = true;
-    this.group.add(towerMesh);
-    const cableMat = new THREE.LineBasicMaterial({ color: '#2b2858' });
-    this.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(this.up), cableMat));
-    this.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(this.down), cableMat));
-    for (let i = 1; i < this.up.length; i++) this.lenUp.push(this.lenUp[i - 1] + this.up[i].distanceTo(this.up[i - 1]));
-
-    // a chair: hanger, seat and back
-    const hanger = new THREE.BoxGeometry(0.08, 2.3, 0.08); hanger.translate(0, -1.15, 0);
-    const seat = new THREE.BoxGeometry(1.5, 0.1, 0.55); seat.translate(0, -2.3, 0);
-    const back = new THREE.BoxGeometry(1.5, 0.6, 0.08); back.translate(0, -2.0, 0.26);
-    const chairGeo = mergeGeometries([hanger, seat, back])!;
-    const total = this.lenUp[this.lenUp.length - 1];
-    this.n = Math.floor(total / this.gap) * 2;
-    this.chairs = new THREE.InstancedMesh(chairGeo, dark, this.n);
-    this.chairs.frustumCulled = false;
-    this.chairs.castShadow = true;
-    this.group.add(this.chairs);
-    this.update(0); // every chair on the cable once
-  }
-
-  private at(line: THREE.Vector3[], dist: number, out: THREE.Vector3): void {
-    const L = this.lenUp;
-    // the first point at or past dist (a binary search)
-    let lo = 1, hi = L.length - 1;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (L[m] < dist) lo = m + 1; else hi = m; }
-    const i = lo;
-    const t = Math.min(1, Math.max(0, (dist - L[i - 1]) / (L[i] - L[i - 1])));
-    out.lerpVectors(line[i - 1], line[i], t);
-  }
-
-  private p = new THREE.Vector3();
-  /** Move the chairs on; only the ones within `range` metres (down the hill) of z are placed. */
-  update(t: number, z = 0, range = Infinity): void {
-    const total = this.lenUp[this.lenUp.length - 1];
-    const half = this.n / 2;
-    for (let i = 0; i < this.n; i++) {
-      const goingUp = i < half;
-      const k = goingUp ? i : i - half;
-      let dist = (k * this.gap + t * 2.4) % total;
-      // the cable points go from the bottom of the hill to the top; the down side runs the other way
-      if (!goingUp) dist = total - dist;
-      this.at(goingUp ? this.up : this.down, dist, this.p);
-      if (Math.abs(this.p.z - z) > range) continue;
-      d.position.copy(this.p);
-      d.rotation.set(0, goingUp ? Math.PI : 0, 0); // facing the way it travels
-      d.scale.setScalar(1);
-      d.updateMatrix();
-      this.chairs.setMatrixAt(i, d.matrix);
-    }
-    this.chairs.instanceMatrix.needsUpdate = true;
   }
 }

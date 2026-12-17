@@ -23,6 +23,7 @@ export interface Pose {
   crash?: number;  // 0..1 through a crash, 0 = not crashing
   walk?: Walk;     // on foot
   sit?: number;    // on the ski jet: how far the handlebar is turned, -1..1
+  seat?: number;   // on the bench in a gondola cabin: how far the head and shoulders are turned to look out, -1..1
 }
 
 /** On foot: the stride (radians), how much of a stride (0..1), how much of a run and how deep the snow (0..1). */
@@ -150,6 +151,18 @@ export class Skier {
     for (const i of [0, 1]) this.arms[i].rotation.set(1.28 + (i ? 1 : -1) * turn * 0.16 + up, 0, (i ? -1 : 1) * 0.06);
   }
 
+  /** On the bench in a gondola cabin, hands in the lap, looking out; the skis are in the rack outside. */
+  private seatPose(turn: number, t: number): void {
+    this.skis.visible = false;
+    this.carried.visible = false;
+    const hipY = 0.56;
+    this.legs.forEach((l, i) => { l.hip.position.y = hipY; l.hip.rotation.x = 1.48; l.hip.rotation.z = (i ? 1 : -1) * 0.06; l.knee.rotation.x = -1.5; });
+    this.torso.position.y = hipY - 0.02;
+    this.torso.rotation.set(-0.02 + Math.sin(t * 1.6) * 0.012, -turn * 0.7, 0);
+    this.body.rotation.set(0, 0, 0);
+    for (const i of [0, 1]) this.arms[i].rotation.set(0.62, 0, (i ? -1 : 1) * 0.16);
+  }
+
   /** On foot: legs stride, arms swing, skis on the back; a run leans in, deep snow lifts the knees. */
   private walkPose(w: Walk, crouch: number, t: number): void {
     this.skis.visible = false;
@@ -180,8 +193,9 @@ export class Skier {
     const g = p.grab ?? 0, kind = p.grabKind ?? 'mute', crash = p.crash ?? 0, press = p.press ?? 0;
     const f = this.updateFlop(dt, crash);
     const sit = p.sit !== undefined;
-    for (const m of this.poles) m.visible = !sit;
+    for (const m of this.poles) m.visible = !sit && p.seat === undefined;
     for (const l of this.legs) l.hip.rotation.z = 0;
+    if (p.seat !== undefined) { this.seatPose(p.seat, p.t); return; }
     if (sit) { this.sitPose(p.sit!, p.lean, p.crouch, p.air, p.t); return; }
     if (p.walk) { this.walkPose(p.walk, p.crouch, p.t); return; }
     this.skis.visible = true;

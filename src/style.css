@@ -177,4 +177,4 @@ body.rewinding #rewind-veil { opacity: 1; }
 #trick.odds-clean { --odds: #9df2c4; }
 #trick.odds-sketchy { --odds: var(--gold); }
 #trick.odds-crash { --odds: var(--pink); }
-body.sledding #rewind { visibility: hidden; }
+body.sledding #rewind, body.cabin #rewind { visibility: hidden; }
