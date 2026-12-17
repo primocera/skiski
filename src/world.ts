@@ -76,15 +76,15 @@ export function buildLights(scene: THREE.Scene): THREE.DirectionalLight {
 }
 
 /** The middle piece of snow reaches this far each side; past it the grid is coarser. */
-const CORE = 100;
+const CORE = 66;
 
 /**
  * Grid lines across, from the middle out to the edge: half a metre over the halfpipe walls, 1 m on
- * the park, 2 m to the ridges, 4 m down the forest faces, 8 m out in the wild.
+ * the park, 2 m over the ridges (1 m at the ridge lips and the cliffs), 4 m down the forest faces, 8 m on the walls.
  */
 function acrossLines(): number[] {
   const half: number[] = [];
-  const step = (a: number) => (a >= PIPE.floor - 0.5 && a < PIPE_HALF + 1 ? 0.5 : a < 40 ? 1 : a < CORE ? 2 : a < 150 ? 4 : 8);
+  const step = (a: number) => (a >= PIPE.floor - 0.5 && a < PIPE_HALF + 1 ? 0.5 : a < 40 ? 1 : a < 56 ? 2 : a < 62 ? 1 : a < 72 ? 2 : a < 80 ? 1 : a < 88 ? 2 : a < 150 ? 4 : 8);
   for (let a = 0; a < WORLD_X - 1e-6; a += step(a)) half.push(a);
   half.push(WORLD_X);
   return half;
@@ -102,8 +102,8 @@ function runs(ss: number[], len: number): [number, number][] {
 
 /**
  * The snow, cut into pieces so the ones out of view (or past the fog) are skipped: down the hill by
- * track tile and shorter runs, across into the middle (|x| < 100, the fine grid) and the two wild sides
- * (coarse: 4 to 8 m across, rows 4 m apart). Its uv matches the tile of the track map (u = across the
+ * track tile and shorter runs, across into the middle (|x| < 66, the fine grid) and the two wild sides
+ * (coarse: 2 to 8 m across, rows 4 m apart). Its uv matches the tile of the track map (u = across the
  * run, v = distance down the tile); out in the forest u runs past 0..1 and reads untouched snow.
  */
 export function buildSnow(materials: THREE.Material[]): THREE.Group {
