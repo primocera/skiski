@@ -2,6 +2,7 @@
 // World axes: x across the mountain, y up, and down the front face is -z. s = -z is the distance down it.
 // The front face is the park run (kickers, rails, the halfpipe) down to a town; a ridge each side drops
 // into a forest valley; behind the start the summit falls away down the back side.
+import { LAKE, setLakeLevel, wildHeight } from './wild';
 
 export const HILL_W = 64;   // the groomed park down the middle (where ski tracks are kept)
 export const HILL_L = 2150;
@@ -193,16 +194,21 @@ export function baseHeight(x: number, z: number): number {
   if (s > 497 && s < 555) y += 0.28 * Math.sin((2 * Math.PI * (s - 497)) / 11.6) * Math.sin((Math.PI * (s - 497)) / 58);
   // the gully: the run dips into a U, so you can carve up the walls
   const g = smooth(705, 720, s) * (1 - smooth(785, 800, s));
-  if (g > 0) y += g * 0.012 * Math.min(a, 30) ** 2;
+  // (its walls fall away again past the park, so the wild either side has no wall across it)
+  if (g > 0) y += g * 0.012 * Math.min(a, 30) ** 2 * (1 - smooth(38, 62, a));
   // rollers before the old finish, and big ones down the long cruise
   if (s > 900 && s < 958) y += 0.45 * Math.sin((2 * Math.PI * (s - 900)) / 19.3) * Math.sin((Math.PI * (s - 900)) / 58);
   if (s > 1000 && s < 1100) y += 0.9 * Math.sin((2 * Math.PI * (s - 1000)) / 25) * Math.sin((Math.PI * (s - 1000)) / 100) * (1 - smooth(30, 60, a));
   y -= pipeCut(x, s);
+  // natural hits out in the wild (see wild.ts)
+  y = wildHeight(x, s, y);
   // the ends: past the town and down in the back basin the snow rises and stops you
   if (s > TOWN_S1) y += (s - TOWN_S1) * (s - TOWN_S1) * 0.02;
   if (s < -300) y += (-300 - s) * (-300 - s) * 0.05;
   return y;
 }
+
+setLakeLevel(baseHeight(LAKE.x, -LAKE.s));
 
 export function height(x: number, z: number): number {
   const y = baseHeight(x, z);

@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import './style.css';
 import { DROPS, FINISH_S, HILL_L, START_S, TOWN_S0, baseHeight, features, hill, pipeAmt, pipeWall, PIPE_HALF, type Drop } from './terrain';
 import { PostGrid, collide, collideBlocks, newRider, stepRider, stepWalk, wrap, TUNE, type Post, type Rider, type RiderInput, type StepEvents } from './rider';
-import { FOREST, GATES, LIFT_X, OBSTACLES } from './course';
+import { FOREST, GATES, LIFT_X, OBSTACLES, WILD_SOLID } from './course';
+import { buildWild } from './wildview';
 import { TILE_COUNT, Tracks } from './tracks';
 import { snowMaterial } from './snow';
 import { Spray } from './spray';
@@ -60,7 +61,7 @@ const snow = Array.from({ length: TILE_COUNT }, (_, i) => snowMaterial(tracks, i
 const kickers = buildKickers(snow);
 const obstacles = buildObstacles();
 const jibs = buildJibs(snow);
-scene.add(buildSnow(snow), kickers, obstacles, jibs, buildForest(), buildArches(), buildPipe());
+scene.add(buildSnow(snow), kickers, obstacles, jibs, buildForest(), buildArches(), buildPipe(), buildWild());
 const town = new Town(pixelRatio);
 scene.add(town.group);
 const tokens = new Tokens();
@@ -87,6 +88,7 @@ const wildPosts = new PostGrid([
   ...liftTowers().map((s) => post(LIFT_X, s, 0.45, 9)),
   ...lampSpots().map((l) => post(l.x, l.s, 0.15, 6)),
   ...townSolid.posts,
+  ...WILD_SOLID.map((o) => post(o.x, o.s, o.r, o.h)),
 ]);
 function bump(r0: Rider, ev: StepEvents) {
   collide(r0, wildPosts.near(r0.x, r0.z), ev);

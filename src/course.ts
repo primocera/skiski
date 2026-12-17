@@ -2,6 +2,7 @@
 // and gates (slalom). Plain data, no three.js. Placed with a fixed seed, so the course is the same every run.
 import { BACK, DROPS, HILL_L, KICKERS, PIPE, PIPE_HALF, TOWN_S0, TOWN_S1, baseHeight, hill } from './terrain';
 import { newRider, stepRider, type StepEvents } from './rider';
+import { HITS, LAKE, inHit, type Hit } from './wild';
 
 /** Something solid: a circle on the snow, as tall as `h`. */
 export interface Obstacle { x: number; s: number; r: number; h: number; kind: 'tree' | 'rock' }
@@ -120,7 +121,56 @@ function buildGates(): Gate[] {
   return g;
 }
 
-export const TOKENS = buildTokens();
+/** The flight of a rider who meets a hit at speed v, heading `turn` radians off straight across it, down the hill. */
+export function hitFlight(f: Hit, v: number, turn = 0, at = 0.5): { path: { x: number; s: number; up: number }[]; land: number; after: number } {
+  const ridge = (f.kind === 'lip' || f.kind === 'cornice') && Math.abs(f.x) > 80;
+  // from the ridge crest (riding along it and turning off), else from a little before the take-off
+  const u0 = ridge ? -(Math.abs(f.x) - 84) : -f.up - 10, w = f.len * at;
+  const r = newRider(hill, f.x + f.dx * w + f.nx * u0, -(f.s + f.ds * w + f.ns * u0));
+  // turned towards the way the snow falls along the line (down the front face is +s, on the back side -s)
+  const down = Math.abs(f.ns) > 0.5 ? 0 : f.s < -60 ? -1 : 1;
+  const along = f.ds * down >= 0 ? 1 : -1;
+  const hx = f.nx * Math.cos(turn) + f.dx * along * Math.sin(turn), hs = f.ns * Math.cos(turn) + f.ds * along * Math.sin(turn);
+  r.yaw = Math.atan2(hx, hs);
+  r.v = v;
+  // the first air of a quarter second or more, how hard it lands, and the speed half a second later
+  const path: { x: number; s: number; up: number }[] = [];
+  let land = 0, ground = 0;
+  for (let i = 0; i < 1200 && ground < 60; i++) {
+    const ev: StepEvents = { takeoff: false, land: 0, hit: 0 };
+    stepRider(r, { steer: 0, brake: 0, jump: false }, hill, 1 / 120, ev);
+    if (land) { ground++; continue; }
+    if (ev.takeoff) path.length = 0;
+    if (r.air) path.push({ x: r.x, s: -r.z, up: r.y - baseHeight(r.x, r.z) });
+    if (ev.land && path.length > 30) land = ev.land;
+  }
+  return { path, land, after: r.v };
+}
+
+/** Flakes out in the wild: in the air off the hits, over the pillows, along the spines and the rollers. */
+function buildWildTokens(): Token[] {
+  const t: Token[] = [];
+  const air = (f: Hit, v: number, turn: number, at: number[]) => {
+    const { path } = hitFlight(f, v, turn);
+    if (path.length < 50) return;
+    for (const k of at) { const p = path[Math.floor(path.length * k)]; t.push({ x: p.x, s: p.s, up: p.up + 0.2 }); }
+  };
+  for (const f of HITS) {
+    if (f.kind === 'cornice') air(f, f.s < -60 ? 7 : 12, 0.4, [0.3, 0.55, 0.8]);
+    else if (f.kind === 'lip') air(f, 12, 0.4, [0.5]);
+    else if (f.kind === 'cliff') air(f, 15, 0.3, [0.3, 0.55, 0.8]);
+    else if (f.kind === 'knoll') air(f, 17, 0, [0.35, 0.65]);
+    else if (f.kind === 'pillows') for (const d of f.domes) t.push({ x: d.x, s: d.s, up: 1.1 });
+    else if (f.kind === 'spine') for (let v = 0.3; v <= 0.71; v += 0.2) t.push({ x: f.x + f.dx * f.len * v, s: f.s + f.ds * f.len * v, up: 1.0 });
+    else if (f.kind === 'rollers') for (let u = f.drop / 4; u < f.out; u += f.drop) t.push({ x: f.x + f.dx * f.len * 0.5 + f.nx * u, s: f.s + f.ds * f.len * 0.5 + f.ns * u, up: 1.2 });
+  }
+  // round the frozen lake
+  for (let i = 0; i < 8; i++) t.push({ x: LAKE.x + Math.cos(i * 0.785) * (LAKE.R - 4), s: LAKE.s + Math.sin(i * 0.785) * (LAKE.R - 4), up: 0.9 });
+  return t;
+}
+
+const BASE_TOKENS = buildTokens();
+export const TOKENS = [...BASE_TOKENS, ...buildWildTokens()];
 export const OBSTACLES = buildObstacles();
 export const GATES = buildGates();
 
@@ -130,7 +180,7 @@ export const LIFT_X = -50;
 function buildForest(): Obstacle[] {
   const rnd = seeded(99);
   const out: Obstacle[] = [];
-  const near = (x: number, s: number, d: number) => TOKENS.some((t) => Math.abs(t.s - s) < d && Math.hypot(t.x - x, t.s - s) < d);
+  const near = (x: number, s: number, d: number) => BASE_TOKENS.some((t) => Math.abs(t.s - s) < d && Math.hypot(t.x - x, t.s - s) < d);
   const sm = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
   const STEP = 6.5;
   for (let s = -BACK + 12; s < HILL_L - 10; s += STEP) for (let x0 = -292; x0 <= 292; x0 += STEP) {
@@ -154,7 +204,37 @@ function buildForest(): Obstacle[] {
   }
   return out;
 }
-export const FOREST = buildForest();
+/** Boulders out in the wild (solid, all the time): off the park, clear of the hits, the drop points and the flakes. */
+function buildBoulders(): Obstacle[] {
+  const rnd = seeded(4242);
+  const out: Obstacle[] = [];
+  for (let tries = 0; out.length < 110 && tries < 8000; tries++) {
+    const side = rnd() < 0.5 ? -1 : 1, x = side * rnd(60, 285), s = rnd(-320, 1840), a = Math.abs(x);
+    const r = rnd(0.7, 1.9), h = r * rnd(0.9, 1.4);
+    if (s > TOWN_S0 - 40 && a < 90) continue;
+    if (s < -60 && a < 64) continue;
+    if (DROPS.some((p) => Math.hypot(p.x - x, p.s - s) < 25) || inHit(x, s, 4)) continue;
+    if (TOKENS.some((k) => Math.abs(k.s - s) < 7 && Math.hypot(k.x - x, k.s - s) < 7)) continue;
+    if (out.some((o) => Math.hypot(o.x - x, o.s - s) < 14)) continue;
+    out.push({ x, s, r, h, kind: 'rock' });
+  }
+  return out.sort((p, q) => p.s - q.s);
+}
+export const BOULDERS = buildBoulders();
+
+/** A log cabin by the frozen lake in the back basin. */
+export const CABIN = { x: -34, s: -278, hx: 3.4, hs: 2.8, wall: 2.8, roof: 2 };
+
+// the forest, kept off the wild's hits, its flakes, its boulders and the cabin
+const WILD_TOKENS = TOKENS.slice(BASE_TOKENS.length);
+export const FOREST = buildForest().filter((o) =>
+  !inHit(o.x, o.s) &&
+  !WILD_TOKENS.some((k) => Math.abs(k.s - o.s) < 3.5 && Math.hypot(k.x - o.x, k.s - o.s) < 3.5) &&
+  !BOULDERS.some((b) => Math.abs(b.s - o.s) < 4 && Math.hypot(b.x - o.x, b.s - o.s) < b.r + o.r + 1) &&
+  Math.hypot(o.x - CABIN.x, o.s - CABIN.s) > 8);
+
+/** Everything solid out in the wild besides the forest: the boulders and the cabin (as a round post). */
+export const WILD_SOLID: Obstacle[] = [...BOULDERS, { x: CABIN.x, s: CABIN.s, r: 4, h: CABIN.wall + CABIN.roof, kind: 'rock' }];
 
 // ---- the town: a street of chalets down to a square with a big tree ----
 export interface House { x: number; s: number; hx: number; hs: number; wall: number; roof: number; color: number; side: number }
