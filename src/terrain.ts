@@ -152,15 +152,18 @@ export function pipeWall(x: number, s: number): number {
   return Math.sign(u);
 }
 
-/** Drop points around the mountain, like a map of where to start: x, s, and the way you face (yaw). */
-export interface Drop { id: string; name: string; note: string; x: number; s: number; yaw: number }
+/**
+ * The named places to drop in: x, s, and the way you face (yaw). The map shows the mountain from the front,
+ * looking up at it, so its left side is the one with x > 0.
+ */
+export interface Drop { id: string; name: string; x: number; s: number; yaw: number }
 export const DROPS: Drop[] = [
-  { id: 'summit', name: 'Top village', note: 'Through the village, the forest and the town', x: 0, s: -6, yaw: 0 },
-  { id: 'back', name: 'Back side', note: 'Steep powder over the top', x: 0, s: -76, yaw: Math.PI },
-  { id: 'left', name: 'Left ridge', note: 'Into the left forest valley', x: -57, s: 240, yaw: -1.2 },
-  { id: 'right', name: 'Right ridge', note: 'Into the right forest valley', x: 57, s: 620, yaw: 1.2 },
-  { id: 'pipe', name: 'Halfpipe', note: 'Ride wall to wall', x: 0, s: 1135, yaw: 0 },
-  { id: 'town', name: 'Town', note: 'Lights and rails', x: 0, s: 1866, yaw: 0 },
+  { id: 'summit', name: 'Top village', x: 0, s: -6, yaw: 0 },
+  { id: 'back', name: 'Back side', x: 0, s: -76, yaw: Math.PI },
+  { id: 'left', name: 'Right side', x: -57, s: 240, yaw: -1.2 },
+  { id: 'right', name: 'Left side', x: 57, s: 620, yaw: 1.2 },
+  { id: 'pipe', name: 'Halfpipe', x: 0, s: 1135, yaw: 0 },
+  { id: 'town', name: 'Town', x: 0, s: 1866, yaw: 0 },
 ];
 
 /**

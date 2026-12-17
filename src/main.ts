@@ -4,7 +4,7 @@
 // walk on foot; rewind a few seconds) and slalom (gates against the clock, top to town).
 import * as THREE from 'three';
 import './style.css';
-import { DROPS, FINISH_S, HILL_L, START_S, TOWN_S0, baseHeight, features, hill, pipeAmt, PIPE, PIPE_HALF, type Drop } from './terrain';
+import { DROPS, FINISH_S, HILL_L, START_S, TOWN_S0, baseHeight, features, hill, pipeAmt, PIPE, PIPE_HALF } from './terrain';
 import { PostGrid, collide, collideBlocks, deepSnow, newRider, pipeLaunch, pitchBehind, stepRider, stepWalk, wrap, TUNE, type Post, type Rider, type RiderInput, type StepEvents } from './rider';
 import { FOREST, GATES, HOMES, HOME_MAP, LIFT_X, OBSTACLES, WILD_SOLID } from './course';
 import { buildWild } from './wildview';
@@ -16,7 +16,7 @@ import { Input } from './input';
 import { TRICK, crashProgress, describe, landingOdds, newTricks, pipeLanding, stepTricks, trickPose, trickRiderInput, type Grab, type TrickEvents, type TrickInput, type Tricks } from './tricks';
 import { Score, type ComboTrick } from './score';
 import { Rewind, blendRider, blendTricks, copyTricks } from './rewind';
-import { DropMap } from './dropmap';
+import { MountainMap, type Place } from './mountainmap';
 import { Chairlift, Gates, Tokens, liftTowers } from './props';
 import { HORIZON, LIP, SUN_DIR, buildArches, buildForest, buildKickers, buildLights, buildMountains, buildObstacles, buildPipe, buildSky, buildSnow, buildFarSnow } from './world';
 import { Town, townColliders, townPools } from './town';
@@ -219,7 +219,7 @@ $('menu').addEventListener('click', () => { rewindClear(); atmos.menu(); picker.
 $('restart').addEventListener('click', () => start());
 
 // ---- dropping in round the mountain, and getting off your skis ----
-function dropAt(d: Drop) {
+function dropAt(d: Place) {
   r = newRider(hill, d.x, -d.s);
   r.yaw = d.yaw; r.v = 2;
   js.grind = null; grindHud.hide();
@@ -229,27 +229,40 @@ function dropAt(d: Drop) {
   // the timed run only counts from the start gate
   timing = false; finished = false; runTime = 0; lastS = -r.z; lastX = r.x;
   camHeading = d.yaw;
-  camPos.set(r.x - Math.sin(d.yaw) * 7, r.y + 4, r.z + Math.cos(d.yaw) * 7);
+  // the camera comes down to you from high behind
+  camPos.set(r.x - Math.sin(d.yaw) * 22, r.y + 26, r.z + Math.cos(d.yaw) * 22);
   camLook.set(r.x, r.y, r.z);
-  $('drops').hidden = true; input.enabled = true; input.release();
+  mapClosed();
 }
-{
-  const list = $('drop-list');
-  for (const d of DROPS) {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'go alt';
-    b.innerHTML = `${d.name}<small>${d.note}</small>`;
-    b.addEventListener('click', () => dropAt(d));
-    list.appendChild(b);
+function mapClosed() { document.body.classList.remove('mapping'); input.enabled = true; input.release(); acc = 0; }
+/** Nothing solid, no house or drift, and no ramp within a couple of metres. */
+function openSnow(x: number, s: number): boolean {
+  if (Math.abs(park.height(x, -s) - baseHeight(x, -s)) > 0.15) return false;
+  for (const [i, j] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2], [0, 5], [0, -5]]) {
+    const t = newRider(slalomHill, x + i, -(s + j)), ev: StepEvents = { takeoff: false, land: 0, hit: 0 }, x0 = t.x, z0 = t.z;
+    bump(t, ev);
+    if (ev.hit || t.x !== x0 || t.z !== z0) return false;
   }
+  return true;
 }
-const dropMap = new DropMap($('drop-map') as HTMLCanvasElement, DROPS, dropAt);
+/** The open snow nearest a spot tapped on the map. */
+function openSpot(x: number, s: number): { x: number; s: number } {
+  for (let k = 0; k < 160; k++) {
+    const q = Math.sqrt(k) * 2.2, a = k * 2.4, px = x + Math.cos(a) * q, ps = s + Math.sin(a) * q;
+    if (openSnow(px, ps)) return { x: px, s: ps };
+  }
+  return DROPS[0];
+}
+const map = new MountainMap($('drops'), renderer, scene, {
+  sun, hemi: scene.children.find((o): o is THREE.HemisphereLight => o instanceof THREE.HemisphereLight)!, fog: scene.fog as THREE.Fog,
+  atmos, sky, mountains, free: openSpot, onDrop: dropAt, onClose: mapClosed,
+});
 $('drop').addEventListener('click', () => {
   if (!playing || rw) return;
-  input.enabled = false; input.release(); $('drops').hidden = false;
-  dropMap.draw({ x: r.x, s: -r.z });
+  input.enabled = false; input.release();
+  document.body.classList.add('mapping');
+  map.open({ x: r.x, s: -r.z });
 });
-$('drop-close').addEventListener('click', () => { $('drops').hidden = true; input.enabled = true; });
 function setFoot(on: boolean, stop = true) {
   onFoot = on;
   if (stop) { r.v = 0; r.yawRate = 0; r.brake = 0; }
@@ -309,7 +322,7 @@ const snapshot = (): Snap => ({
 });
 function rewindClear() { rewind.clear(); rideTime = 0; if (rw) { rw = null; document.body.classList.remove('rewinding'); } }
 function rewindStart() {
-  if (!playing || mode !== 'freestyle' || rw || rewind.size < 2 || !$('drops').hidden) return;
+  if (!playing || mode !== 'freestyle' || rw || rewind.size < 2 || map.active) return;
   rw = { head: rideTime, from: rideTime, held: true };
   input.enabled = false; input.release();
   footSwap = 0; js.grind = null; grindHud.hide();
@@ -810,6 +823,14 @@ function frame(now: number) {
   const dt = Math.min(1 / 30, (now - last) / 1000), gap = now - last, t0 = performance.now();
   last = now;
   clock += dt;
+  if (map.active) {
+    // the game waits while you look at the mountain
+    atmos.update(dt, null);
+    map.update(dt);
+    perf.frame(gap, performance.now() - t0);
+    requestAnimationFrame(frame);
+    return;
+  }
   if (playing && rw) rewindStep(dt);
   else if (playing) {
     input.air = r.air && !js.grind && !onFoot;

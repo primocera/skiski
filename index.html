@@ -56,17 +56,14 @@
   </div>
 </div>
 
-<div class="panel" id="drops" hidden>
-  <div class="card">
-    <h1>Drop <b>in</b></h1>
-    <p>Tap a dot on the map, or pick one.</p>
-    <div class="drop-body">
-      <div class="drop-map-box"><canvas id="drop-map" aria-label="Map of the mountain"></canvas></div>
-      <div class="drop-list" id="drop-list"></div>
-    </div>
-    <button class="go" id="drop-close" type="button">Back to riding</button>
-  </div>
+<div id="drops" hidden>
+  <div class="map-touch"></div>
+  <div class="map-pins"></div>
+  <p class="map-tip">Tap anywhere to drop in</p>
+  <button class="map-close" type="button">Close</button>
+  <div class="map-sides"></div>
 </div>
+<div id="map-flash"></div>
 
 <div class="panel" id="end" hidden>
   <div class="card">

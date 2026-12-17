@@ -4,7 +4,7 @@ import { DROPS, hill } from '../src/terrain';
 import { TUNE, deepSnow, newRider, walkPace, type StepEvents } from '../src/rider';
 import { TRICK, land, landingOdds, newTricks, stepTricks, trickRiderInput, type TrickInput } from '../src/tricks';
 import { windFrom } from '../src/input';
-import { mapPos } from '../src/dropmap';
+import { CLOUDS, Relief, Z_BACK, Z_FRONT, fromMap, surface, toMap } from '../src/mapshape';
 
 const H = 1 / 120;
 const idle = (): TrickInput => ({ x: 0, y: 0, grab: false, grabDir: 'mute', pivot: false });
@@ -89,16 +89,27 @@ group('walking', () => {
 });
 
 group('the drop map', () => {
-  test('every drop is on the map, top to bottom in order down the mountain, none on top of another', () => {
-    const ps = DROPS.map((d) => ({ d, ...mapPos(d.x, d.s) }));
-    for (const p of ps) {
-      expect(p.u).toBeGreaterThan(0); expect(p.u).toBeLessThan(1);
-      expect(p.v).toBeGreaterThan(0); expect(p.v).toBeLessThan(1);
+  test('a tap on the map finds the place it shows', () => {
+    for (const s of [-280, -150, -20, 60, 300, 700, 1200, 1700, 1900, 2060]) for (const x of [-120, -60, 0, 30, 110]) {
+      const [X, , Z] = toMap(x, s), p = fromMap(X, Z);
+      expect(Math.abs(p.x - x)).toBeLessThan(0.5); expect(Math.abs(p.s - s)).toBeLessThan(1);
     }
-    expect(mapPos(0, 0).v).toBeLessThan(mapPos(0, 500).v);
-    for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
-      // on a map about 150 by 340 pixels, dots at least 14 pixels apart
-      expect(Math.hypot((ps[i].u - ps[j].u) * 150, (ps[i].v - ps[j].v) * 340)).toBeGreaterThan(14);
-    }
+  });
+  test('it is a mountain: the village at the top, the town low at the front, the flanks falling into the clouds', () => {
+    const top = toMap(0, -70);
+    for (const d of DROPS) expect(toMap(d.x, d.s)[1]).toBeLessThanOrEqual(top[1] + 1);
+    expect(toMap(0, 1900)[1]).toBeGreaterThan(CLOUDS + 10);
+    for (const [X, Z] of [[600, 0], [-600, 0], [0, Z_FRONT - 230], [0, Z_BACK + 390], [420, -400], [-420, -400]]) expect(surface(X, Z)).toBeLessThan(CLOUDS);
+  });
+  test('a ray from above hits the snow, and one at the sky hits nothing', () => {
+    const R = new Relief(), [X, Y, Z] = toMap(40, 500), p = R.hit([X, Y + 600, Z], [0, -1, 0])!;
+    expect(Math.abs(p[1] - Y)).toBeLessThan(6);
+    expect(R.hit([X, Y + 600, Z], [0, 1, 0])).toBe(null);
+  });
+  test('the places are apart on it, and each side has its own', () => {
+    const P = DROPS.map((d) => toMap(d.x, d.s));
+    P.forEach((a, i) => P.forEach((b, j) => { if (i < j) expect(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])).toBeGreaterThan(45); }));
+    expect(DROPS.find((d) => d.name === 'Left side')!.x).toBeGreaterThan(50); // seen from the front
+    expect(DROPS.find((d) => d.name === 'Right side')!.x).toBeLessThan(-50);
   });
 });

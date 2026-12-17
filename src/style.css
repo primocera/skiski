@@ -116,11 +116,41 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
   pointer-events: auto; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line);
   background: rgba(18, 15, 38, 0.45); color: var(--ink); font: 700 15px/1 var(--font); cursor: pointer;
 }
-.drop-body { display: grid; grid-template-columns: 44% 1fr; gap: 10px; margin-top: 18px; }
-.drop-map-box { position: relative; min-height: 300px; border-radius: 16px; overflow: hidden; background: #3e3870; }
-.drop-map-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
-.drop-list { display: grid; gap: 8px; }
-.drop-list .go { margin: 0; padding: 10px 10px; border-radius: 16px; display: grid; gap: 4px; }
+
+/* The drop map: the mountain in 3D, the places on it as small flags, its four sides at the bottom. */
+#drops { position: fixed; inset: 0; overflow: hidden; }
+body.mapping #hud, body.mapping #hint { visibility: hidden; }
+.map-touch { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+.map-touch:active { cursor: grabbing; }
+.map-pins { position: absolute; inset: 0; pointer-events: none; }
+.pin {
+  position: absolute; left: 0; top: 0; padding: 0 12px var(--stem, 22px); border: 0; background: none; color: var(--ink);
+  font: 700 14px/34px var(--font); white-space: nowrap; cursor: pointer; pointer-events: auto; transition: opacity 0.2s; isolation: isolate;
+}
+.pin::before { content: ""; position: absolute; z-index: -1; inset: 0 0 var(--stem, 22px); border-radius: 17px; background: rgba(18, 15, 38, 0.72); border: 1px solid var(--line); }
+.pin::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 2px; height: var(--stem, 22px); margin-left: -1px; background: linear-gradient(var(--ink), var(--pink)); }
+.pin.me { color: #2a1020; pointer-events: none; }
+.pin.me::before { background: var(--gold); border-color: transparent; }
+.pin.me::after { background: var(--gold); }
+.pin.off { opacity: 0; pointer-events: none; }
+.map-tip {
+  position: absolute; left: max(16px, env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); margin: 0; padding: 0 16px; pointer-events: none;
+  border-radius: 22px; background: rgba(18, 15, 38, 0.45); border: 1px solid var(--line); font: 700 15px/42px var(--font);
+}
+.map-close {
+  position: absolute; top: calc(12px + env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); min-height: 44px; padding: 0 16px;
+  border-radius: 22px; border: 1px solid var(--line); background: rgba(18, 15, 38, 0.45); color: var(--ink); font: 700 15px/1 var(--font); cursor: pointer;
+}
+.map-sides {
+  position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; padding: 4px;
+  border-radius: 28px; background: rgba(18, 15, 38, 0.6); border: 1px solid var(--line);
+}
+.map-sides button { min-height: 44px; min-width: 72px; padding: 0 12px; border: 0; border-radius: 22px; background: none; color: var(--ink); font: 700 15px/1 var(--font); cursor: pointer; }
+.map-sides button[aria-pressed="true"] { background: var(--pink); color: #2a1020; }
+#drops.diving .map-tip, #drops.diving .map-close, #drops.diving .map-sides { opacity: 0; transition: opacity 0.2s; }
+#map-flash { position: fixed; inset: 0; background: #f1ecfb; opacity: 0; pointer-events: none; }
+#map-flash.on { animation: map-flash 0.45s ease-out; }
+@keyframes map-flash { from { opacity: 0.95; } to { opacity: 0; } }
 
 /* Rewind: bottom left, the screen tinted at the edges while it runs back. */
 #rewind {
