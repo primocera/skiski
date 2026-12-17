@@ -17,7 +17,7 @@ export const LIP = new THREE.MeshLambertMaterial({ color: '#ff8fb4' });
 
 export function buildSky(): THREE.Mesh {
   return new THREE.Mesh(
-    new THREE.SphereGeometry(800, 32, 16),
+    new THREE.SphereGeometry(680, 32, 16),
     new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
       uniforms: {
