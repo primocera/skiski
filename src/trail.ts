@@ -36,7 +36,7 @@ function place(): { firs: Round[]; cabins: OldHouse[] } {
       const corner = [-1, 1].flatMap((i) => [-1, 1].map((j) => ground(x + i * hx, s + j * hs)));
       // not dug in deep, and nothing in front of it as you come down the run
       if (Math.max(...corner) - y > 1.1 || hidden(x, s)) continue;
-      cabins.push({ x, s, hx, hs, wall, roof, side, y, low: Math.min(...corner), door, chimney: 1, look: rnd() * 0.6 });
+      cabins.push({ x, s, hx, hs, wall, roof, side, y, low: Math.min(...corner), door, chimney: 1, look: rnd() * 0.6, row: 0 });
       break search;
     }
   }

@@ -89,7 +89,7 @@ function startSquare(K: Kit): void {
     const hh = t.h * 0.48;
     solid.put(new THREE.ConeGeometry(t.r * 1.35 * (1 - i * 0.24), hh, 8), GREEN, t.x, y + 0.9 + i * t.h * 0.235 + hh / 2, z);
   }
-  bulbs.spiral(t.x, y + 1.2, z, t.r * 1.42, t.h - 1.2, 150, 8, { colors: MULTI, kind: TWINKLE });
+  bulbs.spiral(t.x, y + 1.2, z, t.r * 1.42, t.h - 1.2, 130, 8, { colors: MULTI, kind: TWINKLE });
   const star = new THREE.OctahedronGeometry(0.5, 0);
   star.scale(1, 1.3, 0.4);
   glow.put(star, '#ffd34a', t.x, y + t.h + 0.6, z);
@@ -112,7 +112,7 @@ function masts(kit: (s: number) => Kit): void {
   }
   VMAP.strings.forEach((l, i) => {
     const sc = l.across ? { colors: i % 2 ? [WARM] : MULTI, kind: i % 2 ? TWINKLE : CHASE } : { colors: [WARM], kind: TWINKLE };
-    kit((l.a[2] + l.b[2]) / 2).bulbs.line(V(l.a[0], l.a[1], -l.a[2]), V(l.b[0], l.b[1], -l.b[2]), l.across ? 0.65 : 0.9, sc, l.sag);
+    kit((l.a[2] + l.b[2]) / 2).bulbs.line(V(l.a[0], l.a[1], -l.a[2]), V(l.b[0], l.b[1], -l.b[2]), l.across ? 0.8 : 1, sc, l.sag);
   });
 }
 
@@ -206,7 +206,7 @@ export class Village {
     const rnd = seeded(1899);
     const kits = [newKit(rnd), newKit(rnd), newKit(rnd)];
     const kit = (s: number) => kits[CUTS.filter((c) => s > c).length];
-    for (const h of VMAP.houses) oldHouse(kit(h.s), h);
+    for (const h of VMAP.houses) oldHouse(kit(h.s), h, h.row === 0);
     chapel(kit(CHAPEL.s));
     topStation(kit(LIFT_TOP.s));
     startSquare(kit(0));
