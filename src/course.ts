@@ -1,6 +1,6 @@
 // What sits on the course: trees and rocks you can hit, snowflakes to collect (freestyle),
 // and gates (slalom). Plain data, no three.js. Placed with a fixed seed, so the course is the same every run.
-import { BACK, DROPS, HILL_L, KICKERS, PIPE, PIPE_HALF, TOWN_S0, TOWN_S1, baseHeight, hill } from './terrain';
+import { BACK, DROPS, HILL_L, KICKERS, PIPE, PIPE_HALF, TOWN_S0, TOWN_S1, WORLD_X, baseHeight, hill, ridgeSwing } from './terrain';
 import { newRider, stepRider, type StepEvents } from './rider';
 import { HITS, LAKE, inHit, type Hit } from './wild';
 
@@ -48,7 +48,7 @@ function buildTokens(): Token[] {
   // a snake through the lower glades
   for (let s = 1525; s <= 1690; s += 7) t.push({ x: 14 * Math.sin((s - 1525) / 16), s, up: 0.9 });
   // down both forest valleys, and down the back side
-  for (let s = 300; s <= 1700; s += 45) { t.push({ x: -215 + 12 * Math.sin(s / 70), s, up: 0.9 }); t.push({ x: 215 + 12 * Math.sin(s / 80 + 1), s: s + 20, up: 0.9 }); }
+  for (let s = 300; s <= 1700; s += 45) { t.push({ x: -135 + 6 * Math.sin(s / 70), s, up: 0.9 }); t.push({ x: 135 + 6 * Math.sin(s / 80 + 1), s: s + 20, up: 0.9 }); }
   for (let s = -95; s >= -230; s -= 9) t.push({ x: 16 * Math.sin((-95 - s) / 14), s, up: 0.9 });
   // along the town street
   for (let s = 1872; s <= 1940; s += 8) t.push({ x: 0, s, up: 0.9 });
@@ -123,9 +123,9 @@ function buildGates(): Gate[] {
 
 /** The flight of a rider who meets a hit at speed v, heading `turn` radians off straight across it, down the hill. */
 export function hitFlight(f: Hit, v: number, turn = 0, at = 0.5): { path: { x: number; s: number; up: number }[]; land: number; after: number } {
-  const ridge = (f.kind === 'lip' || f.kind === 'cornice') && Math.abs(f.x) > 80;
+  const ridge = (f.kind === 'lip' || f.kind === 'cornice') && Math.abs(f.x) > 50;
   // from the ridge crest (riding along it and turning off), else from a little before the take-off
-  const u0 = ridge ? -(Math.abs(f.x) - 84) : -f.up - 10, w = f.len * at;
+  const u0 = ridge ? -(Math.abs(f.x) - 55) : -f.up - 10, w = f.len * at;
   const r = newRider(hill, f.x + f.dx * w + f.nx * u0, -(f.s + f.ds * w + f.ns * u0));
   // turned towards the way the snow falls along the line (down the front face is +s, on the back side -s)
   const down = Math.abs(f.ns) > 0.5 ? 0 : f.s < -60 ? -1 : 1;
@@ -177,28 +177,49 @@ export const GATES = buildGates();
 // ---- the forest: all over the mountain, off the groomed middle, with glades; every tree is solid ----
 export const LIFT_X = -50;
 
+/** A way through the trees beside the run, every 110 m or so on each side. */
+const glade = (x: number, s: number) => Math.sin(s * 0.057 + (x < 0 ? 0 : 2.6) + Math.abs(x) * 0.02) > 0.8;
+
+/** How far (x, s) is from the slalom line, straight from gate to gate. */
+export function gateDist(x: number, s: number): number {
+  let best = Infinity;
+  for (let i = 0; i < GATES.length; i++) {
+    const a = GATES[i], b = GATES[Math.min(i + 1, GATES.length - 1)];
+    if (Math.max(a.s, b.s) < s - 12 || a.s > s + 12) continue;
+    const dx = b.x - a.x, ds = b.s - a.s, l = dx * dx + ds * ds;
+    const t = l ? Math.min(1, Math.max(0, ((x - a.x) * dx + (s - a.s) * ds) / l)) : 0;
+    best = Math.min(best, Math.hypot(a.x + dx * t - x, a.s + ds * t - s), Math.abs(x - a.x) < a.w ? Math.abs(s - a.s) + Math.max(0, Math.abs(x - a.x) - a.w / 2) : Infinity);
+  }
+  return best;
+}
+/** Too near the slalom line or a park obstacle for a tree. */
+const offLimits = (x: number, s: number) =>
+  gateDist(x, s) < 4 || OBSTACLES.some((o) => Math.abs(o.s - s) < 5 && Math.hypot(o.x - x, o.s - s) < 5);
+
 function buildForest(): Obstacle[] {
   const rnd = seeded(99);
   const out: Obstacle[] = [];
   const near = (x: number, s: number, d: number) => BASE_TOKENS.some((t) => Math.abs(t.s - s) < d && Math.hypot(t.x - x, t.s - s) < d);
-  const sm = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
   const STEP = 6.5;
-  for (let s = -BACK + 12; s < HILL_L - 10; s += STEP) for (let x0 = -292; x0 <= 292; x0 += STEP) {
+  for (let s = -BACK + 12; s < HILL_L - 10; s += STEP) for (let x0 = 8 - WORLD_X; x0 <= WORLD_X - 8; x0 += STEP) {
     const x = x0 + rnd(-2.6, 2.6), ss = s + rnd(-2.6, 2.6), a = Math.abs(x);
     // clumps and clearings
     const clump = 0.5 + 0.5 * Math.sin(x * 0.05 + ss * 0.031) * Math.sin(ss * 0.021 - x * 0.043);
     let d: number;
+    const b = a - ridgeSwing(ss);                              // the ridges swing out at the town
     if (ss > TOWN_S0 - 25 && a < 75) d = 0;                    // the town has its own
-    else if (ss < -40) d = a < 45 ? 0.05 * clump : 0.35 * clump; // the back side: open powder up the middle
-    else if (a < 38) d = 0;                                     // the groomed park
-    else if (a < 70) d = 0.18 * sm(38, 60, a) * clump;          // thin trees at the edge of the run
-    else if (a < 98) d = 0.3 * clump;                           // the ridges
-    else if (a < 195) d = 0.5 * clump + 0.06;                   // the steep forest faces
-    else if (a < 250) d = 0.3 * clump;                          // the valley floors
-    else d = 0.32;                                              // the walls
-    if (Math.abs(x - LIFT_X) < 6 && ss > -30) d = 0;
+    else if (ss > -46 && ss < 256) d = a < 49 ? 0 : 0.25 * clump; // the top village, a thin wood behind it
+    else if (ss < -40) d = a < 34 ? 0.05 * clump : 0.35 * clump; // the back side: open powder up the middle
+    else if (a < 22.5) d = a > 15.5 && a < 17.5 && !inClear(ss) ? 0.12 : 0; // the run, with a few loose trees at its edge
+    else if (ss > 1080 && ss < 1400 && a < 38) d = 0;           // the slalom goes round the halfpipe
+    else if (b < 48) d = glade(x, ss) ? 0.06 : 0.6 + 0.35 * clump; // deep forest right beside the run, with glades to dive into
+    else if (b < 66) d = glade(x, ss) ? 0.06 : 0.45 * clump;    // the ridges
+    else if (b < 120) d = 0.42 * clump + 0.06;                  // the steep forest faces
+    else if (b < 150) d = 0.25 * clump;                         // the valley floors
+    else d = 0.28;                                              // the walls
+    if (Math.abs(x - LIFT_X) < 4.5 && ss > -30) d = 0;
     if (rnd() >= d) continue;
-    if (DROPS.some((p) => Math.hypot(p.x - x, p.s - ss) < 14) || near(x, ss, 3)) continue;
+    if (DROPS.some((p) => Math.hypot(p.x - x, p.s - ss) < 14) || near(x, ss, 3) || (a < 42 && offLimits(x, ss))) continue;
     const h = rnd(3.6, 8.5);
     out.push({ x, s: ss, r: 0.32 + h * 0.07, h, kind: 'tree' });
   }
@@ -208,11 +229,11 @@ function buildForest(): Obstacle[] {
 function buildBoulders(): Obstacle[] {
   const rnd = seeded(4242);
   const out: Obstacle[] = [];
-  for (let tries = 0; out.length < 110 && tries < 8000; tries++) {
-    const side = rnd() < 0.5 ? -1 : 1, x = side * rnd(60, 285), s = rnd(-320, 1840), a = Math.abs(x);
+  for (let tries = 0; out.length < 80 && tries < 8000; tries++) {
+    const side = rnd() < 0.5 ? -1 : 1, x = side * rnd(50, 176), s = rnd(-320, 1840), a = Math.abs(x);
     const r = rnd(0.7, 1.9), h = r * rnd(0.9, 1.4);
-    if (s > TOWN_S0 - 40 && a < 90) continue;
-    if (s < -60 && a < 64) continue;
+    if (s > 1760 && a < 110) continue;
+    if (Math.abs(x - LIFT_X) < 5) continue;
     if (DROPS.some((p) => Math.hypot(p.x - x, p.s - s) < 25) || inHit(x, s, 4)) continue;
     if (TOKENS.some((k) => Math.abs(k.s - s) < 7 && Math.hypot(k.x - x, k.s - s) < 7)) continue;
     if (out.some((o) => Math.hypot(o.x - x, o.s - s) < 14)) continue;

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { DROPS, baseHeight, hill } from '../src/terrain';
+import { DROPS, WORLD_X, baseHeight, hill } from '../src/terrain';
 import { newRider, stepRider, wrap, type StepEvents } from '../src/rider';
 import { HITS, LAKE, inHit, reach, type Hit } from '../src/wild';
-import { BOULDERS, FOREST, TOKENS, WILD_SOLID, hitFlight } from '../src/course';
+import { BOULDERS, FOREST, GATES, TOKENS, WILD_SOLID, gateDist, hitFlight } from '../src/course';
 
 const H = 1 / 120;
 
@@ -58,7 +58,7 @@ describe('the wild', () => {
     expect(HITS.length).toBeGreaterThan(40);
     for (const f of HITS) {
       // the back side's open middle may hold hits; the front face's park and its edges never do
-      if (f.s0 > -40) expect(Math.min(Math.abs(f.x0), Math.abs(f.x1))).toBeGreaterThan(60);
+      if (f.s0 > -40) expect(Math.min(Math.abs(f.x0), Math.abs(f.x1))).toBeGreaterThan(48);
       // and no drop point sits on one
       for (const d of DROPS) expect(inHit(d.x, d.s, 6)).toBe(false);
       expect(reach(f)[1]).toBeGreaterThan(0);
@@ -83,7 +83,7 @@ describe('the wild', () => {
   });
 
   test('left ridge: down the cliff band into the valley, over the knolls and rollers', () => {
-    const r = rideLine('left', [[-112, 286], [-150, 320], [-205, 380], [-208, 430], [-206, 600], [-208, 700], [-208, 820], [-208, 900]], 60, 900);
+    const r = rideLine('left', [[-75, 290], [-100, 330], [-130, 385], [-134, 430], [-134, 600], [-134, 700], [-134, 820], [-134, 900]], 60, 900);
     expect(r.s).toBeGreaterThan(900);
     expect(r.slowest).toBeGreaterThan(4);
     expect(r.worst).toBeLessThan(12);
@@ -92,7 +92,7 @@ describe('the wild', () => {
   });
 
   test('right ridge: off the cliff band and down the right valley', () => {
-    const r = rideLine('right', [[112, 650], [150, 690], [205, 740], [210, 760], [208, 930], [208, 1210], [208, 1300]], 60, 1300);
+    const r = rideLine('right', [[76, 664], [100, 700], [130, 745], [134, 760], [134, 930], [134, 1210], [134, 1300]], 60, 1300);
     expect(r.s).toBeGreaterThan(1300);
     expect(r.slowest).toBeGreaterThan(4);
     expect(r.worst).toBeLessThan(12);
@@ -101,7 +101,7 @@ describe('the wild', () => {
   });
 
   test('back side: across to the cliff band, then down over the knoll to the lake', () => {
-    const r = rideLine('back', [[36, -96], [36, -140], [10, -200], [0, -240]], 40, -250);
+    const r = rideLine('back', [[28, -92], [28, -140], [10, -200], [0, -240]], 40, -250);
     expect(r.s).toBeLessThan(-250);
     expect(r.slowest).toBeGreaterThan(4);
     expect(r.worst).toBeLessThan(12);
@@ -146,7 +146,7 @@ describe('the wild', () => {
   }, 60000);
 
   test('flakes ride the lines: over the hits, clear of trees and boulders', () => {
-    const wild = TOKENS.filter((t) => Math.abs(t.x) > 60 || t.s < -60).filter((t) => hitAt(t.x, t.s) || Math.hypot(t.x - LAKE.x, t.s - LAKE.s) < LAKE.R);
+    const wild = TOKENS.filter((t) => Math.abs(t.x) > 48 || t.s < -60).filter((t) => hitAt(t.x, t.s) || Math.hypot(t.x - LAKE.x, t.s - LAKE.s) < LAKE.R);
     expect(wild.length).toBeGreaterThan(80);
     for (const t of wild) {
       for (const o of FOREST) if (Math.abs(o.s - t.s) < 3) expect(Math.hypot(o.x - t.x, o.s - t.s), `tree by flake ${t.x} ${t.s}`).toBeGreaterThan(2.5);
@@ -155,12 +155,55 @@ describe('the wild', () => {
   });
 
   test('boulders stay out in the wild, off the hits and clear of the drop points', () => {
-    expect(BOULDERS.length).toBeGreaterThan(80);
+    expect(BOULDERS.length).toBeGreaterThan(50);
     expect(WILD_SOLID.length).toBe(BOULDERS.length + 1);
     for (const b of BOULDERS) {
-      expect(Math.abs(b.x)).toBeGreaterThan(59);
+      expect(Math.abs(b.x)).toBeGreaterThan(49);
       expect(inHit(b.x, b.s)).toBe(false);
       for (const d of DROPS) expect(Math.hypot(b.x - d.x, b.s - d.s)).toBeGreaterThan(20);
     }
   });
+});
+
+describe('the forest', () => {
+  test('the straight run and the slalom line are clear of trees', () => {
+    for (const o of FOREST) {
+      if (o.s < -40) continue; // the back side
+      expect(Math.abs(o.x) - o.r, `tree in the run at ${o.x} ${o.s}`).toBeGreaterThan(12);
+      expect(gateDist(o.x, o.s) - o.r, `tree on the slalom line at ${o.x} ${o.s}`).toBeGreaterThan(2);
+      for (const g of GATES) if (Math.abs(g.s - o.s) < 3) expect(Math.abs(g.x - o.x)).toBeGreaterThan(g.w / 2 + 1);
+    }
+  });
+
+  test('room for the top village, deep forest close to the run below it, and not too many trees in all', () => {
+    expect(FOREST.filter((o) => o.s > -40 && o.s < 250 && Math.abs(o.x) < 48).length).toBe(0);
+    for (const side of [-1, 1]) for (let s = 270; s < 1070; s += 100)
+      expect(FOREST.filter((o) => o.x * side > 22 && o.x * side < 46 && o.s >= s && o.s < s + 100).length, `${side} ${s}`).toBeGreaterThan(12);
+    expect(FOREST.length).toBeLessThanOrEqual(6600);
+  });
+
+  test('nothing locks you in: from the run you ride out through the trees and over the ridge on both sides', () => {
+    for (const side of [-1, 1]) for (const s0 of [300, 650, 1000, 1550]) {
+      const r = newRider(hill, side * 20, -s0);
+      r.yaw = side * 0.95; r.v = 16;
+      let out = 0;
+      for (let i = 0; i < 14 / H && out < 80; i++) {
+        stepRider(r, { steer: 0, brake: 0, jump: false }, hill, H, { takeoff: false, land: 0, hit: 0 });
+        out = Math.max(out, r.x * side);
+      }
+      expect(out, `${side} ${s0}`).toBeGreaterThan(80);
+    }
+  });
+
+  test('no pits anywhere on the mountain above the town', () => {
+    for (let s = -255; s < 1850; s += 5) for (let x = 5 - WORLD_X; x < WORLD_X - 5; x += 5) {
+      const y = baseHeight(x, -s);
+      let low = true;
+      for (const d of [4, 10, 20]) for (let k = 0; k < 8 && low; k++) {
+        const a = (k * Math.PI) / 4;
+        if (Math.abs(x + Math.cos(a) * d) < WORLD_X && baseHeight(x + Math.cos(a) * d, -(s + Math.sin(a) * d)) < y) low = false;
+      }
+      expect(low, `pit at ${x} ${s}`).toBe(false);
+    }
+  }, 60000);
 });

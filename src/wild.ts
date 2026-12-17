@@ -71,11 +71,11 @@ function pillows(x: number, s: number, hx: number, hs: number, n: number, gap: n
   };
 }
 
-// the ridge crest is at |x| = 85, its outer side falls steeply to 98; the forest faces fall from 95 to 190,
-// steepest round 140; the valley floors are 190..250 across
+// the ridge crest is at |x| = 56, its outer side falls steeply to 66; the forest faces fall from 64 to 120,
+// steepest round 92; the valley floors are 120..150 across
 /** The ridge and the top of the forest face across the mountain, as in terrain.ts across(). */
 function crossAt(a: number): number {
-  return (a > 72 && a < 98 ? 6 * Math.sin((Math.PI * (a - 72)) / 26) ** 2 : 0) - 55 * S((a - 95) / 95);
+  return (a > 46 && a < 66 ? 4.5 * Math.sin((Math.PI * (a - 46)) / 20) ** 2 : 0) - 32 * S((a - 64) / 56);
 }
 /**
  * Below a ridge lip at aLip: the snow D under the lip runs straight down to the face at aEnd, so the flatter
@@ -87,11 +87,11 @@ function ridgeFill(aLip: number, D: number, aEnd: number): Float32Array {
   for (let i = 0; i < n; i++) f[i] = top - g * (i / 2) - crossAt(aLip + i / 2);
   return f;
 }
-const LIP = { H: 0.6, up: 4, D: 1.0, drop: 2.5, taper: 8, fill: ridgeFill(87, 1.0, 128) };
-const CORNICE = { H: 1.0, up: 6, D: 2.0, drop: 3, taper: 9, fill: ridgeFill(88, 2.0, 130) };
+const LIP = { H: 0.6, up: 4, D: 1.0, drop: 2.5, taper: 8, fill: ridgeFill(58, 1.0, 86) };
+const CORNICE = { H: 1.0, up: 6, D: 2.0, drop: 3, taper: 9, fill: ridgeFill(59, 2.0, 88) };
 const BACK_CORNICE = { H: 1.0, up: 6, D: 3, drop: 3.5, A: 4, apron: 20, rec: 14, out: 36, taper: 9 };
 // (a cliff high on the face, so long airs off it land where the face is steepest)
-const CLIFF = { H: 0.15, up: 3, D: 4, drop: 2.5, A: 3, apron: 22, rec: 22, out: 30, taper: 12 };
+const CLIFF = { H: 0.15, up: 3, D: 3, drop: 2.5, A: 1.8, apron: 16, rec: 16, out: 26, taper: 12 };
 const KNOLL = { H: 1.5, up: 10, D: 1.2, drop: 10, out: 30, taper: 9 };
 const ROLLERS = { H: 0.9, drop: 22, out: 110, taper: 14 };
 
@@ -101,37 +101,37 @@ function build(): Hit[] {
     // wind lips and cornices along the outer edge of each ridge (u is outwards)
     const lips = side < 0 ? [[130, 175], [300, 345], [470, 515], [760, 800], [1010, 1055], [1300, 1340], [1560, 1605]]
       : [[170, 215], [380, 425], [520, 560], [870, 915], [1120, 1160], [1400, 1445], [1640, 1680]];
-    for (const [a, b] of lips) h.push(line('lip', side * 87, a, side * 87, b, side, 0, LIP));
+    for (const [a, b] of lips) h.push(line('lip', side * 58, a, side * 58, b, side, 0, LIP));
     const cornices = side < 0 ? [[560, 610], [1150, 1200]] : [[255, 305], [980, 1030]];
-    for (const [a, b] of cornices) h.push(line('cornice', side * 88, a, side * 88, b, side, 0, CORNICE));
+    for (const [a, b] of cornices) h.push(line('cornice', side * 59, a, side * 59, b, side, 0, CORNICE));
     // cliff bands across the forest faces, a little slanted
-    const cliffs = side < 0 ? [[108, 262, 114, 330, 4], [110, 880, 115, 950, 4], [108, 1400, 112, 1465, 4]]
-      : [[108, 628, 114, 698, 4], [108, 1050, 113, 1118, 4], [108, 1500, 112, 1560, 4]];
-    for (const [a0, s0, a1, s1, D] of cliffs) h.push(line('cliff', side * a0, s0, side * a1, s1, side, 0, { ...CLIFF, D }));
+    const cliffs = side < 0 ? [[73, 262, 77, 330], [74, 880, 78, 950], [73, 1400, 77, 1465]]
+      : [[73, 628, 77, 698], [73, 1050, 77, 1118], [73, 1500, 76, 1560]];
+    for (const [a0, s0, a1, s1] of cliffs) h.push(line('cliff', side * a0, s0, side * a1, s1, side, 0, CLIFF));
     // pillow lines down the forest faces
-    if (side < 0) { h.push(pillows(-106, 392, -0.92, 0.4, 9, 11, 5, 0.9)); h.push(pillows(-108, 1000, -0.9, 0.45, 8, 11, 5, 0.9)); }
-    else { h.push(pillows(106, 800, 0.92, 0.4, 9, 11, 5, 0.9)); h.push(pillows(108, 1250, 0.9, 0.45, 8, 11, 5, 0.9)); }
+    if (side < 0) { h.push(pillows(-72, 392, -0.5, 0.87, 9, 11, 5, 0.9)); h.push(pillows(-72, 1000, -0.55, 0.84, 8, 11, 5, 0.9)); }
+    else { h.push(pillows(72, 800, 0.5, 0.87, 9, 11, 5, 0.9)); h.push(pillows(72, 1250, 0.55, 0.84, 8, 11, 5, 0.9)); }
     // knolls (natural kickers) and rollers across the valley floors (u is down the hill)
     const knolls = side < 0 ? [430, 600, 820, 1330, 1520] : [760, 930, 1210, 1470, 1600];
-    for (const k of knolls) h.push(line('knoll', side * 176, k, side * 244, k, 0, 1, KNOLL));
+    for (const k of knolls) h.push(line('knoll', side * 114, k, side * 154, k, 0, 1, KNOLL));
     const roll = side < 0 ? 650 : 1300;
-    h.push(line('rollers', side * 176, roll, side * 244, roll, 0, 1, ROLLERS));
+    h.push(line('rollers', side * 114, roll, side * 154, roll, 0, 1, ROLLERS));
     // a spine down the middle of the valley: ride up and over it, or along it
     const sp = side < 0 ? [1150, 1270] : [1660, 1760];
-    h.push(line('spine', side * 218, sp[0], side * 218, sp[1], side, 0, { H: 3, up: 8, taper: 24 }));
+    h.push(line('spine', side * 135, sp[0], side * 135, sp[1], side, 0, { H: 3, up: 8, taper: 24 }));
   }
   // the back side: downhill is -s
   // a cornice along the summit each side of the drop point
-  h.push(line('cornice', 14, -71, 62, -71, 0, -1, BACK_CORNICE));
-  h.push(line('cornice', -62, -71, -14, -71, 0, -1, BACK_CORNICE));
+  h.push(line('cornice', 12, -71, 44, -71, 0, -1, BACK_CORNICE));
+  h.push(line('cornice', -44, -71, -12, -71, 0, -1, BACK_CORNICE));
   // a cliff band to the right, pillows to the left
-  h.push(line('cliff', 18, -104, 56, -114, 0, -1, { ...CLIFF, D: 4.5 }));
-  h.push(pillows(-32, -100, 0.08, -1, 9, 11, 5, 0.9));
+  h.push(line('cliff', 12, -104, 44, -112, 0, -1, { ...CLIFF, D: 4.5 }));
+  h.push(pillows(-27, -100, 0.08, -1, 9, 11, 5, 0.9));
   // wind lips on the back ridges
-  h.push(line('lip', -87, -200, -87, -150, -1, 0, LIP));
-  h.push(line('lip', 87, -180, 87, -130, 1, 0, LIP));
+  h.push(line('lip', -58, -200, -58, -150, -1, 0, LIP));
+  h.push(line('lip', 58, -180, 58, -130, 1, 0, LIP));
   // a knoll where the back face runs out into the basin
-  h.push(line('knoll', -42, -226, 42, -226, 0, -1, { ...KNOLL, H: 1.1, D: 1.0, taper: 10 }));
+  h.push(line('knoll', -38, -226, 38, -226, 0, -1, { ...KNOLL, H: 1.1, D: 1.0, taper: 10 }));
   return h;
 }
 

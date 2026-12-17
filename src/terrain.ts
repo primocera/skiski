@@ -11,7 +11,7 @@ export const BEHIND = 40;
 /** The mountain goes on behind the start: over the summit and down the back side. */
 export const BACK = 340;
 /** How far the mountain reaches to each side (high walls at the edge). */
-export const WORLD_X = 300;
+export const WORLD_X = 185;
 /** Where the timed run starts and ends (the finish is the gate into the town). */
 export const START_S = 8;
 export const FINISH_S = 1880;
@@ -157,8 +157,8 @@ export interface Drop { id: string; name: string; note: string; x: number; s: nu
 export const DROPS: Drop[] = [
   { id: 'summit', name: 'Summit', note: 'The park run, top to town', x: 0, s: -6, yaw: 0 },
   { id: 'back', name: 'Back side', note: 'Steep powder over the top', x: 0, s: -76, yaw: Math.PI },
-  { id: 'left', name: 'Left ridge', note: 'Into the left forest valley', x: -86, s: 240, yaw: -1.2 },
-  { id: 'right', name: 'Right ridge', note: 'Into the right forest valley', x: 86, s: 620, yaw: 1.2 },
+  { id: 'left', name: 'Left ridge', note: 'Into the left forest valley', x: -57, s: 240, yaw: -1.2 },
+  { id: 'right', name: 'Right ridge', note: 'Into the right forest valley', x: 57, s: 620, yaw: 1.2 },
   { id: 'pipe', name: 'Halfpipe', note: 'Ride wall to wall', x: 0, s: 1135, yaw: 0 },
   { id: 'town', name: 'Town', note: 'Lights and rails', x: 0, s: 1866, yaw: 0 },
 ];
@@ -167,14 +167,18 @@ export const DROPS: Drop[] = [
  * Across the mountain: a wide open face in the middle (a gentle bowl), a ridge each side, steep
  * forest faces down into a valley on each side, and high walls at the very edge.
  */
-function across(a: number, town: number): number {
-  let y = 0.0006 * Math.min(a, 70) ** 2 * (1 - 0.8 * town);
-  if (a > 72 && a < 98) y += 6 * Math.sin((Math.PI * (a - 72)) / 26) ** 2;
-  y -= 55 * smooth(95, 190, a);
-  if (a > 200) y += 0.003 * (a - 200) ** 2;
-  if (a > 250) y += 0.035 * (a - 250) ** 2;
+function across(a: number, town: number, s: number): number {
+  let y = 0.0006 * Math.min(a, 45) ** 2 * (1 - 0.8 * town);
+  const b = a - ridgeSwing(s);
+  if (b > 46 && b < 66) y += 4.5 * Math.sin((Math.PI * (b - 46)) / 20) ** 2;
+  y -= 32 * smooth(64, 120, b);
+  if (b > 126) y += 0.004 * (b - 126) ** 2;
+  if (b > 150) y += 0.035 * (b - 150) ** 2;
   return y;
 }
+
+/** The ridges and all outside them swing this far outwards at the town, to give it room. */
+export function ridgeSwing(s: number): number { return 26 * smooth(1770, 1850, s); }
 
 /** The snow without kickers. */
 export function baseHeight(x: number, z: number): number {
@@ -186,8 +190,8 @@ export function baseHeight(x: number, z: number): number {
   // gentle rolls across the slope (none in the pipe or the town streets), bigger lumps out in the wild
   const calm = (1 - (a < 14 ? pipe : 0)) * (1 - 0.85 * town);
   y += calm * (0.22 * Math.sin(x * 0.35 + s * 0.05) + 0.15 * Math.sin(x * 0.11 - s * 0.031));
-  y += smooth(40, 90, a) * (1.6 * Math.sin(x * 0.045 + s * 0.021) * Math.sin(s * 0.013 - x * 0.02) + 0.6 * Math.sin(x * 0.13 + s * 0.09));
-  y += across(a, town);
+  y += smooth(40, 70, a) * (1.6 * Math.sin(x * 0.045 + s * 0.021) * Math.sin(s * 0.013 - x * 0.02) + 0.6 * Math.sin(x * 0.13 + s * 0.09));
+  y += across(a, town, s);
   // rollers, for natural little airs
   if (s > 185 && s < 245) y += 0.8 * Math.sin((2 * Math.PI * (s - 185)) / 20) * Math.sin((Math.PI * (s - 185)) / 60);
   // whoops: short, quick bumps to pump through

@@ -42,7 +42,8 @@ function strips(hits: Hit[], us: number[], point: (f: Hit, v: number, k: number,
     const m = us.length;
     for (let j = 0; j < n; j++) for (let k = 0; k < m - 1; k++) {
       const a = base + j * m + k, b = a + 1, c = a + m, d = c + 1;
-      idx.push(a, c, b, b, c, d);
+      // the front faces up, whichever side of the line is downhill
+      if (f.nx * f.ds - f.dx * f.ns < 0) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c);
     }
   }
   const geo = new THREE.BufferGeometry();
