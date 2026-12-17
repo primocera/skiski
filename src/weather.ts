@@ -38,7 +38,7 @@ export const NEXT: Record<WeatherKind, WeatherKind[]> = {
 
 export const HOLD_MIN = 20, HOLD_MAX = 40; // seconds a state stays
 export const SHIFT = 9;                    // seconds to blend into the next one
-export const NIGHT_CHANCE = 1 / 3;
+export const NIGHT_CHANCE = 1 / 2;
 
 export type Rng = () => number;
 const pick = <T>(a: T[], rng: Rng) => a[Math.min(a.length - 1, Math.floor(rng() * a.length))];

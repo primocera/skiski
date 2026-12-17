@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { baseHeight } from './terrain';
 import { patchSnowGlow } from './night';
+import type { OldHouse } from './villagemap';
 
 export const PLASTER = ['#efe4cc', '#e6cfa8', '#d8a878', '#c97b68', '#f4efe6'];
 export const WOOD = ['#6e4529', '#5b3720', '#7d5233'];
@@ -202,6 +203,82 @@ export function scheme(rnd: () => number): Scheme {
   if (r < 0.42) return { colors: [WARM], kind: TWINKLE };
   if (r < 0.8) return { colors: MULTI, kind: rnd() < 0.5 ? CHASE : TWINKLE };
   return { colors: [MULTI[Math.floor(rnd() * 4)]], kind: STEADY };
+}
+
+/** A market stall: a wooden booth with a snowy roof, a striped valance, warm light inside. Its front faces away from `side`. */
+export function stall(K: Kit, st: Rect & { side: number }, i: number): void {
+  const { solid, fine, glow, bulbs } = K;
+  const f = -st.side, y = floorOf(st), z = -st.s, hx = st.hx, hs = st.hs, wood = WOOD[i % WOOD.length];
+  solid.box(0.12, 2.4, hs * 2, wood, st.x - f * (hx - 0.06), y + 1.1, z);
+  for (const sz of [-1, 1]) solid.box(hx * 2, 2.4, 0.1, wood, st.x, y + 1.1, z + sz * (hs - 0.05));
+  solid.box(0.55, 1.05, hs * 2 - 0.2, DARK, st.x + f * (hx - 0.3), y + 0.5, z);
+  for (let k = 0; k < 3; k++) fine.box(0.3, 0.25, 0.4, MULTI[(i + k) % MULTI.length], st.x + f * (hx - 0.3), y + 1.17, z + (k - 1) * 0.75);
+  for (const sd of [-1, 1]) slope(solid, SNOW, st.x, y + 2.3, z, hx + 0.4, 0.9, hs * 2 + 0.4, 0.22, sd, 0.1, true);
+  solid.box(0.06, 0.35, hs * 2 + 0.3, i % 2 ? RED : '#2f7a4a', st.x + f * (hx + 0.4), y + 2.15, z);
+  glow.plane(hs * 1.6, 1.0, '#ffb45a', st.x - f * (hx - 0.14), y + 1.75, z, f > 0 ? Math.PI / 2 : -Math.PI / 2, 0);
+  const front = st.x + f * (hx + 0.45);
+  bulbs.line(V(front, y + 1.95, z - hs - 0.1), V(front, y + 1.95, z + hs + 0.1), 0.3, { colors: i % 3 ? [WARM] : MULTI, kind: TWINKLE }, 0.15);
+}
+
+/** Lights along an arch's banner and up its posts (the arches are built in world.ts: 7 m up, posts at +-half). */
+export function archLights(K: Kit, s: number, half: number, gap = 0.36): void {
+  const z = -s, top = Math.max(ground(-half, s), ground(half, s)) + 7;
+  for (const sz of [-1, 1]) for (const dy of [-0.68, 0.68]) {
+    K.bulbs.line(V(-half - 0.3, top + dy, z + sz * 0.17), V(half + 0.3, top + dy, z + sz * 0.17), gap, { colors: MULTI, kind: CHASE });
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const x = sx * (half - 0.22), y = ground(x, s);
+    K.bulbs.line(V(x, y + 0.4, z + sz * 0.2), V(x, top - 0.7, z + sz * 0.2), gap, { colors: [WARM], kind: TWINKLE });
+  }
+}
+
+// weathered wood and fieldstone, for the old houses up the mountain
+const OLD_WOOD = ['#4a3226', '#5a3d2a', '#3f2c27', '#6a4a30'];
+
+/** An old mountain house: log walls on a stone foundation that fills in below, down the slope. `rich`: more lights. */
+export function oldHouse(K: Kit, h: OldHouse, rich = true): void {
+  const { solid, fine, glow, bulbs, rnd } = K;
+  const z = -h.s, out = -h.side, y = h.y, top = y + h.wall, fx = h.x + out * h.hx, rotOut = out > 0 ? Math.PI / 2 : -Math.PI / 2;
+  const wood = OLD_WOOD[Math.floor(h.look * 4) % 4], shut = h.look < 0.6 ? SHUTTERS[Math.floor(h.look * 10) % 2] : null;
+  // stone up to knee height and down to the lowest snow, logs above
+  const stoneTop = y + 0.75, stoneLow = h.low - 0.7;
+  solid.box(h.hx * 2 + 0.24, stoneTop - stoneLow, h.hs * 2 + 0.24, STONE, h.x, (stoneTop + stoneLow) / 2, z);
+  solid.box(h.hx * 2, top - stoneTop, h.hs * 2, wood, h.x, (top + stoneTop) / 2, z);
+  fine.box(h.hx * 2 + 0.3, 0.2, h.hs * 2 + 0.3, DARK, h.x, stoneTop, z);
+  // a deep roof: the ridge across, the gable end to the street
+  const over = 0.75, w = h.hs + over, L = h.hx * 2 + over * 2, eave = (h.roof * over) / w;
+  attic(solid, wood, h.x, top, z, h.hs, eave, h.roof, h.hx * 2);
+  for (const sd of [-1, 1]) {
+    slope(solid, SNOW, h.x, top, z, w, h.roof, L, 0.5, sd, 0.25);
+    slope(fine, DARK, h.x, top, z, w, h.roof, L + 0.04, 0.14, sd, -0.06);
+  }
+  fine.box(L, 0.4, 0.7, SNOW, h.x, top + h.roof + 0.32, z);
+  if (h.chimney) {
+    const cx = h.x + h.side * h.hx * 0.4, cz = z + h.chimney * w * 0.45, low = top + h.roof * 0.4, ct = top + h.roof + 0.9;
+    solid.box(0.85, ct - low, 0.85, STONE, cx, (ct + low) / 2, cz);
+    fine.box(1.0, 0.2, 1.0, SNOW, cx, ct + 0.1, cz);
+    K.smoke.push(cx, ct + 0.3, cz);
+  }
+  // small windows: the street end and the two long sides
+  const dz = -h.door;
+  windowAt(K, fx, y + 1.75, z - h.hs * 0.45, rotOut, 0.75, 0.75, shut);
+  windowAt(K, fx, top + eave + (h.roof - eave) * 0.25, z, rotOut, 0.6, 0.6);
+  for (const wx of [-0.45, 0.45]) windowAt(K, h.x + wx * h.hx, y + 1.8, z + h.hs, 0, 0.75, 0.75, shut);
+  windowAt(K, h.x, y + 1.8, z - h.hs, Math.PI, 0.75, 0.75, shut);
+  // where the foundation stands tall, a cellar window in the stone
+  if (y - h.low > 1.5) glow.plane(0.5, 0.35, '#ffa64a', h.x - h.hx * 0.4, y - 0.25, z - h.hs - 0.12, Math.PI, 0.03);
+  fine.box(0.12, 2.0, 1.2, DARK, fx + out * 0.1, y + 0.95, dz);
+  fine.box(0.14, 1.8, 0.95, '#6b2f25', fx + out * 0.13, y + 0.9, dz);
+  solid.box(1.0, 0.7, 1.5, STONE, fx + out * 0.55, y - 0.33, dz);
+  bulbs.add(fx + out * 0.35, y + 2.05, dz - 0.8, WARM, STEADY, h.look * 6, 1.8);
+  if (h.look > 0.65) wreath(K, fx + out * 0.2, y + 1.35, dz, rotOut);
+  // one warm string up the gable, most in plain gold; a few houses have icicles off the eave you ride towards
+  const r = rnd(), sc: Scheme = r < 0.6 ? { colors: [WARM], kind: TWINKLE } : r < 0.8 ? { colors: ['#ff3b4e', WARM], kind: STEADY } : { colors: MULTI, kind: CHASE };
+  const gx = h.x + out * (h.hx + over + 0.08), peak = V(gx, top + h.roof + 0.05, z), gap = rich ? 0.5 : 0.7;
+  bulbs.line(V(gx, top, z - w), peak, gap, sc);
+  bulbs.line(peak, V(gx, top, z + w), gap, sc);
+  const a = V(h.x - L / 2, top - 0.08, z + w + 0.04), b = V(h.x + L / 2, top - 0.08, z + w + 0.04);
+  if (rich && r < 0.35) bulbs.icicles(a, b, 0.5); else bulbs.line(a, b, gap, sc);
 }
 
 // ---- the materials, shared by everything with lights on it ----

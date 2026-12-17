@@ -4,6 +4,7 @@
 // instead, so you pop on with a jump. On it you hold the balance yourself with small drags sideways.
 import { TUNE, type Rider, type RiderInput, type StepEvents } from './rider';
 import { baseHeight, hill, type Ground } from './terrain';
+import { roofAdd } from './villagemap';
 
 export type JibType = 'box' | 'rail';
 /** A point on the top: s down the hill, `up` metres above the snow there. */
@@ -110,10 +111,10 @@ export function leadAdd(j: Jib, x: number, s: number): number {
   return h * smooth(side);
 }
 
-/** The hill with the ramps and bumps on it (freestyle only; the slalom rides the plain hill). */
+/** The hill with the ramps and bumps, and the village's barn roofs, on it (freestyle only; the slalom rides the plain hill). */
 export function parkHeight(x: number, z: number): number {
   const s = -z;
-  let add = 0;
+  let add = s < 250 ? roofAdd(x, s) : 0;
   for (const j of JIBS) {
     if (Math.abs(x - j.x) > 1.6 || s < j.pts[0].s - 6 || s > j.pts[0].s) continue;
     add = Math.max(add, leadAdd(j, x, s));

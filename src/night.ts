@@ -1,26 +1,54 @@
-// Night on the run: lamp posts along both edges with glowing heads and a soft halo, and the light
-// they throw on the snow. The light is not real lights: the snow shader works out the warm pools
-// from where the lamps stand (a fixed grid down the hill), plus a coloured glow around the skier's
-// neon skis. That costs a few sums per pixel and no extra lights.
+// Lights on the snow: lamp posts along both edges of the run through the forest with glowing heads and a
+// soft halo, and the light they throw (a little at sunset, all of it at night), the warm light round the
+// old village, the town and the halfpipe. None of it is real lights: the snow shader works out the pools
+// from where the lamps stand (a fixed grid down the hill, with some left out), plus a coloured glow round
+// the skier's neon skis. That costs a few sums per pixel and no extra lights.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FINISH_S, PIPE, PIPE_HALF, START_S, TOWN_S0, baseHeight } from './terrain';
-import { CHURCH_TOWER_S, LIFT_BASE, LIFT_X, RINK, SQUARE, STREET, TOWN_TREE } from './course';
+import { FINISH_S, KICKERS, PIPE, PIPE_HALF, START_S, TOWN_S0, baseHeight } from './terrain';
+import { CHURCH_TOWER_S, FOREST, GATES, LIFT_BASE, LIFT_X, OBSTACLES, RINK, SQUARE, STREET, TOKENS, TOWN_TREE } from './course';
+import { CHAPEL, LIFT_TOP, VTREE } from './villagemap';
 
-// lamp grid: one row each side, the two rows offset by half a gap
+// lamp grid: one row each side, the two rows offset by about half a gap, just inside the trees
 export const LAMP_SP = 34;
 export const LAMP_N = 54;
-export const LAMP_L0 = 14, LAMP_R0 = 31; // first lamp on the left and on the right
-export const LAMP_X = 37;                // posts stand out at the side of the park
+export const LAMP_L0 = 26, LAMP_R0 = 7; // the first place on the left and on the right
+export const LAMP_X = 20;               // posts stand at the edge of the trees
+/** How far the lamps stay from any tree. */
+export const LAMP_TREE = 2;
 const ARM = 1.7, POST_H = 6.6;
-const POOL_X = 30;                        // where the light lands on the snow (thrown in towards the run)
+const POOL_X = 15.5;                     // where the light lands on the snow (thrown in over the run)
+const LAMPS_FROM = 262;                  // the old village above has its own lanterns
 
-/** Where every lamp head is (x, s, side). */
+/** Can a lamp stand here: not in the village, round the halfpipe, by a tree, or where you ride and land. */
+function lampFits(x: number, s: number): boolean {
+  if (s < LAMPS_FROM || (s > 1080 && s < 1400)) return false;
+  if (FOREST.some((f) => Math.abs(f.s - s) < 5 && Math.hypot(f.x - x, f.s - s) < f.r + LAMP_TREE + 0.15)) return false;
+  if (OBSTACLES.some((o) => Math.hypot(o.x - x, o.s - s) < o.r + LAMP_TREE + 0.15)) return false;
+  if (KICKERS.some((k) => Math.abs(x - k.x) < k.w / 2 + 2.5 && s > k.s0 - 15 && s < k.s0 + k.L + 30)) return false;
+  if (TOKENS.some((k) => k.up < 6 && Math.hypot(k.x - x, k.s - s) < 1.8)) return false;
+  return !GATES.some((g) => Math.abs(x - g.x) < g.w / 2 + 1 && Math.abs(g.s - s) < 6);
+}
+
+const FITS = [-1, 1].map((side) => Array.from({ length: LAMP_N }, (_, i) => lampFits(side * LAMP_X, (side < 0 ? LAMP_L0 : LAMP_R0) + i * LAMP_SP)));
+
+/** The places in a row (0 left, 1 right) with no lamp, as runs [first, last]; the shader leaves these dark. */
+export function lampGaps(row: 0 | 1): [number, number][] {
+  const out: [number, number][] = [];
+  FITS[row].forEach((ok, i) => {
+    if (ok) return;
+    const last = out[out.length - 1];
+    if (last && last[1] === i - 1) last[1] = i; else out.push([i, i]);
+  });
+  return out;
+}
+
+/** Where every lamp post is (x, s, side). */
 export function lampSpots(): { x: number; s: number; side: number }[] {
   const out: { x: number; s: number; side: number }[] = [];
   for (let i = 0; i < LAMP_N; i++) {
-    out.push({ x: -LAMP_X, s: LAMP_L0 + i * LAMP_SP, side: -1 });
-    out.push({ x: LAMP_X, s: LAMP_R0 + i * LAMP_SP, side: 1 });
+    if (FITS[0][i]) out.push({ x: -LAMP_X, s: LAMP_L0 + i * LAMP_SP, side: -1 });
+    if (FITS[1][i]) out.push({ x: LAMP_X, s: LAMP_R0 + i * LAMP_SP, side: 1 });
   }
   return out;
 }
@@ -28,36 +56,54 @@ export function lampSpots(): { x: number; s: number; side: number }[] {
 /** Shared by every snow material: change them once and the whole hill follows. */
 export const glow = {
   nightAmt: { value: 0 },
+  warmAmt: { value: 0 }, // the lamps and the village lights: 1 at night, some of it at sunset
   lampColor: { value: new THREE.Color(0, 0, 0) },
   skiPos: { value: new THREE.Vector2(0, 1e5) },
   skiColor: { value: new THREE.Color(0, 0, 0) },
 };
 
 const f = (v: number) => v.toFixed(2);
-const GLOW_GLSL = `
-uniform float nightAmt; uniform vec3 lampColor; uniform vec2 skiPos; uniform vec3 skiColor;
-varying vec2 vGlowXZ;
-float lampRow(float s, float s0, float x) {
-  float k = clamp(floor((s - s0) / ${f(LAMP_SP)} + 0.5), 0.0, ${f(LAMP_N - 1)});
-  float ds = s - s0 - k * ${f(LAMP_SP)};
+const lampRow = (name: string, s0: number, gaps: [number, number][]) => `
+float ${name}(float s, float x) {
+  float k = clamp(floor((s - ${f(s0)}) / ${f(LAMP_SP)} + 0.5), 0.0, ${f(LAMP_N - 1)});
+  float ds = s - ${f(s0)} - k * ${f(LAMP_SP)};
   float d2 = ds * ds * 0.7 + x * x * 0.6;
-  return exp(-d2 * 0.026) + 0.7 * exp(-d2 * 0.16);
-}
+  float on = 1.0${gaps.map(([a, b]) => ` - step(${f(a - 0.5)}, k) * step(k, ${f(b + 0.5)})`).join('')};
+  return on * (exp(-d2 * 0.026) + 0.7 * exp(-d2 * 0.16));
+}`;
+// (each part of the mountain only works out its own lights)
+const GLOW_GLSL = `
+uniform float nightAmt; uniform float warmAmt; uniform vec3 lampColor; uniform vec2 skiPos; uniform vec3 skiColor;
+varying vec2 vGlowXZ;
+${lampRow('lampsL', LAMP_L0, lampGaps(0))}
+${lampRow('lampsR', LAMP_R0, lampGaps(1))}
 vec3 snowGlow(vec2 p) {
   vec3 g = vec3(0.0);
-  if (nightAmt > 0.0) {
-    float s = -p.y;
-    float l = lampRow(s, ${f(LAMP_L0)}, p.x + ${f(POOL_X)}) + lampRow(s, ${f(LAMP_R0)}, p.x - ${f(POOL_X)});
-    // the start and finish arches are floodlit
-    vec2 a = vec2(p.x * 0.8, s - ${f(START_S)}), b = vec2(p.x * 0.6, s - ${f(FINISH_S)});
-    l += 1.1 * exp(-dot(a, a) * 0.012) + 1.1 * exp(-dot(b, b) * 0.008);
-    // the halfpipe: lit from the glowing lines along its decks, brightest up the walls
+  float s = -p.y, ax = abs(p.x);
+  if (warmAmt > 0.0 && s < 262.0) {
+    // the old village: lanterns and windows down both sides, a softer wash behind, the arch, the lit
+    // tree, the chapel and the lift station
+    float on = smoothstep(-44.0, -28.0, s) * (1.0 - smoothstep(236.0, 262.0, s));
+    float eg = ax - 14.5, bk = ax - 30.0;
+    float l = on * (0.6 * exp(-eg * eg * 0.03) * (0.75 + 0.25 * sin(s * 0.571)) + 0.22 * exp(-ax * ax * 0.006) + 0.25 * exp(-bk * bk * 0.006));
+    vec2 a = vec2(p.x * 0.8, s - ${f(START_S)}), t = vec2(p.x - ${f(VTREE.x)}, s - ${f(VTREE.s)});
+    vec2 c = vec2(p.x - ${f(CHAPEL.towerX - 3)}, s - ${f(CHAPEL.s)}), w = vec2(p.x - ${f(LIFT_X)}, s - ${f(LIFT_TOP.s)});
+    l += 0.9 * exp(-dot(a, a) * 0.012) + 0.8 * exp(-dot(t, t) * 0.02) + 0.6 * exp(-dot(c, c) * 0.02) + 0.8 * exp(-dot(w, w) * 0.014);
+    g += warmAmt * (lampColor * l + vec3(0.4, 0.1, 0.1) * exp(-dot(t, t) * 0.04));
+  }
+  if (warmAmt > 0.0 && s > 240.0 && s < 1845.0) {
+    // the forest: the lamps, and the halfpipe lit from the glowing lines along its decks, brightest up the walls
+    float l = lampsL(s, p.x + ${f(POOL_X)}) + lampsR(s, p.x - ${f(POOL_X)});
     float pp = smoothstep(${f(PIPE.s0)}, ${f(PIPE.s0 + 12)}, s) * (1.0 - smoothstep(${f(PIPE.s1 - 12)}, ${f(PIPE.s1)}, s));
     float pu = abs(p.x - ${f(PIPE.x)}) - ${f(PIPE_HALF)};
-    l += pp * (0.45 * step(pu, 0.0) + 0.75 * exp(-pu * pu * 0.12));
+    g += lampColor * (l * warmAmt + nightAmt * pp * (0.45 * step(pu, 0.0) + 0.75 * exp(-pu * pu * 0.12)));
+  }
+  if (warmAmt > 0.0 && s >= 1845.0) {
+    // the finish arch is floodlit
+    vec2 b = vec2(p.x * 0.6, s - ${f(FINISH_S)});
+    float l = 1.1 * exp(-dot(b, b) * 0.008);
     // the town: lanterns and windows along the street, the market down the square, the big tree,
     // the rink, the church door and the lift station; a softer wash round the houses behind
-    float ax = abs(p.x);
     float st = smoothstep(${f(TOWN_S0 + 5)}, ${f(TOWN_S0 + 20)}, s) * (1.0 - smoothstep(${f(CHURCH_TOWER_S - 4)}, ${f(CHURCH_TOWER_S + 2)}, s));
     float eg = ax - ${f(STREET - 1.5)};
     l += st * (0.6 * exp(-eg * eg * 0.03) * (0.75 + 0.25 * sin(s * 0.571)) + 0.35 * exp(-ax * ax * 0.006));
@@ -75,9 +121,9 @@ vec3 snowGlow(vec2 p) {
     vec2 lf = vec2(p.x - ${f(LIFT_X)}, (s - ${f(LIFT_BASE.s)}) * 0.8);
     l += 0.9 * exp(-dot(lf, lf) * 0.012);
     l += step(${f(LIFT_X)}, p.x) * step(p.x, ${f(-STREET)}) * 0.4 * exp(-(s - ${f(LIFT_BASE.s)}) * (s - ${f(LIFT_BASE.s)}) * 0.12);
-    g += lampColor * l * nightAmt;
+    g += lampColor * l * warmAmt;
     // the tree's lights tint the snow under it, the rink's lights the ice
-    g += nightAmt * (vec3(0.45, 0.1, 0.12) * exp(-dot(tr, tr) * 0.035) + vec3(0.08, 0.2, 0.45) * rk);
+    g += warmAmt * (vec3(0.45, 0.1, 0.12) * exp(-dot(tr, tr) * 0.035) + vec3(0.08, 0.2, 0.45) * rk);
   }
   vec2 d = p - skiPos;
   g += skiColor * exp(-dot(d, d) * 0.8);
@@ -97,7 +143,7 @@ export function patchSnowGlow(shader: Patchable): void {
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * snowGlow(vGlowXZ);');
 }
 
-/** The lamp posts: posts, heads and halos, three draw calls for all of them. Only shown at night. */
+/** The lamp posts: posts, heads and halos, three draw calls for all of them. */
 export class Lamps {
   readonly group = new THREE.Group();
   private halo: THREE.ShaderMaterial;
@@ -157,15 +203,14 @@ export class Lamps {
     halos.frustumCulled = false;
     posts.castShadow = true;
     this.group.add(posts, heads, halos);
-    this.group.visible = false;
   }
 
-  /** Halos grow in fog and snow (the air catches the light) and fade with the fog. */
-  update(fogNear: number, fogFar: number, haze: number): void {
+  /** Halos grow in fog and snow (the air catches the light) and fade with the fog; smaller at sunset (glow below 1). */
+  update(fogNear: number, fogFar: number, haze: number, glowAmt: number): void {
     const u = this.halo.uniforms;
     u.fogNear.value = fogNear;
     u.fogFar.value = fogFar;
-    u.size.value = 3.2 + haze * 3.5;
-    u.strength.value = 0.75 + haze * 0.45;
+    u.size.value = (3.2 + haze * 3.5) * (0.5 + 0.5 * glowAmt);
+    u.strength.value = (0.75 + haze * 0.45) * glowAmt;
   }
 }

@@ -10,7 +10,7 @@ import { FINISH_S, baseHeight } from './terrain';
 import { CHURCH, CHURCH_TOWER_S, HOUSES, LIFT_BASE, LIFT_X, RINK, SQUARE, STREET, TOWN_TREE, seeded, type House } from './course';
 import {
   CHASE, DARK, GREEN, MULTI, PLASTER, RED, SHUTTERS, SNOW, STEADY, STEEL, STONE, TWINKLE, V, WARM, WINDOW, WOOD,
-  asRect, attic, dress, floorOf, ground, litTree, newKit, overlaps, scheme, slope, windowAt, wreath,
+  archLights, asRect, attic, dress, floorOf, ground, litTree, newKit, overlaps, scheme, slope, stall, windowAt, wreath,
   type Kit, type Mats, type Rect, type Round,
 } from './chalet';
 import type { Block, Post } from './rider';
@@ -352,19 +352,7 @@ function square(K: Kit): void {
     const q = round[(i + 1) % round.length];
     bulbs.line(V(p.x, ground(p.x, p.s) + p.h, -p.s), V(q.x, ground(q.x, q.s) + q.h, -q.s), 0.4, { colors: MULTI, kind: CHASE }, 0.3);
   });
-  // market stalls: wooden booths, snowy roofs, striped valances, warm light inside
-  LAYOUT.stalls.forEach((st, i) => {
-    const f = -st.side, y = floorOf(st), z = -st.s, hx = st.hx, hs = st.hs, wood = WOOD[i % WOOD.length];
-    solid.box(0.12, 2.4, hs * 2, wood, st.x - f * (hx - 0.06), y + 1.1, z);
-    for (const sz of [-1, 1]) solid.box(hx * 2, 2.4, 0.1, wood, st.x, y + 1.1, z + sz * (hs - 0.05));
-    solid.box(0.55, 1.05, hs * 2 - 0.2, DARK, st.x + f * (hx - 0.3), y + 0.5, z);
-    for (let k = 0; k < 3; k++) K.fine.box(0.3, 0.25, 0.4, MULTI[(i + k) % MULTI.length], st.x + f * (hx - 0.3), y + 1.17, z + (k - 1) * 0.75);
-    for (const sd of [-1, 1]) slope(solid, SNOW, st.x, y + 2.3, z, hx + 0.4, 0.9, hs * 2 + 0.4, 0.22, sd, 0.1, true);
-    solid.box(0.06, 0.35, hs * 2 + 0.3, i % 2 ? RED : '#2f7a4a', st.x + f * (hx + 0.4), y + 2.15, z);
-    glow.plane(hs * 1.6, 1.0, '#ffb45a', st.x - f * (hx - 0.14), y + 1.75, z, f > 0 ? Math.PI / 2 : -Math.PI / 2, 0);
-    const front = st.x + f * (hx + 0.45);
-    bulbs.line(V(front, y + 1.95, z - hs - 0.1), V(front, y + 1.95, z + hs + 0.1), 0.3, { colors: i % 3 ? [WARM] : MULTI, kind: TWINKLE }, 0.15);
-  });
+  LAYOUT.stalls.forEach((st, i) => stall(K, st, i));
 }
 
 function street(K: Kit): void {
@@ -382,15 +370,8 @@ function street(K: Kit): void {
     const z = -l.s, a = V(-LAMP_X, ground(-LAMP_X, l.s) + LAMP_H + 0.05, z), b = V(LAMP_X, ground(LAMP_X, l.s) + LAMP_H + 0.05, z);
     bulbs.line(a, b, 0.5, i % 2 ? { colors: [WARM], kind: TWINKLE } : { colors: MULTI, kind: CHASE }, 1.0);
   });
-  // the finish arch at the way into town, lit along its banner and up its posts
-  const az = -FINISH_S, ay = Math.max(ground(-ARCH_HALF, FINISH_S), ground(ARCH_HALF, FINISH_S)) + 7;
-  for (const sz of [-1, 1]) for (const dy of [-0.68, 0.68]) {
-    bulbs.line(V(-ARCH_HALF - 0.3, ay + dy, az + sz * 0.17), V(ARCH_HALF + 0.3, ay + dy, az + sz * 0.17), 0.36, { colors: MULTI, kind: CHASE });
-  }
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const x = sx * (ARCH_HALF - 0.22), y = ground(x, FINISH_S);
-    bulbs.line(V(x, y + 0.4, az + sz * 0.2), V(x, ay - 0.7, az + sz * 0.2), 0.36, { colors: [WARM], kind: TWINKLE });
-  }
+  // the finish arch at the way into town
+  archLights(K, FINISH_S, ARCH_HALF);
 }
 
 /** Benches, snowmen, sleds, fences, piles of snow, the small lit trees, the trodden paths. */

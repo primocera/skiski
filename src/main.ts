@@ -20,6 +20,10 @@ import { DropMap } from './dropmap';
 import { Chairlift, Gates, Tokens, liftTowers } from './props';
 import { HORIZON, LIP, SUN_DIR, buildArches, buildForest, buildKickers, buildLights, buildMountains, buildObstacles, buildPipe, buildSky, buildSnow, buildFarSnow } from './world';
 import { Town, townColliders } from './town';
+import { Village } from './village';
+import { VILLAGE, villageColliders } from './villagemap';
+import { Trail, trailColliders } from './trail';
+import { Mats } from './chalet';
 import { lampSpots } from './night';
 import { Atmosphere } from './atmosphere';
 import { Picker } from './picker';
@@ -66,8 +70,10 @@ const kickers = buildKickers(snow);
 const obstacles = buildObstacles();
 const jibs = buildJibs(snow);
 scene.add(buildSnow(snow), kickers, obstacles, jibs, buildForest(), buildArches(), buildPipe(), buildWild());
-const town = new Town(pixelRatio);
-scene.add(town.group);
+// the old village at the top, lights here and there through the forest, the town at the bottom
+const mats = new Mats(pixelRatio);
+const village = new Village(mats, snow), trail = new Trail(mats), town = new Town(mats);
+scene.add(village.group, trail.group, trail.ahead, town.group);
 const tokens = new Tokens();
 const gates = new Gates();
 const lift = new Chairlift();
@@ -75,7 +81,7 @@ scene.add(tokens.mesh, gates.group, lift.group);
 const mountains = buildMountains();
 const farSnow = buildFarSnow(fogCut);
 scene.add(mountains, farSnow);
-perf.setup(sun, [sky, mountains, farSnow], [town.group]);
+perf.setup(sun, [sky, mountains, farSnow, trail.ahead], [village.group, trail.group, town.group]);
 const spray = new Spray(pixelRatio);
 scene.add(spray.points);
 const skier = new Skier();
@@ -85,21 +91,22 @@ const atmos = new Atmosphere({ scene, sky, sun, mountains, skier, spray, tokens:
 const picker = new Picker($('gear'), (s) => atmos.setSkis(s));
 let flakesAtStart = lifetime(localStorage);
 
-// solid things: the park's trees and rocks (freestyle only), and everywhere the forest, the lift towers, the lamp posts and the town
+// solid things: the park's trees and rocks (freestyle only), and everywhere the forest, the lift towers, the lamp posts, both villages and the cabins
 const post = (x: number, s: number, r: number, h: number): Post => ({ x, z: -s, r, top: baseHeight(x, -s) + h });
 const parkPosts = new PostGrid(OBSTACLES.map((o) => post(o.x, o.s, o.r, o.h)));
-const townSolid = townColliders();
+const townSolid = townColliders(), villageSolid = villageColliders(), trailSolid = trailColliders();
 const wildPosts = new PostGrid([
   ...FOREST.map((o) => post(o.x, o.s, o.r, o.h)),
   ...liftTowers().map((s) => post(LIFT_X, s, 0.45, 9)),
   ...lampSpots().map((l) => post(l.x, l.s, 0.15, 6)),
-  ...townSolid.posts,
+  ...townSolid.posts, ...villageSolid.posts, ...trailSolid.posts,
   ...WILD_SOLID.map((o) => post(o.x, o.s, o.r, o.h)),
 ]);
 function bump(r0: Rider, ev: StepEvents) {
   collide(r0, wildPosts.near(r0.x, r0.z), ev);
   if (mode === 'freestyle') collide(r0, parkPosts.near(r0.x, r0.z), ev);
-  if (-r0.z > TOWN_S0 - 10) collideBlocks(r0, townSolid.blocks, ev);
+  const s = -r0.z;
+  collideBlocks(r0, s > TOWN_S0 - 10 ? townSolid.blocks : s < VILLAGE.s1 + 12 ? villageSolid.blocks : trailSolid.blocks, ev);
 }
 
 // ---- state ----
@@ -261,7 +268,7 @@ function swapStep(ev: StepEvents) {
   const before = footSwap;
   footSwap = Math.max(0, footSwap - STEP);
   if (before > SWAP / 2 && footSwap <= SWAP / 2) clickSkis(footTo);
-  if (onFoot) stepWalk(r, 0, 0, false, hill, STEP, ev);
+  if (onFoot) stepWalk(r, 0, 0, false, mode === 'freestyle' ? park : hill, STEP, ev);
   else {
     stepRider(r, { steer: 0, brake: 1, jump: false }, mode === 'freestyle' ? park : hill, STEP, ev);
     r.v *= Math.exp(-6 * STEP);
@@ -799,7 +806,7 @@ function frame(now: number) {
         // walk the way the drag points, seen from the camera (drag far to run)
         const cf = camHeading, mx = walkVec.x, my = walkVec.y;
         const dx = Math.cos(cf) * mx + Math.sin(cf) * my, dz = Math.sin(cf) * mx - Math.cos(cf) * my;
-        stepWalk(r, dx, dz, raw.jump, hill, STEP, ev);
+        stepWalk(r, dx, dz, raw.jump, mode === 'freestyle' ? park : hill, STEP, ev);
         bump(r, ev);
         if (raw.jump) { raw.jump = false; input.consumeJump(); }
         if (tin.pivot) { tin.pivot = false; input.consumePivot(); }
@@ -854,7 +861,8 @@ function frame(now: number) {
   }
   gates.update(dt);
   lift.update(clock, r.z, 400);
-  town.update(clock, atmos.night ? 1 : 0);
+  mats.update(clock, atmos.lights, atmos.night);
+  trail.update(-camera.position.z, atmos.lights, scene.fog as THREE.Fog);
   spray.update(dt, mode === 'freestyle' ? park : hill, atmos.wind);
   placeSkier(dt);
   moveCamera(dt);

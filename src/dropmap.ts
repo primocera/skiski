@@ -3,6 +3,7 @@
 // room than its length would give it, so the summit and the back side drops don't sit on each other.
 import { BACK, HILL_L, TOWN_S0, TOWN_S1, WORLD_X, baseHeight, type Drop } from './terrain';
 import { FOREST } from './course';
+import { VILLAGE } from './villagemap';
 
 const X_SPAN = Math.min(WORLD_X, 175); // metres each side of the middle shown
 const S_TOP = -BACK, S_MID = 100;      // the part above S_MID gets TOP_PART of the height
@@ -80,7 +81,7 @@ export class DropMap {
       img.data[k * 4 + 3] = 255;
     }
     g.putImageData(img, 0, 0);
-    // the forest as specks, the groomed park a touch brighter, the town warm
+    // the forest as specks, the groomed park a touch brighter, the town and the top village warm
     g.fillStyle = 'rgba(28, 44, 52, 0.55)';
     for (let n = 0; n < FOREST.length; n += 2) {
       const o = FOREST[n];
@@ -91,9 +92,11 @@ export class DropMap {
     const t0 = mapPos(-38, 0), t1 = mapPos(38, TOWN_S0 - 30);
     g.fillStyle = 'rgba(255, 255, 255, 0.1)';
     g.fillRect(t0.u * cw, t0.v * ch, (t1.u - t0.u) * cw, (t1.v - t0.v) * ch);
-    const w0 = mapPos(-60, TOWN_S0), w1 = mapPos(60, TOWN_S1);
     g.fillStyle = 'rgba(244, 220, 174, 0.45)';
-    g.fillRect(w0.u * cw, w0.v * ch, (w1.u - w0.u) * cw, (w1.v - w0.v) * ch);
+    for (const [hw, a, b] of [[60, TOWN_S0, TOWN_S1], [48, VILLAGE.s0, VILLAGE.s1]]) {
+      const w0 = mapPos(-hw, a), w1 = mapPos(hw, b);
+      g.fillRect(w0.u * cw, w0.v * ch, (w1.u - w0.u) * cw, (w1.v - w0.v) * ch);
+    }
     return c;
   }
 

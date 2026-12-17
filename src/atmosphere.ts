@@ -1,6 +1,6 @@
 // The weather and the time of day on screen: takes the numbers from weather.ts and sets the fog,
-// the sky, the light, the falling snow, the far mountains' haze, the lamps at night and the neon
-// skis. Night or day and the first weather are rolled when a run starts (the menu shows what the
+// the sky, the light, the falling snow, the far mountains' haze, how strongly the lamps and the
+// village lights glow, and the neon skis. Night or day and the first weather are rolled when a run starts (the menu shows what the
 // first run will be). Test params: ?weather=clear|snow|storm|fog, ?night=1 (or 0), ?skis=cyan.
 import * as THREE from 'three';
 import { NAMES, Weather, isKind, rollKind, rollNight, type WeatherKind } from './weather';
@@ -67,6 +67,8 @@ export interface AtmosphereParts {
 export class Atmosphere {
   readonly weather = new Weather();
   night = false;
+  /** How strongly the lamps, windows and Christmas lights glow: 1 at night, about half at sunset, more in a dark storm. */
+  lights = 1;
   /** Where the light comes from now (the sun, or the moon at night). */
   readonly lightDir = SUN_DIR.clone();
   private kind: WeatherKind = 'clear';
@@ -140,7 +142,6 @@ export class Atmosphere {
   private apply(): void {
     this.weather.reset(this.kind);
     const n = this.night;
-    this.lamps.group.visible = n;
     glow.nightAmt.value = n ? 1 : 0;
     glow.lampColor.value.copy(LAMP);
     this.skyU.night.value = n ? 1 : 0;
@@ -201,7 +202,10 @@ export class Atmosphere {
       this.snowfall.setColor(c1, this.night ? 0.85 : 0.95);
       this.snowfall.update(dt, camera, w.wind, l.snow, l.flake, l.fogFar);
     }
-    if (this.night) this.lamps.update(l.fogNear, l.fogFar, Math.min(1, l.overcast + l.snow * 0.5));
+    // the lights: all the way up at night, a warm glow at sunset that grows when a storm makes it dark
+    this.lights = this.night ? 1 : 0.5 + 0.25 * l.gloom;
+    glow.warmAmt.value = this.night ? 1 : 0.28 + 0.22 * l.gloom;
+    this.lamps.update(l.fogNear, l.fogFar, Math.min(1, l.overcast + l.snow * 0.5), this.lights);
     this.neon.update(dt, this.night, x, z, above);
 
     const name = this.name;

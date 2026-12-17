@@ -94,7 +94,7 @@ describe('the weather', () => {
     expect(hi).toBeLessThanOrEqual(LOOKS.storm.wind + LOOKS.storm.gust + 1e-6);
   });
 
-  test('night comes up about one run in three; every state can start a run', () => {
+  test('night comes up about every other run; every state can start a run', () => {
     const rng = seeded(11);
     let nights = 0;
     const starts = new Set<string>();

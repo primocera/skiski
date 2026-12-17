@@ -155,7 +155,7 @@ export function pipeWall(x: number, s: number): number {
 /** Drop points around the mountain, like a map of where to start: x, s, and the way you face (yaw). */
 export interface Drop { id: string; name: string; note: string; x: number; s: number; yaw: number }
 export const DROPS: Drop[] = [
-  { id: 'summit', name: 'Summit', note: 'The park run, top to town', x: 0, s: -6, yaw: 0 },
+  { id: 'summit', name: 'Top village', note: 'Through the village, the forest and the town', x: 0, s: -6, yaw: 0 },
   { id: 'back', name: 'Back side', note: 'Steep powder over the top', x: 0, s: -76, yaw: Math.PI },
   { id: 'left', name: 'Left ridge', note: 'Into the left forest valley', x: -57, s: 240, yaw: -1.2 },
   { id: 'right', name: 'Right ridge', note: 'Into the right forest valley', x: 57, s: 620, yaw: 1.2 },

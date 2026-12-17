@@ -31,9 +31,10 @@ export interface String3 { a: [number, number, number]; b: [number, number, numb
 
 // ---- the barn roofs: a snow bank up onto a roof, along it, and off the end ----
 export interface Roof { x: number; s0: number; ramp: number; len: number; H: number; w: number }
+// (each one inside one tile of the track map, see tracks.ts)
 export const ROOFS: Roof[] = [
   { x: -19, s0: 58, ramp: 20, len: 12, H: 2.6, w: 5.6 },
-  { x: 19, s0: 190, ramp: 20, len: 12, H: 2.6, w: 5.6 },
+  { x: 19, s0: 182, ramp: 20, len: 12, H: 2.6, w: 5.6 },
 ];
 export const roofEnd = (r: Roof) => r.s0 + r.ramp + r.len;
 const ROOF_LAND = 30; // metres kept open past the end

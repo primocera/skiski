@@ -100,7 +100,8 @@ function buildObstacles(): Obstacle[] {
     out.push({ x, s, r: 0.7, h: rnd(4, 6), kind: 'tree' });
     n++;
   }
-  return out.sort((a, b) => a.s - b.s);
+  // no rocks in the old village's street
+  return out.filter((o) => o.kind === 'tree' || o.s > 256).sort((a, b) => a.s - b.s);
 }
 
 /** The middle of the slalom: down the centre, round the side of the halfpipe. */

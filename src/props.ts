@@ -1,16 +1,17 @@
 // Things on the course that move or change: snowflakes to collect, slalom gates, and the chairlift.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BEHIND, TOWN_S0, baseHeight } from './terrain';
+import { TOWN_S0, baseHeight } from './terrain';
 import { GATES, LIFT_BASE, TOKENS } from './course';
 import { LIFT_X } from './world';
+import { LIFT_TOP } from './villagemap';
 
 const d = new THREE.Object3D();
 
-/** Where the chairlift's towers stand (distance down the hill), from just above the town to the top. */
+/** Where the chairlift's towers stand (distance down the hill), from just above the town to below its top station. */
 export function liftTowers(): number[] {
   const out: number[] = [];
-  for (let s = TOWN_S0 - 20; s >= -BEHIND; s -= 72) out.push(s);
+  for (let s = TOWN_S0 - 20; s >= 0; s -= 72) out.push(s);
   return out;
 }
 
@@ -163,6 +164,10 @@ export class Chairlift {
       this.up.push(new THREE.Vector3(LIFT_X - 2.1, y + 8.8, z));
       this.down.push(new THREE.Vector3(LIFT_X + 2.1, y + 8.8, z));
     }
+    // and ends at the top station in the old village
+    const tz = -LIFT_TOP.s, ty = baseHeight(LIFT_X, tz) + LIFT_TOP.wheel;
+    this.up.push(new THREE.Vector3(LIFT_X - 2.1, ty, tz));
+    this.down.push(new THREE.Vector3(LIFT_X + 2.1, ty, tz));
     const towerMesh = new THREE.Mesh(mergeGeometries(towers)!, dark);
     towerMesh.castShadow = true;
     this.group.add(towerMesh);
