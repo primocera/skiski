@@ -1,11 +1,11 @@
 // The game: a whole mountain at sunset, the skier, the chase camera, and the snow (tracks that stay
 // behind, spray off the skis, a burst and a dent when you land). Two modes: freestyle (ride anywhere:
 // the park, the halfpipe, the forests, the back side, the town; drop in at points round the mountain;
-// walk on foot) and slalom (gates against the clock, top to town).
+// walk on foot; rewind a few seconds) and slalom (gates against the clock, top to town).
 import * as THREE from 'three';
 import './style.css';
 import { DROPS, FINISH_S, HILL_L, START_S, TOWN_S0, baseHeight, features, hill, pipeAmt, pipeWall, PIPE_HALF, type Drop } from './terrain';
-import { PostGrid, collide, collideBlocks, newRider, stepRider, stepWalk, wrap, TUNE, type Post, type Rider, type RiderInput, type StepEvents } from './rider';
+import { PostGrid, collide, collideBlocks, deepSnow, newRider, stepRider, stepWalk, wrap, TUNE, type Post, type Rider, type RiderInput, type StepEvents } from './rider';
 import { FOREST, GATES, LIFT_X, OBSTACLES, WILD_SOLID } from './course';
 import { buildWild } from './wildview';
 import { TILE_COUNT, Tracks } from './tracks';
@@ -13,10 +13,12 @@ import { snowMaterial } from './snow';
 import { Spray } from './spray';
 import { Skier } from './skier';
 import { Input } from './input';
-import { TRICK, crashProgress, describe, newTricks, stepTricks, trickPose, trickRiderInput, type Grab, type TrickEvents, type TrickInput } from './tricks';
-import { Score } from './score';
+import { TRICK, crashProgress, describe, landingOdds, newTricks, stepTricks, trickPose, trickRiderInput, type Grab, type TrickEvents, type TrickInput, type Tricks } from './tricks';
+import { Score, type ComboTrick } from './score';
+import { Rewind, blendRider, blendTricks, copyTricks } from './rewind';
+import { DropMap } from './dropmap';
 import { Chairlift, Gates, Tokens, liftTowers } from './props';
-import { HORIZON, LIP, SUN_DIR, buildArches, buildForest, buildKickers, buildLights, buildMountains, buildObstacles, buildPipe, buildSky, buildSnow } from './world';
+import { HORIZON, LIP, SUN_DIR, buildArches, buildForest, buildKickers, buildLights, buildMountains, buildObstacles, buildPipe, buildSky, buildSnow, buildFarSnow } from './world';
 import { Town, townColliders } from './town';
 import { lampSpots } from './night';
 import { Atmosphere } from './atmosphere';
@@ -25,6 +27,7 @@ import { addFlakes, lifetime, newlyUnlocked } from './gear';
 import { LINES, bumpJibs, grindPoints, newJibState, noGrindEvents, park, pointAt, stepGrind, tickJibs, tryMount, type GrindEvents } from './rails';
 import { buildJibs } from './jibs';
 import { GrindHud, grindBurst, grindDust } from './grindview';
+import { Perf, QUALITY, fogCut, startPixelRatio } from './perf';
 
 type Mode = 'freestyle' | 'slalom';
 
@@ -35,12 +38,13 @@ const MISS_PENALTY = 3;
 
 // ---- renderer and scene ----
 const canvas = $('game') as HTMLCanvasElement;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-const pixelRatio = Math.min(devicePixelRatio || 1, 2);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: QUALITY !== 'low', powerPreference: 'high-performance' });
+const pixelRatio = startPixelRatio();
 renderer.setPixelRatio(pixelRatio);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
+const perf = new Perf(renderer, scene);
 scene.fog = new THREE.Fog(HORIZON, 70, 320);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 700);
 let baseFov = 62;
@@ -69,7 +73,9 @@ const gates = new Gates();
 const lift = new Chairlift();
 scene.add(tokens.mesh, gates.group, lift.group);
 const mountains = buildMountains();
-scene.add(mountains);
+const farSnow = buildFarSnow(fogCut);
+scene.add(mountains, farSnow);
+perf.setup(sun, [sky, mountains, farSnow], [town.group]);
 const spray = new Spray(pixelRatio);
 scene.add(spray.points);
 const skier = new Skier();
@@ -125,6 +131,7 @@ function setMode(m: Mode) {
   $('count-label').textContent = free ? 'flakes' : 'missed';
   $('score-box').hidden = !free;
   $('drop').hidden = !free;
+  $('rewind').hidden = !free;
 }
 
 const fmt = (t: number) => {
@@ -152,6 +159,7 @@ function start(m: Mode = mode) {
   }
   tracks.reset(); spray.clear(); tokens.reset(); gates.reset();
   setFoot(false, false); pipeAir = false; camHeading = r.yaw;
+  rewindClear();
   js.grind = null; js.cool = 0; grindHud.hide();
   compress = 0; lean = 0; shake = 0; airPose = 0;
   tricks = newTricks(); score.reset(); popUntil = 0; $('trick').hidden = true; $('score').textContent = '0';
@@ -172,7 +180,7 @@ function start(m: Mode = mode) {
 $('go-free').addEventListener('click', () => start('freestyle'));
 $('go-slalom').addEventListener('click', () => start('slalom'));
 $('again').addEventListener('click', () => start());
-$('menu').addEventListener('click', () => { atmos.menu(); picker.refresh(); playing = false; input.enabled = false; $('end').hidden = true; $('hud').hidden = true; $('start').hidden = false; r = newRider(hill); js.grind = null; grindHud.hide(); });
+$('menu').addEventListener('click', () => { rewindClear(); atmos.menu(); picker.refresh(); playing = false; input.enabled = false; $('end').hidden = true; $('hud').hidden = true; $('start').hidden = false; r = newRider(hill); js.grind = null; grindHud.hide(); });
 $('restart').addEventListener('click', () => start());
 
 // ---- dropping in round the mountain, and getting off your skis ----
@@ -180,7 +188,7 @@ function dropAt(d: Drop) {
   r = newRider(hill, d.x, -d.s);
   r.yaw = d.yaw; r.v = 2;
   js.grind = null; grindHud.hide();
-  setFoot(false, false); pipeAir = false;
+  setFoot(false, false); pipeAir = false; rewindClear();
   tricks = newTricks(); compress = 0; lean = 0; airPose = 0;
   for (const l of lastSki) l.ok = false;
   // the timed run only counts from the start gate
@@ -200,16 +208,128 @@ function dropAt(d: Drop) {
     list.appendChild(b);
   }
 }
-$('drop').addEventListener('click', () => { if (!playing) return; input.enabled = false; input.release(); $('drops').hidden = false; });
+const dropMap = new DropMap($('drop-map') as HTMLCanvasElement, DROPS, dropAt);
+$('drop').addEventListener('click', () => {
+  if (!playing || rw) return;
+  input.enabled = false; input.release(); $('drops').hidden = false;
+  dropMap.draw({ x: r.x, s: -r.z });
+});
 $('drop-close').addEventListener('click', () => { $('drops').hidden = true; input.enabled = true; });
 function setFoot(on: boolean, stop = true) {
   onFoot = on;
   if (stop) { r.v = 0; r.yawRate = 0; r.brake = 0; }
   tricks.press = 0; tricks.wind = 0;
+  footSwap = 0;
   $('walk').textContent = on ? 'Ski' : 'Walk';
   $('walk').classList.toggle('on', on);
 }
-$('walk').addEventListener('click', () => { if (playing && !r.air && !js.grind && tricks.crash <= 0) setFoot(!onFoot); });
+// Getting off and on the skis is a short moment, not a pop: skid to a stop and bend down, the skis
+// come off onto your back (or click on under your boots with a stomp), then you stand up.
+const SWAP = 0.5;
+let footSwap = 0, footTo = false;
+$('walk').addEventListener('click', () => {
+  if (!playing || rw || r.air || js.grind || tricks.crash > 0 || footSwap > 0) return;
+  footTo = !onFoot; footSwap = SWAP;
+  $('walk').textContent = footTo ? 'Ski' : 'Walk';
+  $('walk').classList.toggle('on', footTo);
+});
+/** Halfway through the swap: the skis come off, or click on. */
+function clickSkis(toFoot: boolean) {
+  setFoot(toFoot);
+  if (!toFoot) compress = 0.75; // the stomp into the bindings
+  buzz(toFoot ? 10 : 22);
+  for (let k = 0; k < 26; k++) {
+    const a = rand(0, Math.PI * 2), sp = rand(0.4, 1.4);
+    spray.emit(r.x + Math.cos(a) * 0.3, r.y + 0.05, r.z + Math.sin(a) * 0.3, Math.cos(a) * sp, rand(0.4, 1.4), Math.sin(a) * sp, rand(0.04, 0.09), rand(0.4, 0.8));
+  }
+}
+function swapStep(ev: StepEvents) {
+  const before = footSwap;
+  footSwap = Math.max(0, footSwap - STEP);
+  if (before > SWAP / 2 && footSwap <= SWAP / 2) clickSkis(footTo);
+  if (onFoot) stepWalk(r, 0, 0, false, hill, STEP, ev);
+  else {
+    stepRider(r, { steer: 0, brake: 1, jump: false }, mode === 'freestyle' ? park : hill, STEP, ev);
+    r.v *= Math.exp(-6 * STEP);
+  }
+  bump(r, ev);
+}
+/** 0..1, how far down you bend in the swap (deepest when the skis come off or go on). */
+const swapBend = () => (footSwap > 0 ? Math.sin(Math.PI * (1 - footSwap / SWAP)) : 0);
+
+// ---- rewind: a snapshot every 0.1 s for the last 10 s; tap the button to go back 3 s, hold it to keep going ----
+interface Snap {
+  r: Rider; t: Tricks; foot: boolean; pipeAir: boolean;
+  total: number; chain: ComboTrick[]; chainPoints: number; combo: number;
+  runTime: number; timing: boolean; lastS: number; lastX: number;
+}
+const rewind = new Rewind<Snap>(10, 0.1);
+const REWIND_RATE = 3, REWIND_TAP = 3;
+let rideTime = 0;
+let rw: { head: number; from: number; held: boolean } | null = null;
+const snapshot = (): Snap => ({
+  r: { ...r }, t: copyTricks(tricks), foot: onFoot, pipeAir,
+  total: score.total, chain: score.chain.slice(), chainPoints: score.chainPoints, combo: score.timer,
+  runTime, timing, lastS, lastX,
+});
+function rewindClear() { rewind.clear(); rideTime = 0; if (rw) { rw = null; document.body.classList.remove('rewinding'); } }
+function rewindStart() {
+  if (!playing || mode !== 'freestyle' || rw || rewind.size < 2 || !$('drops').hidden) return;
+  rw = { head: rideTime, from: rideTime, held: true };
+  input.enabled = false; input.release();
+  footSwap = 0; js.grind = null; grindHud.hide();
+  $('trick').hidden = true; popKey = '';
+  document.body.classList.add('rewinding');
+  buzz(8);
+}
+function rewindRelease() { if (rw) rw.held = false; }
+/** Run back through the snapshots, drawing the rider where it was. */
+function rewindStep(dt: number) {
+  const w = rw!;
+  w.head = Math.max(rewind.oldest, w.head - dt * REWIND_RATE);
+  const at = rewind.at(w.head)!;
+  blendRider(r, at.a.r, at.b.r, at.k);
+  tricks = blendTricks(at.a.t, at.b.t, at.k);
+  onFoot = (at.k < 0.5 ? at.a : at.b).foot;
+  if (!w.held && (w.from - w.head >= REWIND_TAP || w.head <= rewind.oldest)) rewindEnd();
+}
+/** Carry on riding from the snapshot just before where the rewind stopped. */
+function rewindEnd() {
+  const w = rw!;
+  rw = null;
+  document.body.classList.remove('rewinding');
+  const s = rewind.at(w.head)!.a;
+  rewind.cut(w.head);
+  rideTime = rewind.newest;
+  Object.assign(r, s.r);
+  tricks = copyTricks(s.t);
+  setFoot(s.foot, false);
+  pipeAir = s.pipeAir;
+  score.total = s.total; score.chain = s.chain.slice(); score.chainPoints = s.chainPoints; score.timer = s.combo;
+  $('score').textContent = pts(score.total);
+  runTime = s.runTime; timing = s.timing; lastS = s.lastS; lastX = s.lastX;
+  for (const l of lastSki) l.ok = false;
+  shake = 0; acc = 0;
+  input.enabled = true; input.release();
+}
+{
+  const b = $('rewind');
+  b.addEventListener('pointerdown', (e) => { try { b.setPointerCapture(e.pointerId); } catch { /* fine without */ } rewindStart(); });
+  b.addEventListener('pointerup', rewindRelease);
+  b.addEventListener('pointercancel', rewindRelease);
+  addEventListener('keydown', (e) => { if (e.code === 'KeyR' && !e.repeat) rewindStart(); });
+  addEventListener('keyup', (e) => { if (e.code === 'KeyR') rewindRelease(); });
+}
+
+// a one-line tip the first time you are in the air (until you have grabbed once)
+let grabTip = !!localStorage.getItem('kicker-run-grabbed');
+let tipTimer = 0;
+function flashHint(text: string, ms: number) {
+  const hint = $('hint');
+  hint.textContent = text; hint.hidden = false; hint.style.opacity = '1';
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => { hint.style.opacity = '0'; }, ms);
+}
 
 function finish() {
   finished = true; timing = false; finishedAt = clock;
@@ -425,7 +545,9 @@ function trickFx(dt: number) {
   const free = mode === 'freestyle';
   if (r.air && tricks.crash <= 0) {
     const d = describe(tricks, r.airTime);
-    if (d.name) popup(d.name, free ? pts(d.points) : '', free ? comboLine() : '', 'live', 0);
+    if (d.name) popup(d.name, free ? pts(d.points) : '', free ? comboLine() : '', `live odds-${landingOdds(tricks)}`, 0);
+    if (!grabTip && free && !onFoot && r.airTime > 0.3) { grabTip = true; flashHint('Touch to grab · let go before you land', 2600); }
+    if (tricks.grab && !localStorage.getItem('kicker-run-grabbed')) { grabTip = true; localStorage.setItem('kicker-run-grabbed', '1'); }
   }
   if (free) {
     const n = score.chain.length, last = n ? score.chain[n - 1].name : '';
@@ -503,12 +625,18 @@ function placeSkier(dt: number) {
     return;
   }
   if (onFoot) {
-    // upright, facing where you walk, striding
+    // upright, facing where you walk, striding (a run when fast); wading, sunk into deep snow
+    deepAmt += ((deepSnow(r.x, r.z) ? 1 : 0) - deepAmt) * Math.min(1, 2 * dt);
+    skier.root.position.y -= 0.2 * deepAmt;
     upQ.setFromAxisAngle(vN.set(0, 1, 0), -r.yaw);
     skier.root.quaternion.slerp(upQ, Math.min(1, 16 * dt));
-    walkPhase += r.v * dt * 2.7;
+    walkPhase += r.v * dt * 2.5 / (1 - 0.3 * deepAmt);
+    const pace = TUNE.WALK * (1 - (1 - TUNE.DEEP) * deepAmt);
     skier.setTrick(0, 0, 0, 0, 0.9, true);
-    skier.pose({ crouch: 0, lean: 0, skid: 0, air: r.air ? 0.6 : 0, t: clock, walk: { phase: walkPhase, amt: clamp(r.v / TUNE.WALK, 0, 1) } });
+    skier.pose({
+      crouch: swapBend() * 0.8, lean: 0, skid: 0, air: r.air ? 0.6 : 0, t: clock,
+      walk: { phase: walkPhase, amt: clamp(r.v / pace, 0, 1), run: clamp((r.v - TUNE.WALK) / (TUNE.RUN - TUNE.WALK), 0, 1), deep: deepAmt },
+    });
     return;
   }
   if (!r.air) {
@@ -530,6 +658,9 @@ function placeSkier(dt: number) {
   const tuck = clamp((r.v - 12) / 10, 0, 1) * 0.22;
   // tricks: the body turns about its middle; riding switch the model faces back, so the lean flips
   const tp = trickPose(tricks, r.air);
+  // a grab tweaks further the longer it is held, and lets go of the tweak quickly
+  const tw = tricks.grab ? clamp((tricks.grabTime[tricks.grab] - 0.15) / (TRICK.TWEAK - 0.15), 0, 1) : 0;
+  tweak += (tw - tweak) * Math.min(1, (tw > tweak ? 8 : 10) * dt);
   if (forced) { tp.yaw += forced.yaw; tp.flip += forced.flip; tp.tilt += forced.tilt; }
   const c = forced?.crash ?? crashProgress(tricks);
   let roll = 0, mid = 0.9;
@@ -545,14 +676,14 @@ function placeSkier(dt: number) {
   skier.setTrick(tp.yaw, tp.flip - press * 0.22, tp.tilt, roll, mid, !r.air && !forced?.air);
   const g = forced?.grab ?? tricks.grabAmt;
   skier.pose({
-    crouch: clamp(0.18 + tuck + compress * 0.8 + r.brake * 0.25 + airPose * 0.2 + (r.air ? 0 : input.charging * 0.5), 0, 1),
+    crouch: clamp(0.18 + tuck + compress * 0.8 + r.brake * 0.25 + airPose * 0.2 + (r.air ? 0 : input.charging * 0.5) + swapBend() * 0.6, 0, 1),
     lean: (lean + wob) * (r.air ? 1 : Math.cos(tp.yaw)), skid: r.brake, air: airPose, t: clock,
-    grab: g, grabKind: forced?.kind ?? tricks.grab ?? lastGrab, twist: tricks.wind,
+    grab: g, grabKind: forced?.kind ?? tricks.grab ?? lastGrab, tweak: forced?.grab ? 0.6 : tweak, twist: tricks.wind,
     press, crash: c,
   });
   if (tricks.grab) lastGrab = tricks.grab;
 }
-let lastGrab: Grab = 'mute';
+let lastGrab: Grab = 'mute', tweak = 0, deepAmt = 0;
 // ?pose=mute (tail, japan, safety, spin, cork, flip, switch, press, crash) holds a pose, for screenshots
 interface Forced { grab?: number; kind?: Grab; yaw: number; flip: number; tilt: number; press?: number; crash?: number; air?: boolean }
 const forced: Forced | null = (() => {
@@ -571,22 +702,28 @@ const forced: Forced | null = (() => {
 // ---- camera ----
 const camPos = new THREE.Vector3(0, 4, 8), camLook = new THREE.Vector3();
 const want = new THREE.Vector3(), look = new THREE.Vector3();
+let footCam = 0;
 function moveCamera(dt: number) {
   // the camera swings round behind you (slower in the air, so spins don't whip it); in the pipe it looks down the pipe
   let heading = r.air ? Math.atan2(r.vx, -r.vz) : r.yaw;
   const inPipe = pipeAmt(-r.z) > 0.3 && Math.abs(r.x) < PIPE_HALF + 3;
   if (inPipe) heading = 0;
   if (r.air && Math.hypot(r.vx, r.vz) < 2) heading = camHeading;
-  camHeading = wrap(camHeading + wrap(heading - camHeading) * Math.min(1, (r.air ? 1.2 : onFoot ? 4 : 2.6) * dt));
+  // on foot it only swings round as you walk away from it, so walking towards it doesn't spin you round
+  const footRate = 4 * clamp(Math.cos(wrap(r.yaw - camHeading)) + 0.3, 0, 1) * clamp(r.v / TUNE.WALK, 0, 1);
+  camHeading = wrap(camHeading + wrap(heading - camHeading) * Math.min(1, (r.air ? 1.2 : onFoot ? footRate : 2.6) * dt));
   const fx = Math.sin(camHeading), fz = -Math.cos(camHeading);
   const gy = hill.height(r.x, r.z);
   const y = Math.max(r.y, gy);
-  const dist = 7 + clamp(r.v / 25, 0, 1) * 1.5;
-  want.set(r.x - fx * dist, y + 3.3 + (r.air ? 0.6 : 0), r.z - fz * dist);
-  const minY = hill.height(want.x, want.z) + 1.3;
+  // on foot: closer and lower, eased in and out so getting off the skis is not a jump cut
+  footCam += ((onFoot ? 1 : 0) - footCam) * Math.min(1, 2.5 * dt);
+  const fc = footCam * footCam * (3 - 2 * footCam), mix = (a: number, b: number) => a + (b - a) * fc;
+  const dist = mix(7 + clamp(r.v / 25, 0, 1) * 1.5, 3.8 + clamp(r.v - TUNE.WALK, 0, 3) * 0.25);
+  want.set(r.x - fx * dist, y + mix(3.3 + (r.air ? 0.6 : 0), 1.7), r.z - fz * dist);
+  const minY = hill.height(want.x, want.z) + mix(1.3, 0.9);
   if (want.y < minY) want.y = minY;
   camPos.lerp(want, Math.min(1, 5 * dt));
-  look.set(r.x + fx * 6, y + 0.4, r.z + fz * 6);
+  look.set(r.x + fx * mix(6, 3), y + mix(0.4, 1.05), r.z + fz * mix(6, 3));
   camLook.lerp(look, Math.min(1, 9 * dt));
   camera.position.copy(camPos);
   if (shake > 0.001) {
@@ -608,13 +745,15 @@ function moveCamera(dt: number) {
 const STEP = 1 / 120;
 let last = performance.now(), acc = 0;
 function frame(now: number) {
-  const dt = Math.min(1 / 30, (now - last) / 1000);
+  const dt = Math.min(1 / 30, (now - last) / 1000), gap = now - last, t0 = performance.now();
   last = now;
   clock += dt;
-  if (playing) {
+  if (playing && rw) rewindStep(dt);
+  else if (playing) {
     input.air = r.air && !js.grind && !onFoot;
     input.read(raw);
     input.readTricks(tin);
+    const walkVec = input.vector(1.6);
     acc += dt;
     while (acc >= STEP) {
       const ev: StepEvents = { takeoff: false, land: 0, hit: 0 };
@@ -622,9 +761,17 @@ function frame(now: number) {
       trickRiderInput(tricks, inp);
       const ge = noGrindEvents();
       const grinding = !!js.grind;
+      if (footSwap > 0) {
+        swapStep(ev);
+        if (raw.jump) { raw.jump = false; input.consumeJump(); }
+        if (tin.pivot) { tin.pivot = false; input.consumePivot(); }
+        onEvents(ev);
+        acc -= STEP;
+        continue;
+      }
       if (onFoot) {
-        // walk the way the drag points, seen from the camera
-        const cf = camHeading, mx = tin.x, my = tin.y;
+        // walk the way the drag points, seen from the camera (drag far to run)
+        const cf = camHeading, mx = walkVec.x, my = walkVec.y;
         const dx = Math.cos(cf) * mx + Math.sin(cf) * my, dz = Math.sin(cf) * mx - Math.cos(cf) * my;
         stepWalk(r, dx, dz, raw.jump, hill, STEP, ev);
         bump(r, ev);
@@ -668,24 +815,27 @@ function frame(now: number) {
     $('speed').textContent = String(Math.round(r.v * 3.6));
     // stopped at the very bottom without crossing the finish (it can't really happen, but never get stuck)
     if (mode === 'slalom' && !finished && -r.z > HILL_L - 30 && r.v < 1.5 && !r.air) finish();
+    rideTime += dt;
+    if (mode === 'freestyle' && !js.grind && footSwap <= 0) rewind.record(rideTime, snapshot);
   } else {
     // the title screen: the camera drifts down the hill
     r.v = 9; r.yaw = Math.sin(clock * 0.5) * 0.3;
     const ev: StepEvents = { takeoff: false, land: 0, hit: 0 };
     stepRider(r, { steer: 0, brake: 0, jump: false }, hill, dt, ev);
     if (-r.z > 110) r = newRider(hill);
-    if (mode === 'freestyle') tokens.update(dt, clock, 1e6, 0, 1e6);
+    if (mode === 'freestyle') tokens.update(dt, clock, r.x, -1e6, r.z); // spin the near ones, take none
     tricks = newTricks();
   }
   gates.update(dt);
-  lift.update(clock);
+  lift.update(clock, r.z, 400);
   town.update(clock, atmos.night ? 1 : 0);
   spray.update(dt, mode === 'freestyle' ? park : hill, atmos.wind);
   placeSkier(dt);
   moveCamera(dt);
   atmos.update(dt, camera, r.x, r.z, r.y - hill.height(r.x, r.z));
   tracks.flush(renderer);
-  renderer.render(scene, camera);
+  perf.render(camera);
+  perf.frame(gap, performance.now() - t0);
   requestAnimationFrame(frame);
 }
 setMode('freestyle');

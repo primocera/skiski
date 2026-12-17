@@ -1,6 +1,7 @@
 // Everything that stays put: sky with a low sun, light, the snow, kickers, trees, rocks, the start and
 // finish arches and far mountains.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BACK, BEHIND, FINISH_S, HILL_L, HILL_W, KICKERS, PIPE, PIPE_HALF, START_S, WORLD_X, baseHeight, kickerAdd, pipeAmt, type Kicker } from './terrain';
 import { FOREST, LIFT_X, OBSTACLES } from './course';
 import { TILE_COUNT, TILE_L, TILE_S0, tileOf, tileV } from './tracks';
@@ -73,21 +74,49 @@ export function buildLights(scene: THREE.Scene): THREE.DirectionalLight {
   return sun;
 }
 
-/** Grid lines across: half a metre over the halfpipe walls, 1 m on the park, 2 m to the ridges, 4 m out in the wild. */
+/** The middle piece of snow reaches this far each side; past it the grid is coarser. */
+const CORE = 100;
+
+/**
+ * Grid lines across, from the middle out to the edge: half a metre over the halfpipe walls, 1 m on
+ * the park, 2 m to the ridges, 4 m down the forest faces, 8 m out in the wild.
+ */
 function acrossLines(): number[] {
   const half: number[] = [];
-  const step = (a: number) => (a >= PIPE.floor - 0.5 && a < PIPE_HALF + 1 ? 0.5 : a < 40 ? 1 : a < 100 ? 2 : 4);
-  for (let a = 0; a <= WORLD_X; a += step(a)) half.push(a);
-  return [...half.slice(1).reverse().map((a) => -a), ...half];
+  const step = (a: number) => (a >= PIPE.floor - 0.5 && a < PIPE_HALF + 1 ? 0.5 : a < 40 ? 1 : a < CORE ? 2 : a < 150 ? 4 : 8);
+  for (let a = 0; a < WORLD_X - 1e-6; a += step(a)) half.push(a);
+  half.push(WORLD_X);
+  return half;
+}
+
+/** Split rows 0..n into runs about `len` metres long, cut only at even rows. */
+function runs(ss: number[], len: number): [number, number][] {
+  const out: [number, number][] = [];
+  const n = ss.length - 1;
+  let j0 = 0;
+  for (let j = 2; j < n; j += 2) if (ss[j] - ss[j0] >= len && n - j >= 2) { out.push([j0, j]); j0 = j; }
+  out.push([j0, n]);
+  return out;
 }
 
 /**
- * The snow, one piece per track tile. Its uv matches that tile of the track map
- * (u = across the run, v = distance down the tile); out in the forest u runs past 0..1 and reads the untouched edge.
+ * The snow, cut into pieces so the ones out of view (or past the fog) are skipped: down the hill by
+ * track tile and shorter runs, across into the middle (|x| < 100, the fine grid) and the two wild sides
+ * (coarse: 4 to 8 m across, rows 4 m apart). Its uv matches the tile of the track map (u = across the
+ * run, v = distance down the tile); out in the forest u runs past 0..1 and reads untouched snow.
  */
 export function buildSnow(materials: THREE.Material[]): THREE.Group {
   const g = new THREE.Group();
-  const xs = acrossLines();
+  const half = acrossLines();
+  const seam = half.find((a) => a >= CORE)!; // the grid line the middle and the sides share
+  const core = half.filter((a) => a <= seam), wild = half.filter((a) => a >= seam);
+  const all = [...half.slice(1).reverse().map((a) => -a), ...half];
+  const mid = all.length >> 1; // index of x = 0
+  const colsOf = (list: number[], sign: number) => list.map((a) => mid + sign * half.indexOf(a));
+  const centre = [...colsOf(core.slice(1).reverse(), -1), ...colsOf(core, 1)];
+  const left = colsOf(wild.slice().reverse(), -1), right = colsOf(wild, 1);
+  const edgeL = mid - half.indexOf(seam), edgeR = mid + half.indexOf(seam);
+  const m = all.length;
   // the back side (behind the track map) reads tile 0's untouched edge
   for (let t = -1; t < TILE_COUNT; t++) {
     const s0 = t < 0 ? -BACK : Math.max(-BEHIND, TILE_S0 + t * TILE_L), s1 = t < 0 ? -BEHIND : Math.min(HILL_L, TILE_S0 + (t + 1) * TILE_L);
@@ -96,31 +125,85 @@ export function buildSnow(materials: THREE.Material[]): THREE.Group {
     const ss: number[] = [];
     for (let s = s0; s < s1 - 1e-6;) { ss.push(s); s += pipeAmt(s) > 0 && pipeAmt(s) < 1 ? 1 : 2; }
     ss.push(s1);
-    const rows = ss.length - 1;
-    const pos: number[] = [], uv: number[] = [], idx: number[] = [];
-    for (let j = 0; j <= rows; j++) {
-      const s = ss[j];
-      for (const x of xs) {
-        pos.push(x, baseHeight(x, -s), -s);
-        uv.push((x + HILL_W / 2) / HILL_W, tileV(Math.max(0, t), s));
+    const n = ss.length - 1;
+    // heights on the whole tile, with one more row and column all round for the normals
+    const ext = [2 * ss[0] - ss[1], ...ss, 2 * ss[n] - ss[n - 1]];
+    const extX = [2 * all[0] - all[1], ...all, 2 * all[m - 1] - all[m - 2]];
+    const H = new Float32Array(ext.length * extX.length);
+    const W = extX.length;
+    for (let j = 0; j < ext.length; j++) for (let i = 0; i < W; i++) H[j * W + i] = baseHeight(extX[i], -ext[j]);
+    const h = (j: number, i: number) => H[(j + 1) * W + i + 1];
+    const v = (s: number) => tileV(Math.max(0, t), s);
+    const piece = (cols: number[], rows: number[]) => {
+      const nc = cols.length, nr = rows.length;
+      const pos = new Float32Array(nc * nr * 3), nor = new Float32Array(nc * nr * 3), uv = new Float32Array(nc * nr * 2);
+      let k = 0;
+      for (const j of rows) for (const i of cols) {
+        const x = all[i], s = ss[j];
+        let y = h(j, i);
+        // where the fine middle meets a coarse side, match the side's straight edge (no cracks)
+        if ((i === edgeL || i === edgeR) && j % 2 === 1 && j < n) y = h(j - 1, i) + (h(j + 1, i) - h(j - 1, i)) * (s - ss[j - 1]) / (ss[j + 1] - ss[j - 1]);
+        // the normal from the neighbours in the whole grid, so pieces join without a seam
+        const hx = (h(j, i + 1) - h(j, i - 1)) / (extX[i + 2] - extX[i]);
+        const hs = (h(j + 1, i) - h(j - 1, i)) / (ext[j + 2] - ext[j]);
+        const l = Math.hypot(hx, 1, hs);
+        pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = -s;
+        nor[k * 3] = -hx / l; nor[k * 3 + 1] = 1 / l; nor[k * 3 + 2] = hs / l;
+        uv[k * 2] = (x + HILL_W / 2) / HILL_W; uv[k * 2 + 1] = v(s);
+        k++;
       }
-    }
-    const n = xs.length;
-    for (let j = 0; j < rows; j++) for (let i = 0; i < n - 1; i++) {
-      const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
-      idx.push(a, b, c, b, d, c);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, materials[Math.max(0, t)]);
-    mesh.receiveShadow = true;
-    g.add(mesh);
+      const idx: number[] = [];
+      for (let r = 0; r < nr - 1; r++) for (let c = 0; c < nc - 1; c++) {
+        const a = r * nc + c, b = a + 1, cc = a + nc, d = cc + 1;
+        idx.push(a, b, cc, b, d, cc);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setIndex(idx);
+      const mesh = new THREE.Mesh(geo, materials[Math.max(0, t)]);
+      mesh.receiveShadow = true;
+      g.add(mesh);
+    };
+    const range = (a: number, b: number, even: boolean) => {
+      const out: number[] = [];
+      for (let j = a; j <= b; j++) if (!even || j % 2 === 0 || j === n) out.push(j);
+      return out;
+    };
+    for (const [a, b] of runs(ss, 64)) piece(centre, range(a, b, false));
+    for (const [a, b] of runs(ss, 128)) { piece(left, range(a, b, true)); piece(right, range(a, b, true)); }
   }
   return g;
 }
+
+/**
+ * The mountain past the fog, as a plain silhouette in the fog colour. The camera's far plane sits just
+ * past the fog (so nothing out there costs anything); this fills in the shape where the snow used to be.
+ */
+export function buildFarSnow(cut: { value: number }): THREE.Group {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ color: HORIZON });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.fogCut = cut;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float fogCut;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n#ifdef USE_FOG\nif (vFogDepth < fogCut) discard;\n#endif');
+  };
+  const STEP = 10, LEN = 250;
+  for (let s0 = -BACK; s0 < HILL_L; s0 += LEN) {
+    const geo = new THREE.PlaneGeometry(WORLD_X * 2, Math.min(LEN, HILL_L - s0), (WORLD_X * 2) / STEP, Math.ceil(Math.min(LEN, HILL_L - s0) / STEP));
+    geo.rotateX(-Math.PI / 2);
+    geo.translate(0, 0, -(s0 + Math.min(LEN, HILL_L - s0) / 2));
+    const p = geo.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) p.setY(i, baseHeight(p.getX(i), p.getZ(i)));
+    geo.computeBoundingSphere();
+    g.add(new THREE.Mesh(geo, mat));
+  }
+  return g;
+}
+
+const POLE = new THREE.MeshLambertMaterial({ color: '#2b2858' });
 
 export function buildKicker(k: Kicker, snow: THREE.Material[]): THREE.Group {
   const g = new THREE.Group();
@@ -151,21 +234,19 @@ export function buildKicker(k: Kicker, snow: THREE.Material[]): THREE.Group {
   ramp.castShadow = true;
   g.add(ramp);
 
-  const pink = LIP;
-  const pole = new THREE.MeshLambertMaterial({ color: '#2b2858' });
+  // the lip and the two flags are one mesh, the two sticks another (fewer draw calls)
   const lipY = baseHeight(k.x, zl) + kickerAdd(k, k.x, k.s0 + k.L - 1e-3);
-  const lip = new THREE.Mesh(new THREE.BoxGeometry(k.w, 0.05, 0.16), pink);
-  lip.position.set(k.x, lipY + 0.02, z1 + 0.08);
-  g.add(lip);
+  const pinks = [new THREE.BoxGeometry(k.w, 0.05, 0.16).translate(k.x, lipY + 0.02, z1 + 0.08)];
+  const sticks: THREE.BufferGeometry[] = [];
   for (const s of [-1, 1]) {
     const px = k.x + s * (hw + 0.5), pz = z1 + 0.4, py = baseHeight(px, pz);
-    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.2, 6), pole);
-    stick.position.set(px, py + 1.1, pz);
-    const flag = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 0.7), pink);
-    flag.position.set(px, py + 1.95, pz + 0.35);
-    stick.castShadow = flag.castShadow = true;
-    g.add(stick, flag);
+    sticks.push(new THREE.CylinderGeometry(0.035, 0.035, 2.2, 6).translate(px, py + 1.1, pz));
+    pinks.push(new THREE.BoxGeometry(0.03, 0.5, 0.7).translate(px, py + 1.95, pz + 0.35));
   }
+  const flags = new THREE.Mesh(mergeGeometries(pinks)!, LIP);
+  const poles = new THREE.Mesh(mergeGeometries(sticks)!, POLE);
+  flags.castShadow = poles.castShadow = true;
+  g.add(flags, poles);
   return g;
 }
 
@@ -183,17 +264,17 @@ function pineGeometry(): THREE.BufferGeometry {
 const pineMaterial = () => new THREE.MeshLambertMaterial({ color: '#2b2a5e', flatShading: true });
 
 /**
- * The forest all over the mountain (every tree is solid: see FOREST), in bands down the hill so the
- * bands out of sight, and out of the sun's small shadow box, are skipped.
+ * The forest all over the mountain (every tree is solid: see FOREST), in blocks of 120 by 100 m so the
+ * blocks out of sight, past the fog, or out of the sun's small shadow box are skipped.
  */
 export function buildForest(): THREE.Group {
   const g = new THREE.Group();
   const geo = pineGeometry(), mat = pineMaterial();
   const d = new THREE.Object3D();
-  const BAND = 120;
+  const BAND = 120, ACROSS = 100;
   const bands = new Map<number, number[]>();
   FOREST.forEach((t, i) => {
-    const k = Math.floor(t.s / BAND) * 2 + (t.x < 0 ? 0 : 1);
+    const k = Math.floor(t.s / BAND) * 64 + Math.floor(t.x / ACROSS) + 32;
     let list = bands.get(k);
     if (!list) bands.set(k, (list = []));
     list.push(i);
@@ -317,17 +398,23 @@ export function buildMountains(): THREE.Group {
   const g = new THREE.Group();
   const rock = new THREE.MeshLambertMaterial({ color: '#8a84c6', flatShading: true, fog: false });
   const cap = new THREE.MeshLambertMaterial({ color: '#f5efff', flatShading: true, fog: false });
+  // all the peaks are one mesh and all the caps another (the caps mesh is the child, as atmosphere.ts expects)
+  const peaks: THREE.BufferGeometry[] = [], caps: THREE.BufferGeometry[] = [];
+  const m = new THREE.Object3D(), c = new THREE.Object3D();
+  m.add(c);
   for (let i = 0; i < 30; i++) {
     const a = -Math.PI + (i / 30) * Math.PI * 2 + rand(-0.05, 0.05);
     const r = rand(480, 560), h = rand(70, 130), rad = rand(60, 100);
-    const m = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 6), rock);
     m.position.set(Math.cos(a) * r, h / 2 - 95, Math.sin(a) * r);
     m.rotation.y = rand(0, 6);
     // the cap is a touch wider than the peak it sits on, so the two never flicker
-    const c = new THREE.Mesh(new THREE.ConeGeometry(rad * 0.36, h * 0.34, 6), cap);
     c.position.y = h * 0.335;
-    m.add(c);
-    g.add(m);
+    m.updateMatrixWorld(true);
+    peaks.push(new THREE.ConeGeometry(rad, h, 6).applyMatrix4(m.matrixWorld));
+    caps.push(new THREE.ConeGeometry(rad * 0.36, h * 0.34, 6).applyMatrix4(c.matrixWorld));
   }
+  const peakMesh = new THREE.Mesh(mergeGeometries(peaks)!, rock);
+  peakMesh.add(new THREE.Mesh(mergeGeometries(caps)!, cap));
+  g.add(peakMesh);
   return g;
 }

@@ -109,5 +109,27 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
   pointer-events: auto; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line);
   background: rgba(18, 15, 38, 0.45); color: var(--ink); font: 700 15px/1 var(--font); cursor: pointer;
 }
-.drop-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
-.drop-list .go { margin: 0; padding: 12px 10px; border-radius: 18px; display: grid; gap: 5px; }
+.drop-body { display: grid; grid-template-columns: 44% 1fr; gap: 10px; margin-top: 18px; }
+.drop-map-box { position: relative; min-height: 300px; border-radius: 16px; overflow: hidden; background: #3e3870; }
+.drop-map-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+.drop-list { display: grid; gap: 8px; }
+.drop-list .go { margin: 0; padding: 10px 10px; border-radius: 16px; display: grid; gap: 4px; }
+
+/* Rewind: bottom left, the screen tinted at the edges while it runs back. */
+#rewind {
+  position: fixed; left: max(18px, env(safe-area-inset-left)); bottom: calc(26px + env(safe-area-inset-bottom));
+  width: 60px; height: 60px; padding: 0; border-radius: 50%; border: 2px solid var(--line); pointer-events: auto; touch-action: none;
+  background: rgba(18, 15, 38, 0.45); color: var(--ink); display: grid; place-items: center; cursor: pointer;
+}
+#rewind svg { width: 26px; height: 26px; fill: currentColor; }
+body.rewinding #rewind { background: rgba(143, 134, 255, 0.55); border-color: #8f86ff; }
+#rewind-veil {
+  position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.2s;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(70, 60, 160, 0.5));
+}
+body.rewinding #rewind-veil { opacity: 1; }
+/* The landing odds under the trick in the air: green it lands clean, gold sketchy, pink a crash. */
+#trick.live #trick-name::after { content: ""; display: block; width: 40px; height: 4px; margin: 5px auto 0; border-radius: 2px; background: var(--odds, transparent); }
+#trick.odds-clean { --odds: #9df2c4; }
+#trick.odds-sketchy { --odds: var(--gold); }
+#trick.odds-crash { --odds: var(--pink); }

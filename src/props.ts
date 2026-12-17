@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BEHIND, TOWN_S0, baseHeight } from './terrain';
-import { GATES, TOKENS } from './course';
+import { GATES, LIFT_BASE, TOKENS } from './course';
 import { LIFT_X } from './world';
 
 const d = new THREE.Object3D();
@@ -32,19 +32,36 @@ export class Tokens {
     this.mesh = new THREE.InstancedMesh(geo, mat, TOKENS.length);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = true;
+    this.reset();
   }
 
   get total() { return TOKENS.length; }
 
-  reset(): void { this.taken.fill(0); this.count = 0; }
+  reset(): void {
+    this.taken.fill(0); this.count = 0;
+    // every flake in place; after this only the ones near the rider move
+    for (let i = 0; i < this.base.length; i++) this.place(i, 0, 1, 0);
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
 
-  /** Spin them and take any within reach; returns where a flake was taken, if one was. */
+  private place(i: number, t: number, s: number, lift: number): void {
+    const p = this.base[i];
+    d.position.set(p.x, p.y + Math.sin(t * 2 + i) * 0.12 + lift, p.z);
+    d.rotation.set(0, t * 2.2 + i, 0);
+    d.scale.setScalar(s);
+    d.updateMatrix();
+    this.mesh.setMatrixAt(i, d.matrix);
+  }
+
+  /** Spin the ones near the rider and take any within reach; returns where a flake was taken, if one was. */
   update(dt: number, t: number, x: number, y: number, z: number): THREE.Vector3 | null {
     let got: THREE.Vector3 | null = null;
     for (let i = 0; i < this.base.length; i++) {
       const p = this.base[i];
       let s = 1, lift = 0;
+      if (this.taken[i] === 0 && (Math.abs(p.z - z) > 150 || Math.abs(p.x - x) > 150)) continue;
       if (this.taken[i] > 0) {
+        if (this.taken[i] >= 0.35) continue; // gone
         this.taken[i] += dt;
         const k = this.taken[i] / 0.35;
         s = k >= 1 ? 0 : (1 + k * 0.8) * (1 - k); // pops bigger, then gone
@@ -54,11 +71,7 @@ export class Tokens {
         this.count++;
         got = p;
       }
-      d.position.set(p.x, p.y + Math.sin(t * 2 + i) * 0.12 + lift, p.z);
-      d.rotation.set(0, t * 2.2 + i, 0);
-      d.scale.setScalar(s);
-      d.updateMatrix();
-      this.mesh.setMatrixAt(i, d.matrix);
+      this.place(i, t, s, lift);
     }
     this.mesh.instanceMatrix.needsUpdate = true;
     return got;
@@ -140,6 +153,10 @@ export class Chairlift {
     const towerGeo = new THREE.BoxGeometry(0.5, 9, 0.5); towerGeo.translate(0, 4.5, 0);
     const armGeo = new THREE.BoxGeometry(4.6, 0.3, 0.3);
     const towers: THREE.BufferGeometry[] = [];
+    // the cable starts at the bottom station in town (built with the town), low enough to get on
+    const sz = -LIFT_BASE.s, sy = baseHeight(LIFT_X, sz) + LIFT_BASE.wheel;
+    this.up.push(new THREE.Vector3(LIFT_X - 2.1, sy, sz));
+    this.down.push(new THREE.Vector3(LIFT_X + 2.1, sy, sz));
     for (const s of liftTowers()) {
       const z = -s, y = baseHeight(LIFT_X, z);
       towers.push(towerGeo.clone().translate(LIFT_X, y, z), armGeo.clone().translate(LIFT_X, y + 9, z));
@@ -165,18 +182,22 @@ export class Chairlift {
     this.chairs.frustumCulled = false;
     this.chairs.castShadow = true;
     this.group.add(this.chairs);
+    this.update(0); // every chair on the cable once
   }
 
   private at(line: THREE.Vector3[], dist: number, out: THREE.Vector3): void {
     const L = this.lenUp;
-    let i = 1;
-    while (i < L.length - 1 && L[i] < dist) i++;
+    // the first point at or past dist (a binary search)
+    let lo = 1, hi = L.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (L[m] < dist) lo = m + 1; else hi = m; }
+    const i = lo;
     const t = Math.min(1, Math.max(0, (dist - L[i - 1]) / (L[i] - L[i - 1])));
     out.lerpVectors(line[i - 1], line[i], t);
   }
 
   private p = new THREE.Vector3();
-  update(t: number): void {
+  /** Move the chairs on; only the ones within `range` metres (down the hill) of z are placed. */
+  update(t: number, z = 0, range = Infinity): void {
     const total = this.lenUp[this.lenUp.length - 1];
     const half = this.n / 2;
     for (let i = 0; i < this.n; i++) {
@@ -186,6 +207,7 @@ export class Chairlift {
       // the cable points go from the bottom of the hill to the top; the down side runs the other way
       if (!goingUp) dist = total - dist;
       this.at(goingUp ? this.up : this.down, dist, this.p);
+      if (Math.abs(this.p.z - z) > range) continue;
       d.position.copy(this.p);
       d.rotation.set(0, goingUp ? Math.PI : 0, 0); // facing the way it travels
       d.scale.setScalar(1);
