@@ -37,7 +37,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; t
   background: rgba(18, 15, 38, 0.45); color: var(--ink); font: 700 15px/1 var(--font); cursor: pointer;
 }
 #hint {
-  position: fixed; left: 0; right: 0; bottom: calc(26px + env(safe-area-inset-bottom)); text-align: center;
+  position: fixed; left: 0; right: 0; bottom: calc(112px + env(safe-area-inset-bottom)); text-align: center; /* above the round buttons */
   padding: 0 max(16px, env(safe-area-inset-left)); font-size: 15px; font-weight: 500; line-height: 1.4;
   text-shadow: 0 1px 8px rgba(29, 25, 64, 0.8); pointer-events: none; transition: opacity 0.8s;
 }
