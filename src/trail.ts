@@ -143,7 +143,7 @@ export class Trail {
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `uniform vec3 color; uniform float amt; varying vec2 vUv;
         void main(){
-          float d = min(1.0, length(vUv)), a = (1.0 - d) * (1.0 - d);
+          float d = min(1.0, length(vUv)), a = pow(1.0 - d * d, 4.0); // (steep, as the screen's gamma lifts the faint edge)
           gl_FragColor = vec4(color * a * amt, 1.0);
           #include <colorspace_fragment>
         }`,
@@ -160,7 +160,7 @@ export class Trail {
     this.pools.uniforms.fogFar.value = fog.far;
     const sm = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
     // it comes up from 650 m away, and goes again once the town itself comes out of the fog
-    const d = AHEAD_S - s, amt = lights * 0.5 * (1 - sm(450, 650, d)) * sm(180, 330, d) * sm(80, 300, fog.far);
+    const d = AHEAD_S - s, amt = lights * 0.3 * (1 - sm(450, 650, d)) * sm(180, 330, d) * sm(80, 300, fog.far);
     this.ahead.visible = amt > 0.004;
     (this.ahead.material as THREE.ShaderMaterial).uniforms.amt.value = amt;
   }
