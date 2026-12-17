@@ -13,7 +13,7 @@ const JUMPS = { s0: 100, s1: 200 };
 export const VTREE = { x: -17, s: -11, r: 1.7, h: 9 };
 export const CHAPEL = { x: 23.2, s: 30, hx: 4, hs: 2.8, wall: 4.2, roof: 3.4, tower: 1.35, towerX: 18, towerH: 10 };
 /** The chairlift's top station, up a lane off the start on the left. */
-export const LIFT_TOP = { s: -20, hx: 3.5, hs: 4.5, wheel: 4.2 };
+export const LIFT_TOP = { s: -20, hx: 3.5, hs: 4.5, wheel: 4.4 };
 
 interface Rect { x: number; s: number; hx: number; hs: number; h: number }
 interface Round { x: number; s: number; r: number; h: number }
@@ -25,6 +25,7 @@ export interface OldHouse {
   door: number;   // the door's s
   chimney: number; // -1, 1, or 0 for none
   look: number;   // 0..1, picks colours
+  row: number;    // 0 along the street, 1 behind
 }
 /** A string of lights between two points (heights above sea level), sagging in the middle. */
 export interface String3 { a: [number, number, number]; b: [number, number, number]; sag: number; across: boolean }
@@ -37,7 +38,7 @@ export const ROOFS: Roof[] = [
   { x: 19, s0: 182, ramp: 20, len: 12, H: 2.6, w: 5.6 },
 ];
 export const roofEnd = (r: Roof) => r.s0 + r.ramp + r.len;
-const ROOF_LAND = 30; // metres kept open past the end
+const ROOF_LAND = 45; // metres kept open past the end
 const smooth = (t: number) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 const ROOF_Y = ROOFS.map((r) => [baseHeight(r.x, -r.s0), baseHeight(r.x, -roofEnd(r))]);
 
@@ -115,7 +116,7 @@ function layout(): Layout {
   for (const side of [-1, 1]) for (const row of [0, 1]) {
     for (let s = VILLAGE.s0 + row * 9; s < VILLAGE.s1 - 7;) {
       const hs = rnd(2.7, 3.5), hx = rnd(3, 4), wall = rnd(3.1, 4.7), roof = rnd(2.1, 3), look = rnd(), jit = rnd(0, 1.5);
-      const chimney = rnd() < 0.55 ? (rnd() < 0.5 ? -1 : 1) : 0, gap = rnd(3.2, 8) + row * 9;
+      const chimney = rnd() < 0.55 ? (rnd() < 0.5 ? -1 : 1) : 0, gap = rnd(4, 9) + row * rnd(14, 30);
       const c = s + hs, jump = c + hs > JUMPS.s0 && c - hs < JUMPS.s1, front = jump ? 19.6 : c < 6 ? 19 : 16.4;
       let put: OldHouse | null = null;
       for (const f of row ? [front + 11.5, front + 14] : [front, 23.6]) {
@@ -124,7 +125,7 @@ function layout(): Layout {
         const door = c - hs * 0.5, y = ground(x - side * hx, door);
         const corner = [-1, 1].flatMap((a) => [-1, 1].map((b) => ground(x + a * hx, c + b * hs)));
         if (Math.max(...corner) - y > 1.3) continue; // dug in too deep
-        put = { x, s: c, hx, hs, wall, roof, side, y, low: Math.min(...corner), door, chimney, look };
+        put = { x, s: c, hx, hs, wall, roof, side, y, low: Math.min(...corner), door, chimney, look, row };
         break;
       }
       if (!put) { s += 3; continue; }

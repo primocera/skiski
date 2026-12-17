@@ -12,6 +12,7 @@ const d = new THREE.Object3D();
 export function liftTowers(): number[] {
   const out: number[] = [];
   for (let s = TOWN_S0 - 20; s >= 0; s -= 72) out.push(s);
+  out.push(4); // one more near the top, so the chairs clear the snow on the way in
   return out;
 }
 

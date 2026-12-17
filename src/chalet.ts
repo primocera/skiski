@@ -264,7 +264,7 @@ export function oldHouse(K: Kit, h: OldHouse, rich = true): void {
   windowAt(K, fx, y + 1.75, z - h.hs * 0.45, rotOut, 0.75, 0.75, shut);
   windowAt(K, fx, top + eave + (h.roof - eave) * 0.25, z, rotOut, 0.6, 0.6);
   for (const wx of [-0.45, 0.45]) windowAt(K, h.x + wx * h.hx, y + 1.8, z + h.hs, 0, 0.75, 0.75, shut);
-  windowAt(K, h.x, y + 1.8, z - h.hs, Math.PI, 0.75, 0.75, shut);
+  if (rich) windowAt(K, h.x, y + 1.8, z - h.hs, Math.PI, 0.75, 0.75, shut);
   // where the foundation stands tall, a cellar window in the stone
   if (y - h.low > 1.5) glow.plane(0.5, 0.35, '#ffa64a', h.x - h.hx * 0.4, y - 0.25, z - h.hs - 0.12, Math.PI, 0.03);
   fine.box(0.12, 2.0, 1.2, DARK, fx + out * 0.1, y + 0.95, dz);
@@ -274,11 +274,11 @@ export function oldHouse(K: Kit, h: OldHouse, rich = true): void {
   if (h.look > 0.65) wreath(K, fx + out * 0.2, y + 1.35, dz, rotOut);
   // one warm string up the gable, most in plain gold; a few houses have icicles off the eave you ride towards
   const r = rnd(), sc: Scheme = r < 0.6 ? { colors: [WARM], kind: TWINKLE } : r < 0.8 ? { colors: ['#ff3b4e', WARM], kind: STEADY } : { colors: MULTI, kind: CHASE };
-  const gx = h.x + out * (h.hx + over + 0.08), peak = V(gx, top + h.roof + 0.05, z), gap = rich ? 0.5 : 0.7;
+  const gx = h.x + out * (h.hx + over + 0.08), peak = V(gx, top + h.roof + 0.05, z), gap = rich ? 0.6 : 0.9;
   bulbs.line(V(gx, top, z - w), peak, gap, sc);
   bulbs.line(peak, V(gx, top, z + w), gap, sc);
   const a = V(h.x - L / 2, top - 0.08, z + w + 0.04), b = V(h.x + L / 2, top - 0.08, z + w + 0.04);
-  if (rich && r < 0.35) bulbs.icicles(a, b, 0.5); else bulbs.line(a, b, gap, sc);
+  if (rich && r < 0.35) bulbs.icicles(a, b, 0.65); else bulbs.line(a, b, gap, sc);
 }
 
 // ---- the materials, shared by everything with lights on it ----
