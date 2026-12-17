@@ -120,7 +120,7 @@ export function kickerAdd(k: Kicker, x: number, s: number): number {
 }
 
 /** The halfpipe: dug into the front face below the long cruise, running straight down the hill. */
-export const PIPE = { x: 0, s0: 1165, s1: 1335, floor: 4, R: 5.5, maxA: (82 * Math.PI) / 180, ease: 14 };
+export const PIPE = { x: 0, s0: 1165, s1: 1335, floor: 4, R: 5.5, maxA: (82 * Math.PI) / 180, ease: 14, easeIn: 22 };
 /** Half the pipe's width, coping to coping, and how deep it is. */
 export const PIPE_HALF = PIPE.floor + PIPE.R * Math.sin(PIPE.maxA);
 export const PIPE_DEPTH = PIPE.R * (1 - Math.cos(PIPE.maxA));
@@ -128,7 +128,7 @@ export const PIPE_DEPTH = PIPE.R * (1 - Math.cos(PIPE.maxA));
 /** 0 outside the pipe, 1 along its full depth (it eases in and out at the ends). */
 export function pipeAmt(s: number): number {
   if (s <= PIPE.s0 || s >= PIPE.s1) return 0;
-  return smooth(PIPE.s0, PIPE.s0 + PIPE.ease, s) * (1 - smooth(PIPE.s1 - PIPE.ease, PIPE.s1, s));
+  return smooth(PIPE.s0, PIPE.s0 + PIPE.easeIn, s) * (1 - smooth(PIPE.s1 - PIPE.ease, PIPE.s1, s));
 }
 
 /** How far below the deck the pipe is at x (0 on the deck). */
@@ -146,7 +146,7 @@ function pipeCut(x: number, s: number): number {
  * -1 the left one, +1 the right one, 0 not there.
  */
 export function pipeWall(x: number, s: number): number {
-  if (pipeAmt(s) < 0.9) return 0;
+  if (pipeAmt(s) < 0.3) return 0;
   const u = x - PIPE.x;
   if (Math.abs(u) < PIPE.floor + PIPE.R * 0.55 || Math.abs(u) > PIPE_HALF + 1.2) return 0;
   return Math.sign(u);

@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { BACK, BEHIND, FINISH_S, HILL_L, HILL_W, KICKERS, PIPE, PIPE_HALF, START_S, WORLD_X, baseHeight, kickerAdd, pipeAmt, type Kicker } from './terrain';
 import { FOREST, LIFT_X, OBSTACLES } from './course';
 import { TILE_COUNT, TILE_L, TILE_S0, tileOf, tileV } from './tracks';
+import { pipeDressing } from './pipeview';
 
 export const SUN_DIR = new THREE.Vector3(-0.62, 0.3, -0.72).normalize();
 export const HORIZON = new THREE.Color('#e9d2d6');
@@ -296,19 +297,10 @@ export function buildForest(): THREE.Group {
   return g;
 }
 
-/** The halfpipe's coping: a dark edge along the top of each wall, and a banner over the drop in. */
+/** The halfpipe: icy walls, the coping and deck edges (see pipeview.ts), and a banner over the drop in. */
 export function buildPipe(): THREE.Group {
   const g = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color: '#5b4fc4' });
-  for (const side of [-1, 1]) {
-    const pts: THREE.Vector3[] = [];
-    for (let s = PIPE.s0 + PIPE.ease; s <= PIPE.s1 - PIPE.ease; s += 2) {
-      const x = PIPE.x + side * (PIPE_HALF - 0.05);
-      pts.push(new THREE.Vector3(x, baseHeight(x, -s) + 0.04, -s));
-    }
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, 0.09, 5), mat);
-    g.add(tube);
-  }
+  g.add(pipeDressing());
   g.add(arch(PIPE.s0 - 4, PIPE_HALF + 3, 'HALFPIPE', '#ff6f9f'));
   return g;
 }

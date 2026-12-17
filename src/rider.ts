@@ -1,7 +1,7 @@
 // The skier's physics: plain numbers, no three.js, so it can be tested and tuned on its own.
 // An arcade model: on the snow you move along it at a speed; off a lip you fly; landing projects
 // your velocity back onto the slope.
-import { TOWN_S0, WORLD_X, type Ground } from './terrain';
+import { PIPE, PIPE_HALF, TOWN_S0, WORLD_X, pipeAmt, pipeWall, type Ground } from './terrain';
 
 export const TUNE = {
   G: 13.2,          // gravity, a little stronger than real for snappier airs
@@ -14,6 +14,9 @@ export const TUNE = {
   JUMP_MAX: 7.8,    // ...with the jump fully loaded (hold, then let go)
   EDGE: WORLD_X - 4, // the edge of the world
   WALK: 3.8,        // walking pace on the flat, m/s
+  PIPE_PULL: 1,     // on a pipe wall gravity bends your line back down (1 = as much as real)
+  PUMP: 0.3,        // carving down a pipe wall, gravity counts this much extra: speed for the next wall
+  PIPE_VY: 6.2,     // out of the pipe, upward speed past this is mostly soaked up (keeps airs about 2 to 3 m)
   RUN: 6.2,         // a run, dragging far, m/s
   DEEP: 0.6,        // pace kept wading through deep snow off the groomed park
 };
@@ -64,9 +67,14 @@ export function stepRider(r: Rider, inp: RiderInput, g: Ground, h: number, ev: S
     r.yawRate += (target - r.yawRate) * Math.min(1, 8 * h);
     r.yaw = wrap(r.yaw + r.yawRate * h);
     r.brake += (clamp(inp.brake, 0, 1) - r.brake) * Math.min(1, 10 * h);
+    // on a pipe wall: gravity turns you back down it
+    const wall = onPipeWall(r, g);
+    if (wall) r.yaw = wrap(r.yaw + (T.PIPE_PULL * T.G * wall * Math.cos(r.yaw) / Math.max(r.v, 4)) * h);
 
     const p0 = pitchBehind(r, g);
-    const acc = -T.G * Math.sin(p0) - T.DRAG * r.v * r.v - T.FRICTION - T.BRAKE * r.brake - Math.abs(r.yawRate) * r.v * T.CARVE_LOSS;
+    let acc = -T.G * Math.sin(p0) - T.DRAG * r.v * r.v - T.FRICTION - T.BRAKE * r.brake - Math.abs(r.yawRate) * r.v * T.CARVE_LOSS;
+    // pump: carving down a pipe wall gives a little extra speed
+    if (wall && p0 < 0) acc += T.PUMP * T.G * Math.sin(-p0) * (0.4 + 0.6 * Math.min(1, Math.abs(inp.steer) * 2));
     r.v = Math.max(0, r.v + acc * h);
     // run out of speed facing up a slope (a pipe wall, a ridge): slide back down the other way round
     if (r.v <= 0 && p0 > 0.12) { r.yaw = wrap(r.yaw + Math.PI); r.yawRate = 0; r.v = 0.3; ev.revert = true; }
@@ -89,8 +97,8 @@ export function stepRider(r: Rider, inp: RiderInput, g: Ground, h: number, ev: S
     r.z += fz * ds * Math.cos(p0);
     if (Math.abs(r.x) > T.EDGE) { r.x = Math.sign(r.x) * T.EDGE; r.v *= 0.98; }
     const p1 = pitchBehind(r, g);
-    // The snow drops away faster than gravity can hold you on it: you fly.
-    if (r.v > 3 && ds > 0 && (p0 - p1) / ds > (T.G * Math.cos(p0)) / (r.v * r.v) + 0.02) {
+    // The snow drops away faster than gravity can hold you on it: you fly (not in the moment after a landing).
+    if (r.v > 3 && ds > 0 && r.groundTime > 0.1 && (p0 - p1) / ds > (T.G * Math.cos(p0)) / (r.v * r.v) + 0.02) {
       r.vx = fx * r.v * Math.cos(p0); r.vy = r.v * Math.sin(p0); r.vz = fz * r.v * Math.cos(p0);
       r.y = oy + r.vy * h;
       r.air = true; r.airTime = 0; ev.takeoff = true;
@@ -120,6 +128,28 @@ export function stepRider(r: Rider, inp: RiderInput, g: Ground, h: number, ev: S
     r.air = false; r.groundTime = 0;
     ev.land = Math.max(impact, 0.01);
   }
+}
+
+/** On a pipe wall: how steep it is across (the normal's x, signed), 0 anywhere else. */
+function onPipeWall(r: Rider, g: Ground): number {
+  const u = Math.abs(r.x - PIPE.x);
+  if (u < PIPE.floor || u > PIPE_HALF + 0.3 || pipeAmt(-r.z) <= 0) return 0;
+  return g.normal(r.x, r.z)[0];
+}
+
+/**
+ * Off the top of a pipe wall, going out: straight up, so you come back down into the pipe, and a
+ * very fast hit is soaked up a little so the air stays fun. True if it was one.
+ */
+export function pipeLaunch(r: Rider): boolean {
+  const w = pipeWall(r.x, -r.z);
+  if (!w || r.vx * w <= 0) return false;
+  if (r.vy > TUNE.PIPE_VY) r.vy = TUNE.PIPE_VY + (r.vy - TUNE.PIPE_VY) * 0.35;
+  // drift back in just enough to land high on the wall, where it is steep and the landing soft
+  const over = Math.abs(r.x - PIPE.x) - PIPE_HALF;
+  const t = (2 * Math.max(r.vy, 1)) / TUNE.G + 0.1;
+  r.vx = -w * clamp((over + 0.3) / t, 0.12, 0.6);
+  return true;
 }
 
 const BODY = 0.35; // the skier's radius for hitting things

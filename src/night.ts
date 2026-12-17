@@ -4,7 +4,7 @@
 // neon skis. That costs a few sums per pixel and no extra lights.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FINISH_S, START_S, TOWN_S0, baseHeight } from './terrain';
+import { FINISH_S, PIPE, PIPE_HALF, START_S, TOWN_S0, baseHeight } from './terrain';
 import { CHURCH_TOWER_S, LIFT_BASE, LIFT_X, RINK, SQUARE, STREET, TOWN_TREE } from './course';
 
 // lamp grid: one row each side, the two rows offset by half a gap
@@ -51,6 +51,10 @@ vec3 snowGlow(vec2 p) {
     // the start and finish arches are floodlit
     vec2 a = vec2(p.x * 0.8, s - ${f(START_S)}), b = vec2(p.x * 0.6, s - ${f(FINISH_S)});
     l += 1.1 * exp(-dot(a, a) * 0.012) + 1.1 * exp(-dot(b, b) * 0.008);
+    // the halfpipe: lit from the glowing lines along its decks, brightest up the walls
+    float pp = smoothstep(${f(PIPE.s0)}, ${f(PIPE.s0 + 12)}, s) * (1.0 - smoothstep(${f(PIPE.s1 - 12)}, ${f(PIPE.s1)}, s));
+    float pu = abs(p.x - ${f(PIPE.x)}) - ${f(PIPE_HALF)};
+    l += pp * (0.45 * step(pu, 0.0) + 0.75 * exp(-pu * pu * 0.12));
     // the town: lanterns and windows along the street, the market down the square, the big tree,
     // the rink, the church door and the lift station; a softer wash round the houses behind
     float ax = abs(p.x);
