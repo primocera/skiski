@@ -58,7 +58,6 @@ describe('the old village', () => {
         if (e.land && -r.z > k.s0 + k.L) down = t;
         if (down >= 0 && t > down + 1) return;
         collide(r, V.posts, ev); collideBlocks(r, V.blocks, ev);
-        if (ev.hit) console.log('HIT', r.x.toFixed(1), (-r.z).toFixed(1), r.air, t, down, v, yaw, jump, V.blocks.filter(b=>Math.abs(b.x-r.x)<b.hx+1&&Math.abs(b.z-r.z)<b.hz+1), V.posts.filter(b=>Math.hypot(b.x-r.x,b.z-r.z)<2));
         hit = Math.max(hit, ev.hit);
       }, jump);
       expect(hit, `kicker ${k.x} v ${v} yaw ${yaw}`).toBe(0);
@@ -226,7 +225,6 @@ describe('light enough for phones', () => {
   test('the village stays within 60,000 vertices and 4,000 bulbs, the forest lights far less', () => {
     const M = new Mats(1), snow = Array.from({ length: 12 }, () => new THREE.MeshBasicMaterial());
     const v = count(new Village(M, snow).group), t = count(new Trail(M).group);
-    console.log('village', v, 'trail', t, 'houses', VMAP.houses.length, 'lamps', lampSpots().length, 'firs', TRAIL.firs.map((f) => Math.round(f.s) + '@' + f.x).join(' '), 'cabins', TRAIL.cabins.map((f) => Math.round(f.s) + '@' + f.x).join(' '), 'gaps', JSON.stringify([lampGaps(0), lampGaps(1)]));
     expect(v.verts).toBeLessThan(60000);
     expect(v.bulbs).toBeLessThan(4000);
     expect(v.calls).toBeLessThan(16);

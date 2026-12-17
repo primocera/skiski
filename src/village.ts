@@ -112,7 +112,7 @@ function masts(kit: (s: number) => Kit): void {
   }
   VMAP.strings.forEach((l, i) => {
     const sc = l.across ? { colors: i % 2 ? [WARM] : MULTI, kind: i % 2 ? TWINKLE : CHASE } : { colors: [WARM], kind: TWINKLE };
-    kit((l.a[2] + l.b[2]) / 2).bulbs.line(V(l.a[0], l.a[1], -l.a[2]), V(l.b[0], l.b[1], -l.b[2]), l.across ? 0.65 : 0.9, sc, l.sag);
+    kit((l.a[2] + l.b[2]) / 2).bulbs.line(V(l.a[0], l.a[1], -l.a[2]), V(l.b[0], l.b[1], -l.b[2]), l.across ? 0.8 : 1, sc, l.sag);
   });
 }
 

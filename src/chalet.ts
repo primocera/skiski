@@ -40,9 +40,9 @@ export class Batch {
   /** lit: these pieces shine on their own (windows, lanterns). */
   constructor(private lit = false) {}
 
-  /** Add a piece: turned round y by rot, then moved to x, y, z. */
-  put(g: THREE.BufferGeometry, color: string, x: number, y: number, z: number, rot = 0): void {
-    const ng = g.index ? g.toNonIndexed() : g;
+  /** Add a piece (a geometry of its own: it is changed): turned round y by rot, then moved to x, y, z. */
+  put(ng: THREE.BufferGeometry, color: string, x: number, y: number, z: number, rot = 0): void {
+    if (!ng.index) ng.setIndex(Array.from({ length: ng.getAttribute('position').count }, (_, i) => i));
     ng.deleteAttribute('uv');
     if (rot) ng.rotateY(rot);
     ng.translate(x, y, z);
@@ -274,7 +274,7 @@ export function oldHouse(K: Kit, h: OldHouse, rich = true): void {
   if (h.look > 0.65) wreath(K, fx + out * 0.2, y + 1.35, dz, rotOut);
   // one warm string up the gable, most in plain gold; a few houses have icicles off the eave you ride towards
   const r = rnd(), sc: Scheme = r < 0.6 ? { colors: [WARM], kind: TWINKLE } : r < 0.8 ? { colors: ['#ff3b4e', WARM], kind: STEADY } : { colors: MULTI, kind: CHASE };
-  const gx = h.x + out * (h.hx + over + 0.08), peak = V(gx, top + h.roof + 0.05, z), gap = rich ? 0.6 : 0.9;
+  const gx = h.x + out * (h.hx + over + 0.08), peak = V(gx, top + h.roof + 0.05, z), gap = rich ? 0.68 : 0.9;
   bulbs.line(V(gx, top, z - w), peak, gap, sc);
   bulbs.line(peak, V(gx, top, z + w), gap, sc);
   const a = V(h.x - L / 2, top - 0.08, z + w + 0.04), b = V(h.x + L / 2, top - 0.08, z + w + 0.04);
