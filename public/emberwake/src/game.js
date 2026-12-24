@@ -111,24 +111,40 @@ export function createGame(X) {
   }
 
   // ---------- fishing ----------
-  const F = { on: false }; const FT = 1 / 60;
-  function startFish() { mount(false); const d = spots.dock; H.p.x = d.x; H.p.z = d.z; H.dx = d.dx; H.dz = d.dz; H.p.y = world.heightAt(d.x, d.z); go('fish'); setAnim('fish', true); Object.assign(F, { on: true, ph: 'ready', p: 0, t: 0 }); ui.fish({ ph: 'ready' }); audio.sfx('draw'); }
-  function cancelFish() { if (!F.on) return; F.on = false; F.bob?.remove?.(); F.bob = null; ui.fish(null); if (H.st === 'fish') { go('free'); H.an = ''; } }
+  const F = { on: false }, tip = new THREE.Vector3(), LN = 12, TIP = [.52, 1.72, -.35];
+  const bobC = document.createElement('canvas'); bobC.width = 9; bobC.height = 13; { const g = bobC.getContext('2d'), r = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }; r('#1a0f14', 3, 0, 3, 13); r('#1a0f14', 1, 3, 7, 8); r('#1a0f14', 0, 4, 9, 6); r('#fff3d6', 4, 1, 1, 3); r('#ff5a3c', 2, 4, 5, 3); r('#ff5a3c', 1, 5, 7, 2); r('#ffb08a', 2, 4, 2, 2); r('#fff3d6', 1, 7, 7, 2); r('#fff3d6', 2, 9, 5, 1); r('#e0c8a0', 5, 7, 3, 2); }
+  const bobT = new THREE.CanvasTexture(bobC); bobT.magFilter = bobT.minFilter = THREE.NearestFilter; bobT.generateMipmaps = false; bobT.colorSpace = THREE.SRGBColorSpace;
+  const bob = new THREE.Sprite(new THREE.SpriteMaterial({ map: bobT, alphaTest: .4 })); bob.scale.set(.42, .6, 1); bob.visible = false; scene.add(bob);
+  const line = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(LN * 3), 3)), new THREE.LineBasicMaterial({ color: '#fff3d6' })); line.frustumCulled = false; line.visible = false; scene.add(line);
+  let catchM = null;
+  // float, line and the fish coming out of the water
+  function drawFish() {
+    const out = F.on && ['fly', 'wait', 'bite', 'reel'].includes(F.ph); bob.visible = line.visible = out; if (catchM) catchM.visible = F.on && F.ph === 'done' && !!F.got; tip.set(H.p.x + TIP[0], H.p.y + TIP[1], H.p.z + TIP[2]);
+    if (out) {
+      const k = F.ph === 'fly' ? Math.min(1, F.t / .55) : 1, dip = F.ph === 'bite' ? -.24 + Math.sin(F.t * 26) * .07 : F.ph === 'reel' ? -.14 + Math.sin(F.t * 17) * .08 : F.nib && F.t < F.nibT + .3 ? -.09 : Math.sin(F.t * 2.4) * .025;
+      bob.position.set(tip.x + (F.x - tip.x) * k, k < 1 ? tip.y + (F.y + .2 - tip.y) * k + Math.sin(k * Math.PI) * 1.5 : F.y + .2 + dip, tip.z + (F.z - tip.z) * k); if (F.ph === 'reel') bob.position.x += Math.sin(F.t * 9) * .16;
+      const a = line.geometry.attributes.position, sag = F.ph === 'wait' ? .55 : F.ph === 'fly' ? .2 : .04; for (let i = 0; i < LN; i++) { const q = i / (LN - 1); a.setXYZ(i, tip.x + (bob.position.x - tip.x) * q, tip.y + (bob.position.y + .25 - tip.y) * q - Math.sin(q * Math.PI) * sag, tip.z + (bob.position.z - tip.z) * q); } a.needsUpdate = true;
+    }
+    if (catchM?.visible) { const k = Math.min(1, F.t / .5); catchM.position.set(F.x + (H.p.x - F.x) * k, F.y + (H.p.y + 2.75 - F.y) * k + Math.sin(k * Math.PI) * 1.2, F.z + (H.p.z + .1 - F.z) * k); }
+  }
+  function startFish() { mount(false); const d = spots.dock; H.p.x = d.x; H.p.z = d.z; H.dx = d.dx; H.dz = d.dz; H.p.y = world.heightAt(d.x, d.z); go('fish'); setAnim('fish', true); Object.assign(F, { on: true, ph: 'ready', p: 0, t: 0, got: null }); ui.fish(F); audio.sfx('draw'); }
+  function cancelFish() { if (!F.on) return; F.on = false; drawFish(); ui.fish(null); if (H.st === 'fish') { go('free'); H.an = ''; } }
   function fishPress(down) {
-    if (down && F.ph === 'ready') { F.ph = 'power'; F.t = 0; audio.sfx('reel', { vol: .4 }); }
-    else if (!down && F.ph === 'power') { F.power = F.p; F.ph = 'fly'; F.t = 0; F.x = H.p.x + H.dx * (2.2 + F.power * 5.5); F.z = H.p.z + H.dz * (2.2 + F.power * 5.5); audio.sfx('cast'); }
-    else if (down && F.ph === 'wait') { ui.toast('Too soon'); F.ph = 'ready'; F.bob = null; fx.splash(V.set(F.x, F.y, F.z)); audio.sfx('splash', { vol: .5 }); }
-    else if (down && F.ph === 'bite') { F.ph = 'reel'; F.t = 0; F.hit = 0; F.miss = 0; const deep = F.power > .82 ? 2 : F.power > .45 ? 1 : 0, r = Math.random(); F.fish = !S.f.fished ? (deep ? 'trout' : 'minnow') : deep === 2 ? (r < .5 ? 'glowcarp' : 'trout') : deep === 1 ? (r < .75 ? 'trout' : 'minnow') : 'minnow'; F.a = 0; F.sp = { minnow: 2.5, trout: 3.1, glowcarp: 3.8 }[F.fish]; F.size = { minnow: 1.15, trout: .95, glowcarp: .75 }[F.fish]; F.goal = 2.2; F.need = { minnow: 2, trout: 3, glowcarp: 4 }[F.fish]; audio.sfx('bite'); }
-    else if (down && F.ph === 'reel') { const d = Math.abs(((F.a - F.goal + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d < F.size / 2 + .08) { F.hit++; audio.sfx('reel', { pitch: 1 + F.hit * .12 }); fx.splash(V.set(F.x, F.y, F.z)); F.x += (H.p.x - F.x) * .3; F.z += (H.p.z - F.z) * .3; F.goal = (F.goal + rnd(1.8, 4.4)) % (Math.PI * 2); F.sp *= -1.06; if (F.hit >= F.need) { S.f.fished = 1; give(F.fish); audio.sfx('catch'); ui.word(H.p, ITEMS[F.fish].name, 1); F.ph = 'done'; F.t = 0; save(); } } else { F.miss++; audio.sfx('deny'); if (F.miss >= 3) { ui.toast('It got away'); F.ph = 'done'; F.t = 0; } } }
-    else if (down && F.ph === 'done' && F.t > .3) { F.ph = 'ready'; }
+    if (down && F.ph === 'ready') { F.ph = 'power'; F.t = 0; F.p = 0; audio.sfx('reel', { vol: .4 }); }
+    else if (!down && F.ph === 'power') { F.power = F.p; F.ph = 'fly'; F.t = 0; F.nib = 0; let far = 2.4 + F.power * 4.6; while (far > 2.4 && !world.waterAt(H.p.x + H.dx * (far + .5), H.p.z + H.dz * (far + .5))) far -= .3; F.x = H.p.x + H.dx * far; F.z = H.p.z + H.dz * far; audio.sfx('cast'); }
+    else if (down && F.ph === 'wait') { audio.sfx('nibble', { vol: .4 }); F.when = Math.max(F.when, F.t + .7); } // an early tap costs a moment, never the cast
+    else if (down && F.ph === 'bite') { F.ph = 'reel'; F.t = 0; F.hit = 0; F.miss = 0; const deep = F.power > .82 ? 2 : F.power > .45 ? 1 : 0, r = Math.random(); F.fish = !S.f.fished ? (deep ? 'trout' : 'minnow') : deep === 2 ? (r < .5 ? 'glowcarp' : 'trout') : deep === 1 ? (r < .75 ? 'trout' : 'minnow') : 'minnow'; F.a = 0; F.sp = S.f.fished ? { minnow: 2.2, trout: 2.7, glowcarp: 3.3 }[F.fish] : 1.9; F.size = S.f.fished ? { minnow: 1.3, trout: 1.1, glowcarp: .9 }[F.fish] : 1.5; F.goal = 2.2; F.need = { minnow: 2, trout: 3, glowcarp: 4 }[F.fish]; if (!S.f.fished) F.need = 2; audio.sfx('bite'); }
+    else if (down && F.ph === 'reel') { const d = Math.abs(((F.a - F.goal + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d < F.size / 2 + .14) { F.hit++; audio.sfx('reel', { pitch: 1 + F.hit * .12 }); fx.splash(V.set(F.x, F.y, F.z)); F.x += (H.p.x - F.x) * .3; F.z += (H.p.z - F.z) * .3; F.goal = (F.goal + rnd(1.8, 4.4)) % (Math.PI * 2); F.sp *= -1.06; if (F.hit >= F.need) { S.f.fished = 1; F.got = F.fish; if (!catchM) scene.add(catchM = new THREE.Sprite(new THREE.SpriteMaterial({ alphaTest: .4 }))); catchM.material.map = iconTex(F.fish); catchM.material.needsUpdate = true; catchM.scale.setScalar(1.1); give(F.fish); audio.sfx('catch'); ui.word(H.p, ITEMS[F.fish].name, 1); F.ph = 'done'; F.t = 0; save(); } } else { F.miss++; audio.sfx('deny'); if (F.miss >= (S.f.fished ? 3 : 6)) { F.got = null; ui.toast('It got away'); F.ph = 'done'; F.t = 0; } } }
+    else if (down && F.ph === 'done' && F.t > .7) { F.ph = 'ready'; F.t = 0; }
   }
   function updateFish(dt) {
-    F.t += dt; if (F.ph === 'power') F.p = .5 - .5 * Math.cos(F.t * 2.6); F.y = -.15; F.y = (world.waterY ?? -.35);
+    F.t += dt; if (F.ph === 'power') F.p = .5 - .5 * Math.cos(F.t * 2.6); F.y = -.35;
     if (F.ph === 'fly' && F.t > .55) { F.ph = 'wait'; F.t = 0; F.when = rnd(1.4, 3.4); F.nib = 0; fx.splash(V.set(F.x, F.y, F.z)); audio.sfx('splash'); }
-    if (F.ph === 'wait') { if (!F.nib && F.t > F.when * .55) { F.nib = 1; audio.sfx('nibble'); fx.splash(V.set(F.x, F.y, F.z)); } if (F.t > F.when) { F.ph = 'bite'; F.t = 0; audio.sfx('bite'); fx.splash(V.set(F.x, F.y, F.z)); } }
-    if (F.ph === 'bite' && F.t > 1.1) { F.ph = 'ready'; ui.toast('It got away'); }
+    if (F.ph === 'wait') { if (!F.nib && F.t > F.when * .55) { F.nib = 1; F.nibT = F.t; audio.sfx('nibble'); } if (F.t > F.when) { F.ph = 'bite'; F.t = 0; audio.sfx('bite'); fx.splash(V.set(F.x, F.y, F.z)); } }
+    if (F.ph === 'bite' && F.t > (S.f.fished ? 2 : 6)) { F.ph = 'ready'; F.t = 0; ui.toast('It got away'); }
     if (F.ph === 'reel') F.a = (F.a + F.sp * dt + Math.PI * 4) % (Math.PI * 2);
-    if (F.ph === 'done' && F.t > 1.6) { F.ph = 'ready'; }
+    if (F.ph === 'done' && F.t > 1.8) { F.ph = 'ready'; F.t = 0; }
+    drawFish();
     ui.fish(F, F.ph === 'ready' || F.ph === 'power' || F.ph === 'done' ? null : project(V.set(F.x, F.y + .1, F.z)));
   }
 
@@ -233,7 +249,7 @@ export function createGame(X) {
     stick(x, z) { inp.stick.x = x; inp.stick.z = z; }, attack(d, aimAt) { if (F.on) return fishPress(d); inp.atk = d; if (d) { inp.atkT = 0; inp.aim = aimAt || null; press('attack'); } }, parry() { press('parry'); }, dodge() { if (F.on) return cancelFish(); press('dodge'); }, skill(k) { press(k); },
     use(d = true) { if (F.on) { if (F.ph === 'ready' && d === 'leave') cancelFish(); else fishPress(d); return; } if (d && !G.paused) { if (spot) { audio.sfx('ui'); const s = spot; spot = null; useT = 0; s.fn(); } else useT = .45; } }, leave() { if (F.on) cancelFish(); else on.use(true); }, eat() { if (['free', 'atk', 'dodge'].includes(H.st) && !G.calm) eat(); }, slot(n) { cycleSlot(n); }, weapon(w) { if (H.st !== 'atk' || H.t > .2) weapon(w ?? 0); }, mount() { if (S.hare) mount(!H.mount); },
     pause(b) { G.paused = b; if (b) { inp.atk = false; inp.keys.clear(); inp.stick.x = inp.stick.z = 0; } }, sound(b) { S.sound = b; audio.setSound(b); save(); }, music(b) { S.music = b; audio.setMusic(b); save(); }, again() { try { localStorage.removeItem(KEY); } catch { /* nothing saved */ } G.noSave = true; location.reload(); },
-    get state() { return S; }, map() { return { canvas: world.minimap, hero: H.p, dir: [H.dx, H.dz], goal: (q => q && AT[q.at]())(story()), beacons: spots.beacons.map((b, i) => ({ ...b, on: S.beacons[i] })), dock: spots.dock, fire: spots.campfire, chests: S.chests.map(i => spots.chests[i]) }; },
+    get state() { return S; }, get fishing() { return F.on; }, map() { return { canvas: world.minimap, hero: H.p, dir: [H.dx, H.dz], goal: (q => q && AT[q.at]())(story()), beacons: spots.beacons.map((b, i) => ({ ...b, on: S.beacons[i] })), dock: spots.dock, fire: spots.campfire, chests: S.chests.map(i => spots.chests[i]) }; },
   };
   const MOVE = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
   G.key = (c, d) => { if (d) audio.unlock(); if (ui.key(c, d)) return; if (d && inp.keys.has(c)) return; if (d) { inp.keys.add(c); if (!G.started) on.start(); } else inp.keys.delete(c); if (G.paused) return;
