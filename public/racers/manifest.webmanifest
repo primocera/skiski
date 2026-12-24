@@ -1,0 +1,1 @@
+{"name": "Lark Rally", "short_name": "Lark Rally", "start_url": "./", "scope": "./", "display": "fullscreen", "background_color": "#17233f", "theme_color": "#17233f", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

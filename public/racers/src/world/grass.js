@@ -1,0 +1,134 @@
+import * as THREE from 'three';
+import { heightAt, normalAt, cur, QUALITY, U, mulberry, clamp, smooth, dist2d } from '../shared.js';
+import { fbm, noise, NIGHT_GLSL, CLOUD_GLSL, baseUniforms } from './util.js';
+import { goldAt, sample } from './ground.js';
+
+const REACH = QUALITY ? 78 : 50;
+const CELL = QUALITY ? 20 : 25;
+
+function tuftGeometry() {
+  const r = mulberry(5), p = [], idx = [], blades = QUALITY ? 7 : 5;
+  for (let b = 0; b < blades; b++) {
+    const a = b / blades * 6.283 + r(), d = 0.06 + r() * 0.2, ox = Math.cos(a) * d, oz = Math.sin(a) * d, w = 0.034 + r() * 0.03, h = 0.6 + r() * 0.4, lean = 0.18 + r() * 0.35;
+    const fx = Math.cos(a + 1.57 + r() - 0.5), fz = Math.sin(a + 1.57), lx = Math.cos(a) * lean, lz = Math.sin(a) * lean, i = p.length / 3;
+    p.push(ox - fx * w, 0, oz - fz * w, ox + fx * w, 0, oz + fz * w);
+    p.push(ox - fx * w * 0.8 + lx * 0.3, h * 0.55, oz - fz * w * 0.8 + lz * 0.3, ox + fx * w * 0.8 + lx * 0.3, h * 0.55, oz + fz * w * 0.8 + lz * 0.3);
+    p.push(ox + lx, h, oz + lz);
+    idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2, i + 2, i + 3, i + 4);
+  }
+  return { position: new THREE.Float32BufferAttribute(p, 3), index: idx };
+}
+// Flowers: each is a small bouquet so patches look thick for few instances.
+function flowerGeometry(kind) {
+  const r = mulberry(kind.length * 31 + 7), p = [], c = [], idx = [];
+  const tri = (a, b, d, col) => { const i = p.length / 3; for (const v of [a, b, d]) { p.push(...v); const k = new THREE.Color(col); c.push(k.r, k.g, k.b); } idx.push(i, i + 1, i + 2); };
+  const stem = (x, z, h) => tri([x - 0.014, 0, z], [x + 0.014, 0, z], [x, h, z], '#4f8f3a');
+  const N = { lavender: 5, daisy: 5, poppy: 4, pink: 6 }[kind];
+  for (let f = 0; f < N; f++) {
+    const a = f * 2.4 + r(), d = 0.08 + r() * 0.36, x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (kind === 'lavender') {
+      const h = 0.62 + r() * 0.35; stem(x, z, h);
+      for (let k = 0; k < 5; k++) { const y = h * (0.42 + k * 0.125), w = 0.085 * (1 - k * 0.15), t = k * 1.1, col = ['#7a4fd0', '#8b62e2', '#9d78ee', '#b08ff5', '#c3a8fa'][k];
+        for (let q = 0; q < 2; q++) { const cx = Math.cos(t + q * 1.57) * w, cz = Math.sin(t + q * 1.57) * w; tri([x - cx, y, z - cz], [x + cx, y, z + cz], [x, y + 0.15, z], col); } }
+    } else {
+      const big = kind === 'poppy' ? 0.12 : kind === 'pink' ? 0.075 : 0.1, h = (kind === 'pink' ? 0.26 : 0.36) + r() * 0.26, n = kind === 'daisy' ? 8 : 5; stem(x, z, h);
+      const tx = (r() - 0.5) * 0.5, tz = 0.25 + r() * 0.3, up = kind === 'poppy' ? 0.06 : 0.015;
+      const P = (ang, rad, y) => [x + Math.cos(ang) * rad, h + y + (Math.cos(ang) * tx + Math.sin(ang) * tz) * rad, z + Math.sin(ang) * rad];
+      const col = { daisy: ['#e4dfcf', '#d2ccb8'], poppy: ['#f0381f', '#d8261c'], pink: ['#ff86bd', '#f35fa6'] }[kind];
+      for (let k = 0; k < n; k++) { const t = k / n * 6.283; tri([x, h, z], P(t - (kind === 'daisy' ? 0.27 : 0.42), big, up), P(t + (kind === 'daisy' ? 0.27 : 0.42), big, up), col[k & 1]); }
+      if (kind !== 'pink') for (let k = 0; k < 3; k++) { const t = k * 2.094; tri(P(t, big * 0.33, 0.025), P(t + 2.094, big * 0.33, 0.025), [x, h + 0.045, z], kind === 'daisy' ? '#ffc02e' : '#3a1420'); }
+    }
+  }
+  return { position: new THREE.Float32BufferAttribute(p, 3), aCol: new THREE.Float32BufferAttribute(c, 3), index: idx };
+}
+
+function bladeMaterial(flower) {
+  const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+  mat.customProgramCacheKey = () => 'blade' + flower;
+  mat.onBeforeCompile = s => {
+    baseUniforms(s); s.uniforms.uPlayer = U.uPlayer; s.uniforms.uWind = U.uWind;
+    s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */`#include <common>
+      attribute vec4 iPos, iRot, iCol; ${flower ? 'attribute vec3 aCol;' : ''}
+      uniform float uTime, uWind, uNight; uniform vec3 uPlayer; varying vec3 vCol; varying float vTip; ${CLOUD_GLSL}`)
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(vec3(iCol.a * 2. - 1., 1.6, iRot.w));')
+      .replace('#include <begin_vertex>', /* glsl */`
+      float dc = distance(iPos.xz, cameraPosition.xz);
+      float thr = ${flower ? '1.' : `mix(1., .26, smoothstep(12., ${(REACH * 0.75).toFixed(1)}, dc))`} * (1. - smoothstep(${(REACH * 0.8).toFixed(1)}, ${REACH}., dc)) * 1.09;
+      float s = smoothstep(0., .09, thr - iPos.w) * smoothstep(1.6, 3.6, distance(iPos.xyz, cameraPosition));
+      vec3 q = position; q.xz *= ${flower ? '1.' : '1. + .9 * smoothstep(12., 50., dc)'};
+      vec3 transformed = vec3(q.x * iRot.x - q.z * iRot.y, q.y, q.x * iRot.y + q.z * iRot.x) * iRot.z * s;
+      float hh = position.y * position.y;
+      float gust = sin(dot(iPos.xz, vec2(.17, .11)) - uTime * 1.5 + sin(iPos.z * .09 + uTime * .3) * 2.);
+      float flut = sin(uTime * 3.4 + iPos.x * 1.7 + iPos.z * 2.3);
+      transformed.xz += vec2(.8, .55) * hh * iRot.z * uWind * (.10 + .17 * gust + .05 * flut);
+      vec2 away = iPos.xz - uPlayer.xz; float pl = length(away);
+      float push = (1. - smoothstep(.25, 1.25, pl)) * position.y * iRot.z;
+      transformed.xz += away / max(pl, .05) * push * .75; transformed.y *= 1. - push * .55;
+      transformed += iPos.xyz;
+      vTip = position.y;
+      vec3 base = pow(iCol.rgb, vec3(2.2));
+      ${flower ? 'vCol = aCol * (.8 + .35 * fract(iPos.w * 17.));' : 'vCol = base * mix(vec3(.42, .56, .52), vec3(1.42, 1.36, 1.02), position.y) * (.84 + .3 * fract(iPos.w * 37.)) * (1. + .16 * max(gust, 0.) * position.y);'}
+      vCol *= mix(cloudShade(iPos.xz, uTime), 1., uNight * .6);`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCol; varying float vTip;\n${NIGHT_GLSL}`)
+      .replace('#include <color_fragment>', flower ? 'diffuseColor.rgb = nightTone(vCol, vec3(.4, .5, 1.1), .75);' : 'diffuseColor.rgb = nightTone(vCol, mix(vec3(.08, .22, .44), vec3(.17, .46, .74), vTip), .26);')
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
+      .replace('#include <emissivemap_fragment>', flower ? 'totalEmissiveRadiance += vCol * vec3(.5, .45, .95) * uNight * .22;' : '');
+  };
+  return mat;
+}
+
+function field(scene, geo, mat, items, always) {
+  const cells = new Map(), chunks = [];
+  for (const it of items) { const k = Math.floor(it.x / CELL) + ',' + Math.floor(it.z / CELL); (cells.get(k) || cells.set(k, []).get(k)).push(it); }
+  const nv = new THREE.Vector3();
+  for (const list of cells.values()) {
+    list.sort((a, b) => a.w - b.w);
+    const n = list.length, P = new Float32Array(n * 4), R = new Float32Array(n * 4), K = new Uint8Array(n * 4); let y0 = 1e9, y1 = -1e9;
+    list.forEach((t, i) => {
+      const y = heightAt(t.x, t.z), a = t.a; y0 = Math.min(y0, y); y1 = Math.max(y1, y); normalAt(t.x, t.z, nv);
+      P.set([t.x, y - 0.03, t.z, t.w], i * 4); R.set([Math.cos(a), Math.sin(a), t.h, nv.z * 1.6], i * 4);
+      K.set([t.c[0], t.c[1], t.c[2], clamp(nv.x * 0.8 + 0.5) * 255], i * 4);
+    });
+    const g = new THREE.InstancedBufferGeometry(); g.setIndex(geo.index); g.setAttribute('position', geo.position); g.setAttribute('normal', geo.position); if (geo.aCol) g.setAttribute('aCol', geo.aCol);
+    g.setAttribute('iPos', new THREE.InstancedBufferAttribute(P, 4)); g.setAttribute('iRot', new THREE.InstancedBufferAttribute(R, 4)); g.setAttribute('iCol', new THREE.InstancedBufferAttribute(K, 4, true));
+    const cx = (Math.floor(list[0].x / CELL) + 0.5) * CELL, cz = (Math.floor(list[0].z / CELL) + 0.5) * CELL;
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, (y0 + y1) / 2 + 0.5, cz), CELL * 0.72 + (y1 - y0) / 2 + 0.8);
+    g.instanceCount = n; const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); chunks.push({ m, g, n, cx, cz });
+  }
+  return cam => {
+    for (const c of chunks) {
+      const dx = Math.max(0, Math.abs(cam.x - c.cx) - CELL / 2), dz = Math.max(0, Math.abs(cam.z - c.cz) - CELL / 2), d = Math.hypot(dx, dz);
+      c.m.visible = d < REACH; if (!c.m.visible || always) continue;
+      const thr = (1 - 0.74 * smooth(12, REACH * 0.75, d)) * (1 - smooth(REACH * 0.8, REACH, d)) * 1.09;
+      c.g.instanceCount = Math.min(c.n, Math.ceil(c.n * thr) + 1);
+    }
+  };
+}
+
+export function createGrass(scene, colliders) {
+  const T = cur.track, D = T.def, r = mulberry(99), s = [0, 0, 0, 0], items = [], step = QUALITY ? 0.48 : 0.56, W = 156;
+  const solid = colliders.filter(c => c.r > 1.2), blocked = (x, z) => { for (const c of solid) if (dist2d(x, z, c.x, c.z) < c.r - 0.2) return true; return T.waterAt(x, z) > heightAt(x, z) + 0.05; };
+  const inCut = (x, z) => T.gaps.some(g => { const dx = x - g.x, dz = z - g.z; return Math.abs(dx * g.tx + dz * g.tz) < g.len / 2 + 0.6 && Math.abs(dx * g.tz - dz * g.tx) < g.wide + 4; });
+  for (let z = -W; z < W; z += step) for (let x = -W; x < W; x += step) {
+    const X = x + (r() - 0.5) * step * 1.5, Z = z + (r() - 0.5) * step * 1.5, w = r(), a = r() * 6.283, k = r();
+    if (D.snow && k > 0.14) continue; const e = T.edgeAt(X, Z); if (e > 44 || (e > 26 && k > 0.5)) continue;
+    sample(X, Z, s); if (s[3] > 0.35 + w * 0.3) continue;
+    const clump = noise(X * 0.55, Z * 0.55); if (clump < (D.snow ? 0.6 : 0.24) && (D.snow || k > 0.35)) continue; if (inCut(X, Z) || blocked(X, Z)) continue;
+    if (D.snow) { const o = w; items.push({ x: X, z: Z, w, a, h: 0.24 + clump * 0.3, c: o < 0.4 ? [214, 186, 150] : [196, 212, 226] }); continue; }
+    const gold = goldAt(X, Z), h = (0.24 + clump * 0.46) * (0.8 + k * 0.4) * (1 - s[3] * 0.7) + gold * 0.22, c = [s[0], s[1], s[2]];
+    if (gold > 0.25 && k < gold * 0.85) { const o = noise(X * 0.2, Z * 0.2); c[0] = 214; c[1] = 138 + o * 56; c[2] = 78; }
+    else { const v = noise(X * 0.9 + 7, Z * 0.9), t = r(); if (t < 0.05) { c[0] = 206; c[1] = 178; c[2] = 96; } else if (v > 0.62) { c[0] *= 1.16; c[1] *= 1.08; } else if (v < 0.36) { c[0] *= 0.78; c[1] *= 0.92; c[2] *= 1.12; } }
+    items.push({ x: X, z: Z, w, a, h, c });
+  }
+  const updates = [field(scene, tuftGeometry(), bladeMaterial(false), items)]; if (D.snow) return cam => updates[0](cam);
+  const fm = bladeMaterial(true), F = { lavender: [], daisy: [], poppy: [], pink: [] }, dens = QUALITY ? 1 : 0.6, M = T.main;
+  const put = (kind, x, z, h) => { sample(x, z, s); const e = T.edgeAt(x, z); if (s[3] > 0.25 || e < 0.9 || e > 40 || inCut(x, z) || blocked(x, z)) return; F[kind].push({ x, z, w: r() * 0.98, a: r() * 6.283, h, c: [255, 255, 255] }); };
+  const spot = far => { const k = r() * M.n | 0, o = (r() < 0.5 ? 1 : -1) * (M.half + 1 + r() * far); return [M.X[k] - M.TZ[k] * o, M.Z[k] + M.TX[k] * o]; };
+  // the same fields that tint the ground far away
+  for (let i = 0; i < (QUALITY ? 26000 : 9500); i++) { const [x, z] = spot(34); if (fbm(x * 0.07 + 90, z * 0.12 + 33) > 0.59) put('lavender', x, z, 0.65 + r() * 0.45); else if (fbm(x * 0.08 + 17, z * 0.13 + 71) > 0.6) put('daisy', x, z, 0.7 + r() * 0.45); else if (goldAt(x, z) > 0.5 && r() < 0.4) put('poppy', x, z, 0.75 + r() * 0.4); }
+  // generous beds along the road, where you look while racing
+  const kinds = ['lavender', 'daisy', 'poppy', 'pink', 'daisy', 'lavender'];
+  for (let i = 0; i < 150; i++) { const [cx, cz] = spot(10), k = kinds[i % 6], R = 2 + r() * 3.2, n = (k === 'daisy' ? 50 : k === 'lavender' ? 46 : 36) * dens; for (let q = 0; q < n; q++) { const a = r() * 6.283, d = R * Math.sqrt(r()) * (0.7 + 0.5 * noise(a * 2, cx)); put(k, cx + Math.cos(a) * d * 1.35, cz + Math.sin(a) * d * 0.8, 0.8 + r() * 0.5); } }
+  for (const k in F) updates.push(field(scene, flowerGeometry(k), fm, F[k], true));
+  return cam => { for (const u of updates) u(cam); };
+}
