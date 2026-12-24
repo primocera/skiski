@@ -3,7 +3,7 @@ import { heightAt, normalAt, pathDist, LAYOUT, PATH_HALF, QUALITY, U, clamp, ler
 import { fbm, noise, detailTexture, NIGHT_GLSL, CLOUD_GLSL, baseUniforms } from './util.js';
 
 export const MAP = 300; // metres covered by the painted ground texture
-const S = QUALITY ? 768 : 512;
+const S = 768;
 const px = new Uint8Array(S * S * 4);
 const mix = (a, b, t) => { a[0] = lerp(a[0], b[0], t); a[1] = lerp(a[1], b[1], t); a[2] = lerp(a[2], b[2], t); };
 const C = { deep: [58, 116, 74], mid: [100, 150, 80], lite: [152, 182, 100], gold: [214, 164, 66], rust: [204, 112, 54], path: [212, 176, 128], path2: [182, 138, 96], sand: [206, 180, 124], lav: [142, 116, 200], cream: [226, 222, 176], moss: [54, 92, 78], stone: [142, 140, 126] };

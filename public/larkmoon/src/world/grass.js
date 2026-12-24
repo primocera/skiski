@@ -3,11 +3,11 @@ import { heightAt, normalAt, LAYOUT, WORLD_R, QUALITY, U, mulberry, clamp, smoot
 import { fbm, noise, NIGHT_GLSL, CLOUD_GLSL, baseUniforms } from './util.js';
 import { goldAt, sample } from './ground.js';
 
-const REACH = QUALITY ? 74 : 44;
+const REACH = QUALITY ? 74 : 48;
 const CELL = 20;
 
 function tuftGeometry() {
-  const r = mulberry(5), p = [], idx = [], blades = QUALITY ? 7 : 4;
+  const r = mulberry(5), p = [], idx = [], blades = QUALITY ? 7 : 5;
   for (let b = 0; b < blades; b++) {
     const a = b / blades * 6.283 + r(), d = 0.06 + r() * 0.2, ox = Math.cos(a) * d, oz = Math.sin(a) * d, w = 0.034 + r() * 0.03, h = 0.6 + r() * 0.4, lean = 0.18 + r() * 0.35;
     const fx = Math.cos(a + 1.57 + r() - 0.5), fz = Math.sin(a + 1.57), lx = Math.cos(a) * lean, lz = Math.sin(a) * lean, i = p.length / 3;
@@ -106,7 +106,7 @@ function field(scene, geo, mat, items, always) {
 }
 
 export function createGrass(scene, colliders) {
-  const r = mulberry(99), s = [0, 0, 0, 0], items = [], step = QUALITY ? 0.37 : 0.56, L = LAYOUT;
+  const r = mulberry(99), s = [0, 0, 0, 0], items = [], step = QUALITY ? 0.37 : 0.47, L = LAYOUT;
   const solid = colliders.filter(c => c.r > 1.2 && c !== colliders.pond);
   const blocked = (x, z) => { for (const c of solid) if (dist2d(x, z, c.x, c.z) < c.r - 0.2) return true; return dist2d(x, z, L.pond.x, L.pond.z) < L.pond.r - 0.4; };
   for (let z = -WORLD_R - 8; z < WORLD_R + 8; z += step) for (let x = -WORLD_R - 8; x < WORLD_R + 8; x += step) {

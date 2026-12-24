@@ -126,7 +126,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#17233f;overscroll-beh
 .touch .stick{display:block;position:absolute;left:0;top:0;width:124px;height:124px;margin:-62px;border-radius:50%;border:3px solid #fff9;background:#1d163033;opacity:.4;will-change:transform}
 .touch .stick.on{opacity:1}
 .stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:linear-gradient(#fffdf6,#eaddc8);box-shadow:0 3px 8px #0005}
-.touch :is(.skills,.xp,.log,.tray small,.qcard .twin,.pts,.qcard p){display:none}
+.touch :is(.skills,.xp,.log,.tray small,.qcard .twin,.pts,.qcard h3){display:none}
 .touch .pad{display:block;position:absolute;right:calc(68px + var(--sr));bottom:calc(68px + var(--sb));width:0;height:0}
 .pad .s,.pad .dash{position:absolute;width:48px;height:48px;margin:-24px;border-radius:50%;left:var(--x);top:var(--y)}
 .pad .s[data-id=slash]{width:88px;height:88px;margin:-44px}

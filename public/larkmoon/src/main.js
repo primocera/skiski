@@ -21,12 +21,13 @@ game = createGame({ scene, camera, world, fx, audio, ui, post });
 window.__post = post; window.__ui = ui; window.__scene = scene; window.__cam = camera; window.__game = game; window.__renderer = renderer;
 
 // resolution follows the frame rate, so slow phones stay smooth
-const maxPr = Math.min(devicePixelRatio || 1, MOBILE ? 1.75 : 1.5); let pr = MOBILE ? Math.min(maxPr, 1.4) : maxPr, locked = false;
+// Low power mode caps phones at 30 fps, so 33 ms a frame is normal there and must not lower the sharpness.
+const dpr = devicePixelRatio || 1, maxPr = Math.min(dpr, MOBILE ? 2 : 1.5), minPr = Math.min(dpr, MOBILE ? 1.5 : 0.75); let pr = maxPr, locked = false, ceil = maxPr;
 function resize() {
   const w = innerWidth, h = innerHeight; if (!w || !h) return; game.size.w = w; game.size.h = h; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); post.resize(w, h, pr);
   camera.aspect = w / h; camera.updateProjectionMatrix(); fx.setScale(h * pr, camera.fov);
 }
-game.onQuality = q => { locked = q !== 'auto'; if (locked) pr = q === 'high' ? maxPr : q === 'low' ? 0.8 : Math.min(maxPr, 1.15); resize(); };
+game.onQuality = q => { locked = q !== 'auto'; if (locked) pr = q === 'high' ? Math.min(dpr, MOBILE ? 2.5 : 2) : q === 'low' ? Math.min(dpr, MOBILE ? 1.25 : 0.8) : Math.min(maxPr, MOBILE ? 1.6 : 1.15); resize(); };
 addEventListener('resize', resize); resize();
 
 const typing = e => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
@@ -46,7 +47,7 @@ let last = performance.now(), avg = 16, n = 0, shown = 0;
 function frame(now) {
   requestAnimationFrame(frame); const ms = now - last; last = now; const dt = Math.min(0.05, Math.max(0.0001, ms / 1000));
   game.update(dt); renderer.info.autoReset = false; renderer.info.reset(); post.render(dt);
-  if (ms > 1 && ms < 200 && document.visibilityState === 'visible') { avg += (ms - avg) * 0.04; if (!locked && ++n > 90) { n = 0; if (avg > 24 && pr > 0.65) { pr = Math.max(0.65, pr * 0.86); resize(); } else if (avg < 13 && pr < maxPr) { pr = Math.min(maxPr, pr * 1.08); resize(); } } }
+  if (ms > 1 && ms < 200 && document.visibilityState === 'visible') { avg += (ms - avg) * 0.04; if (!locked && ++n > 90) { n = 0; if (avg > (MOBILE ? 40 : 26) && pr > minPr) { ceil = pr * 0.95; pr = Math.max(minPr, pr * 0.88); resize(); } else if (avg < 14 && pr < ceil) { pr = Math.min(ceil, pr * 1.06); resize(); } } }
   if (++shown === 3) { const l = document.getElementById('load'); l.classList.add('off'); setTimeout(() => l.remove(), 800); }
   game.fps = 1000 / avg; game.pr = pr;
 }
