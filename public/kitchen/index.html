@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="/kitchen/">
+<script>if(location.pathname==="/kitchen")location.replace("/kitchen/"+location.hash)</script>
+<title>Lark &amp; Ladle</title>
+<meta name="description" content="Run and decorate your own little restaurant in the Larkmoon meadows.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="fonts.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#2b2440">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="src/ui.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/jsm/"}}</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="ui"></div>
+<div id="load" role="status"><svg viewBox="0 0 120 110" width="104"><g class="s" fill="none" stroke="#fff1d6" stroke-width="5" stroke-linecap="round"><path d="M44 34q-8-9 0-17t0-15"/><path d="M62 34q-8-9 0-17t0-15"/><path d="M80 34q-8-9 0-17t0-15"/></g><path d="M18 50h84v20a30 30 0 0 1-30 30H48a30 30 0 0 1-30-30z" fill="#e39a35"/><path d="M10 44h100v10H10z" fill="#ffcb52"/><path d="M4 56h12v10H4zM104 56h12v10h-12z" fill="#ffcb52"/></svg><p>Warming the stove</p></div>
+<style>#load{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:16px;background:#2b2440;color:#fbf5ea;font:600 17px Fredoka,system-ui,sans-serif;transition:opacity .7s;pointer-events:none}#load p{margin:0}#load.off{opacity:0}#load .s{animation:st 1.3s ease-in-out infinite alternate}@keyframes st{from{opacity:.25;transform:translateY(5px)}}</style>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
