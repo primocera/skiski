@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="/emberwake/">
+<script>if(location.pathname==="/emberwake")location.replace("/emberwake/"+location.hash)</script>
+<title>Emberwake</title>
+<meta name="description" content="Pixel art in a living 3D valley. Relight the lamps, fish, cook, climb, ride a moss hare and face the Cinder Warden.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="src/ui.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#0c1620">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/jsm/"}}</script>
+<style>#load{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;background:#0c1620;transition:opacity .9s;pointer-events:none}#load.off{opacity:0}#load i{width:14px;height:14px;background:#ffb347;box-shadow:0 0 34px 14px #ff8a2a88;transform:rotate(45deg);animation:em 1.5s ease-in-out infinite}@keyframes em{50%{transform:rotate(45deg) scale(1.5);box-shadow:0 0 60px 26px #ff8a2a66}}</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="ui"></div>
+<div id="load" role="status" aria-label="Loading"><i></i></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

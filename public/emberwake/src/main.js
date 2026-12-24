@@ -1,0 +1,43 @@
+import * as THREE from 'three';
+import { createUI } from './ui.js';
+import { createAudio } from './audio.js';
+import { createGame } from './game.js';
+import { createWorld } from './world.js';
+import { createSprites } from './sprites.js';
+import { createFx } from './fx.js';
+import { createPost } from './post.js';
+
+await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30))); // let the ember paint first
+const mobile = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('m');
+const canvas = document.getElementById('game'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 1, 90);
+let game; const on = new Proxy({}, { get: (_, k) => { const v = game && game.on[k]; return typeof v === 'function' || v === undefined ? (...a) => game?.on[k]?.(...a) : v; } });
+const world = createWorld(scene, { mobile, renderer }), sprites = createSprites(scene, world, { mobile, renderer }), fx = createFx(scene, { mobile, world, camera }), post = createPost(renderer, scene, camera, { mobile }), audio = createAudio(), ui = createUI(document.getElementById('ui'), on, { mobile, sprites });
+game = createGame({ scene, camera, world, sprites, fx, audio, ui, post, mobile }); ui.project = game.project;
+Object.assign(window, { __game: game, __renderer: renderer, __scene: scene });
+
+// Sharpness follows the frame rate, but 33 ms is simply what low power mode allows, so it never lowers anything on a phone.
+const dpr = devicePixelRatio || 1, maxPr = Math.min(dpr, mobile ? 2 : 1.5), minPr = Math.min(dpr, mobile ? 1.5 : .75); let pr = maxPr, ceil = maxPr;
+function resize() { const w = innerWidth, h = innerHeight; if (!w || !h) return; game.size.w = w; game.size.h = h; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); post.setSize(w, h, pr); }
+addEventListener('resize', resize); resize();
+
+const skip = e => e.ctrlKey || e.metaKey || e.altKey;
+addEventListener('keydown', e => { if (skip(e)) return; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.code === 'Enter' && e.target.closest?.('.layer')) return; game.key(e.code, true); });
+addEventListener('keyup', e => game.key(e.code, false));
+addEventListener('blur', () => { game.inp.keys.clear(); game.inp.atk = false; });
+const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3();
+canvas.addEventListener('pointerdown', e => { game.on.start(); if (e.pointerType === 'touch') return; e.preventDefault(); if (e.button === 2) return game.on.parry(); if (e.button) return; ground.constant = -game.H.p.y - .8; ray.setFromCamera({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 }, camera); let a = null; if (ray.ray.intersectPlane(ground, hitP)) { const x = hitP.x - game.H.p.x, z = hitP.z - game.H.p.z, l = Math.hypot(x, z); if (l > .3) a = { x: x / l, z: z / l }; } game.on.attack(true, a); });
+addEventListener('pointerup', e => { if (e.pointerType !== 'touch' && e.button === 0 && game.inp.atk || game.F.ph === 'power' && e.target === canvas) game.on.attack(false); });
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (Math.abs(e.deltaY) > 20) game.on.weapon(); }, { passive: false });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+game.init(); let last = performance.now(), avg = 16, n = 0, shown = 0;
+function frame(now) {
+  requestAnimationFrame(frame); if (window.__hold) { last = now; return; } const ms = now - last; last = now; game.update(Math.min(.05, Math.max(.0001, ms / 1000)));
+  renderer.info.autoReset = false; renderer.info.reset(); post.render(ms / 1000);
+  if (ms > 1 && ms < 200 && document.visibilityState === 'visible') { avg += (ms - avg) * .04; if (++n > 90) { n = 0; if (avg > (mobile ? 40 : 26) && pr > minPr) { ceil = pr * .95; pr = Math.max(minPr, pr * .88); resize(); } else if (avg < 14 && pr < ceil) { pr = Math.min(ceil, pr * 1.06); resize(); } } }
+  if (++shown === 3) { const l = document.getElementById('load'); l.classList.add('off'); setTimeout(() => l.remove(), 1000); } game.fps = 1000 / avg; game.pr = pr;
+}
+requestAnimationFrame(frame);
+if ('serviceWorker' in navigator && self === top && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});

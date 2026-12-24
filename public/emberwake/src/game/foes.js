@@ -1,0 +1,86 @@
+// Regular enemies: notice, circle, take turns, show the blow, strike, rest.
+import * as THREE from 'three';
+import { FOES } from '../data.js';
+const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+export function createFoes(G) {
+  const { world, sprites, fx, tells, audio } = G, list = [], shots = [];
+  const V = new THREE.Vector3();
+  function spawn(kind, x, z, camp) {
+    const d = FOES[kind], f = { kind, d, a: sprites.make(kind), p: new THREE.Vector3(x, 0, z), home: { x, z }, hp: d.hp, max: d.hp, poise: d.poise, st: 'idle', t: rnd(2), dx: 0, dz: 1, kx: 0, kz: 0, cool: rnd(1, 2), side: Math.random() < .5 ? -1 : 1, camp, r: d.r, h: d.h, seen: 0 };
+    world.collide(f.p, d.r); f.home.x = f.p.x; f.home.z = f.p.z; f.p.y = world.heightAt(f.p.x, f.p.z); f.a.group.position.copy(f.p); anim(f, 'idle', true); list.push(f); return f;
+  }
+  function anim(f, n, loop = false, speed = 1) { if (f.an === n && loop) return; f.an = n; f.a.setAnim(n, { loop, speed }); }
+  const go = (f, st) => { f.st = st; f.t = 0; };
+  function fillCamp(c, i) { c.alive = c.kinds.length; c.clearedAt = 0; c.kinds.forEach((k, j) => { const a = j / c.kinds.length * 6.28 + i, r = c.kinds.length > 1 ? c.r * .6 : 0; spawn(k, c.x + Math.cos(a) * r, c.z + Math.sin(a) * r, c); }); }
+  world.camps.forEach(fillCamp);
+
+  function hurt(f, dmg, dx, dz, o = {}) {
+    if (f.st === 'die') return false; let crit = o.crit, shell = false;
+    if (f.d.shell && f.st !== 'stagger' && !o.skill && dx * f.dx + dz * f.dz < -.25) { dmg *= .3; shell = true; if (!G.once.shell) { G.once.shell = 1; G.ui.toast('Its shell is thick. Get behind it, or parry.'); } }
+    if (f.st === 'stagger') { dmg *= 1.6; crit = true; }
+    dmg = Math.max(1, Math.round(dmg * rnd(.92, 1.08))); f.hp -= dmg; f.poise -= (o.poise || 8) * (shell ? .3 : 1); f.seen = 6; f.show = 3; alert(f);
+    f.a.flash(shell ? '#ffd9a0' : '#ffffff'); V.copy(f.p); V.y += f.h * .55; fx.hit(V, { x: dx, z: dz }, !!crit); V.y += f.h * .6; fx.number(V, dmg, !!crit); audio.sfx(shell ? 'clang' : crit ? 'crit' : 'hit', { pan: G.pan(f.p) });
+    const k = (o.knock || 1) * (f.d.r > .7 ? .3 : 1) * (shell ? .3 : 1); f.kx += dx * k * 4; f.kz += dz * k * 4;
+    if (f.hp <= 0) return die(f, dx, dz), true;
+    if (f.poise <= 0) stagger(f, 1.1); else if (f.st !== 'tell' && f.st !== 'act' && f.st !== 'stagger' && !f.d.shell) { go(f, 'hurt'); anim(f, 'hurt'); }
+    return true;
+  }
+  function stagger(f, time = 1.5) { f.tell?.end(); f.tell = null; f.poise = f.d.poise; go(f, 'stagger'); f.stagger = time; anim(f, 'stagger', true); audio.sfx('stagger', { pan: G.pan(f.p) }); }
+  function die(f, dx, dz) { f.tell?.end(); go(f, 'die'); anim(f, 'die'); f.kx += dx * 6; f.kz += dz * 6; audio.sfx('foedie', { pan: G.pan(f.p) }); G.S.kills[f.kind] = (G.S.kills[f.kind] || 0) + 1; if (f.camp && --f.camp.alive <= 0) f.camp.clearedAt = G.T; G.drop(f.p, f.d.drop, f.d.embers); }
+  function alert(f) { for (const o of list) if (o.camp === f.camp && f.camp && o.st === 'idle' && o.p.distanceTo(f.p) < 7) { o.seen = 6; } }
+
+  function shoot(f) { const h = G.H, dy = 1, dir = V.set(f.dx, 0, f.dz).clone(), from = new THREE.Vector3(f.p.x + f.dx * .5, f.p.y + dy, f.p.z + f.dz * .5), pr = fx.projectile('wisp', from, dir); shots.push({ pr, dir, sp: 9.5, t: 0, dmg: f.d.dmg, src: f, y: h.p.y + 1 }); audio.sfx('wisp', { pan: G.pan(f.p) }); }
+  function shot(o) { shots.push(o); }
+
+  function think(f, dt) {
+    const h = G.H, d = f.d; f.t += dt; f.cool -= dt; f.show = (f.show || 0) - dt;
+    const dx = h.p.x - f.p.x, dz = h.p.z - f.p.z, dist = Math.hypot(dx, dz) || .01, nx = dx / dist, nz = dz / dist, sees = h.st !== 'dead' && !G.calm && Math.abs(h.p.y - f.p.y) < 2.6;
+    f.p.x += f.kx * dt; f.p.z += f.kz * dt; const fr = Math.exp(-9 * dt); f.kx *= fr; f.kz *= fr;
+    let vx = 0, vz = 0, face = true;
+    switch (f.st) {
+      case 'idle': {
+        anim(f, 'idle', true); face = false;
+        if (f.seen > 0 || (sees && dist < d.see)) { if (sees) { f.seen = 6; go(f, 'notice'); anim(f, 'idle', true); f.dx = nx; f.dz = nz; audio.sfx('notice', { pan: G.pan(f.p) }); G.noticed(f); } else f.seen -= dt; break; }
+        if (f.t > 3) { f.t = 0; const a = rnd(6.28); f.wx = f.home.x + Math.cos(a) * 1.6; f.wz = f.home.z + Math.sin(a) * 1.6; }
+        if (f.wx !== undefined) { const wx = f.wx - f.p.x, wz = f.wz - f.p.z, wd = Math.hypot(wx, wz); if (wd > .25 && f.t < 1.8) { vx = wx / wd * 1.1; vz = wz / wd * 1.1; f.dx = wx / wd; f.dz = wz / wd; anim(f, 'run', true, .5); } }
+        break; }
+      case 'notice': if (f.t > .35) go(f, 'chase'); f.dx = nx; f.dz = nz; break;
+      case 'chase': {
+        if (!sees || Math.hypot(f.p.x - f.home.x, f.p.z - f.home.z) > 20) { f.seen -= dt * (sees ? 3 : 2); if (f.seen <= 0) { go(f, 'back'); break; } } else f.seen = 6;
+        f.dx = nx; f.dz = nz; const busy = list.filter(o => o !== f && (o.st === 'tell' || o.st === 'act')).length, ready = f.cool <= 0 && busy < 2;
+        if (d.shot) { // keep a good distance
+          const want = dist < 5 ? -1 : dist > d.reach ? 1 : 0; vx = nx * want - nz * f.side * .45; vz = nz * want + nx * f.side * .45; if (ready && dist < d.reach + 2 && dist > 2.5) { begin(f); break; }
+        } else { const near = ready ? d.reach * .92 : 3.6; if (dist > near + .3) { vx = nx; vz = nz; } else if (!ready) { const b = dist < 2.6 ? -.7 : 0; vx = -nz * f.side * .5 + nx * b; vz = nx * f.side * .5 + nz * b; } if (ready && dist <= d.reach + .35) { begin(f); break; } }
+        for (const o of list) if (o !== f && o.st !== 'die') { const ex = f.p.x - o.p.x, ez = f.p.z - o.p.z, ed = Math.hypot(ex, ez) || .01, m = f.r + o.r + .5; if (ed < m) { vx += ex / ed * (m - ed) * 2; vz += ez / ed * (m - ed) * 2; } }
+        const sp = d.speed * (dist > 6 ? 1.15 : 1); vx *= sp; vz *= sp; const mv = Math.hypot(vx, vz); if (mv > sp * 1.2) { vx *= sp * 1.2 / mv; vz *= sp * 1.2 / mv; } anim(f, mv > .3 ? 'run' : 'idle', true, Math.min(1.2, mv / 3)); break; }
+      case 'tell': {
+        if (f.t < f.tt * .6) { f.dx = nx; f.dz = nz; } if (f.tell) f.tell.place(f.p.x, f.p.z, f.dx, f.dz);
+        if (f.t >= f.tt) { go(f, 'act'); anim(f, 'atk'); f.hitDone = false; f.tell = null; if (d.shot) shoot(f); else { audio.sfx(d.shape === 'circle' ? 'slam' : 'swipe', { pan: G.pan(f.p) }); V.copy(f.p); V.y += .7; d.shape === 'circle' ? (fx.dust(f.p), G.shake(.35)) : fx.slash(V, { x: f.dx, z: f.dz }, 'claw'); } } break; }
+      case 'act':
+        if (d.lunge) { vx = f.dx * d.lunge / d.act * .6; vz = f.dz * d.lunge / d.act * .6; }
+        if (!d.shot && !f.hitDone && dist < d.range + h.r && (d.shape === 'circle' || (nx * f.dx + nz * f.dz) > Math.cos(d.arc * Math.PI / 360 + .12))) { f.hitDone = true; G.strike(d.dmg, f); }
+        if (f.t > d.act) { if (d.second && !f.combo && dist < 4 && f.st === 'act') { f.combo = 1; begin(f, d.second); } else { f.combo = 0; go(f, 'rec'); } } break;
+      case 'rec': if (f.t > .25) anim(f, 'idle', true); if (f.t > d.rec) { f.cool = rnd(.6, 1.5); f.side *= Math.random() < .4 ? -1 : 1; go(f, 'chase'); } face = false; break;
+      case 'hurt': if (f.t > .26) go(f, 'chase'); break;
+      case 'stagger': face = false; if (f.t > f.stagger) { f.cool = .4; go(f, 'chase'); } break;
+      case 'back': { const bx = f.home.x - f.p.x, bz = f.home.z - f.p.z, bd = Math.hypot(bx, bz); f.hp = Math.min(f.max, f.hp + 30 * dt); if (bd < .4 || f.t > 9) { if (f.t > 9) { f.p.x = f.home.x; f.p.z = f.home.z; } go(f, 'idle'); f.seen = 0; } else { f.dx = bx / bd; f.dz = bz / bd; vx = f.dx * d.speed; vz = f.dz * d.speed; anim(f, 'run', true); if (sees && dist < d.see * .6 && f.t > 1) { f.seen = 6; go(f, 'chase'); } } break; }
+      case 'die': f.p.y = world.heightAt(f.p.x, f.p.z); if (f.t > 1.1) { f.a.remove(); f.gone = true; } break;
+    }
+    f.p.x += vx * dt; f.p.z += vz * dt; world.collide(f.p, f.r); f.p.y += (world.heightAt(f.p.x, f.p.z) - f.p.y) * Math.min(1, dt * 14);
+    f.a.group.position.copy(f.p); f.a.face(f.dx, f.dz);
+  }
+  function begin(f, time) { const d = f.d; go(f, 'tell'); f.tt = time || d.tell; anim(f, 'tell', false, 1 / Math.max(.4, f.tt)); audio.sfx('tell', { vol: .5, pan: G.pan(f.p) }); if (!d.shot) f.tell = d.shape === 'circle' ? tells.circle(f.p.x, f.p.z, d.range, f.tt) : tells.cone(f.p.x, f.p.z, f.dx, f.dz, d.range, d.arc, f.tt); }
+
+  function update(dt) {
+    const h = G.H; let fight = 0;
+    for (let i = list.length; i--;) { const f = list[i], far = Math.abs(f.p.z - h.p.z) > 34 || Math.abs(f.p.x - h.p.x) > 34; f.a.group.visible = !far; if (far && f.st === 'idle') continue; think(f, dt); if (f.gone) list.splice(i, 1); else if (f.st !== 'idle' && f.st !== 'die' && f.st !== 'back') fight++; }
+    for (let i = shots.length; i--;) { const s = shots[i], p = s.pr.pos; s.t += dt; p.x += s.dir.x * s.sp * dt; p.z += s.dir.z * s.sp * dt; p.y += (s.y - p.y) * Math.min(1, dt * 3); let end = s.t > (s.life || 2.2) || p.y < world.heightAt(p.x, p.z) - .2;
+      if (s.mine) { for (const f of G.targets()) if (Math.hypot(f.p.x - p.x, f.p.z - p.z) < f.r + (s.r || .35) && !(s.hit ||= new Set()).has(f)) { s.hit.add(f); f.hurt(s.dmg, s.dir.x, s.dir.z, s.o); if (!s.pierce) { end = true; break; } } }
+      else if (Math.hypot(h.p.x - p.x, h.p.z - p.z) < h.r + .3) { const r = G.strike(s.dmg, s.src, s); if (r === 'perfect') { s.mine = true; s.dir.set(s.src.p.x - p.x, 0, s.src.p.z - p.z).normalize(); s.sp *= 1.7; s.t = 0; s.dmg *= 2.4; s.y = s.src.p.y + s.src.h * .5; s.o = { crit: true, poise: 30 }; } else if (r !== 'evade') end = true; }
+      if (end) { s.pr.remove(); shots.splice(i, 1); } }
+    world.camps.forEach((c, i) => { if (c.alive <= 0 && c.clearedAt && G.T - c.clearedAt > 150 && Math.hypot(c.x - h.p.x, c.z - h.p.z) > 40) fillCamp(c, i); });
+    return fight;
+  }
+  const wrap = f => (f.hurt ||= (a, b, c, o) => hurt(f, a, b, c, o), f);
+  return { list, shots, spawn, update, hurt, stagger, shot, wrap, clearShots() { for (const s of shots) s.pr.remove(); shots.length = 0; }, reset() { for (const f of list) { f.tell?.end(); f.a.remove(); } list.length = 0; world.camps.forEach(fillCamp); }, removeSummons() { for (let i = list.length; i--;) if (!list[i].camp) { list[i].tell?.end(); list[i].a.remove(); list.splice(i, 1); } } };
+}

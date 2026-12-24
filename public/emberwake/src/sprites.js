@@ -1,0 +1,92 @@
+// All characters in one draw call: one shared pixel atlas, one instanced card per actor, lit by the world.
+import * as THREE from 'three';
+import { bake, bakeGen, palette } from './sprites/raster.js';
+import { HERO } from './sprites/hero.js';
+import { imp, husk, archer, brute, boss } from './sprites/foes.js';
+import { hare, hobb, fish, crow, frog } from './sprites/critters.js';
+import { icon, portrait } from './sprites/icons.js';
+const DEFS = { sword: HERO.sword, spear: HERO.spear, bow: HERO.bow, imp, husk, archer, brute, boss, hare, hobb, fish, crow, frog }, ROW = Object.fromEntries(Object.keys(DEFS).map((k, i) => [k, i]));
+const SIZE = 2048, LAYERS = 2, MAX = 48, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// default length in seconds where the game stretches an animation, and [strike time given by the game, strike time in the drawing]
+const DUR = { atk1: .4, atk2: .4, atk3: .4, bow: .4, dodge: .4, tell: 1, tell2: 1, tell3: 1 }, WARP = { atk1: [.22, .36], atk2: [.2, .34], atk3: [.25, .5], bow: [.48, .72] };
+const ALT = { tell2: 'tell', tell3: 'tell', atk2: 'atk', atk3: 'atk', atk1: 'atk', roar: 'tell', walk: 'run', stagger: 'hurt', talk: 'idle', sit: 'idle', climb: 'idle' };
+
+const COMMON = `attribute vec4 aPos, aRect, aOff, aFx, aTint; varying vec3 vTexel; varying float vW; flat varying vec4 vRect; flat varying vec4 vFx; flat varying vec4 vTint; flat varying float vLayer, vMir;
+void card(out vec2 l) { float b = -aOff.y, t = aRect.w - aOff.y, m = clamp(0., b, t); l.x = (position.x * aRect.z - aOff.x) * aOff.z; l.y = position.y < .5 ? b : position.y < 1.5 ? m : t; vRect = aRect; vFx = aFx; vTint = aTint; vLayer = aOff.w; vMir = aOff.z; vTexel = vec3(position.x * aRect.z, l.y + aOff.y, 1.); vW = 1.; }`;
+const FETCH = `uniform highp sampler2DArray uAtlas; uniform sampler2D uPal; varying vec3 vTexel; varying float vW; flat varying vec4 vRect; flat varying vec4 vFx; flat varying vec4 vTint; flat varying float vLayer, vMir;
+vec2 texel(ivec2 p) { ivec2 s = ivec2(vRect.zw); if (p.x < 0 || p.y < 0 || p.x >= s.x || p.y >= s.y) return vec2(0.); return texelFetch(uAtlas, ivec3(ivec2(vRect.xy) + p, int(vLayer)), 0).rg; }`;
+
+export function createSprites(scene, world, { mobile = false, renderer = null } = {}) {
+  // ---- atlas: allocated once, each character uploaded as a block when it is first needed
+  const tex = new THREE.DataArrayTexture(new Uint8Array(0), SIZE, SIZE, LAYERS); tex.format = THREE.RGFormat; tex.type = THREE.UnsignedByteType; tex.internalFormat = 'RG8'; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.unpackAlignment = 1; tex.source.dataReady = false; tex.needsUpdate = true;
+  const palData = new Uint8Array(256 * 16 * 4), pal = new THREE.DataTexture(palData, 256, 16, THREE.RGBAFormat); pal.colorSpace = THREE.SRGBColorSpace; for (const k in DEFS) palData.set(palette(DEFS[k].mats), ROW[k] * 1024); pal.needsUpdate = true;
+  const books = {}, pend = [], used = [{ y: 0, l: 0, r: 0 }, { y: 0 }];
+  function place(k, b) {
+    let x = 0, y, layer = k === 'boss' ? 1 : 0; const u = used[layer]; if (b.W > 1024) { y = u.y; u.y += b.H; if (layer === 0) u.l = u.r = Math.max(u.l, u.r, u.y); } else { if (!u.l) u.l = u.r = u.y; if (u.l <= u.r) { y = u.l; u.l += b.H; } else { x = 1024; y = u.r; u.r += b.H; } }
+    if (y + b.H > SIZE) throw new Error('sprite atlas full: ' + k); books[k] = { x, y, layer, anims: b.anims, W: b.W, H: b.H }; const src = new THREE.DataTexture(b.data, b.W, b.H, THREE.RGFormat); src.unpackAlignment = 1; pend.push({ src, x, y, layer }); return books[k];
+  }
+  let bossGen = null; const book = k => { if (books[k]) return books[k]; if (k === 'boss' && bossGen) { let r; do r = bossGen.next(); while (!r.done); bossGen = null; return place(k, r.value); } return place(k, bake(DEFS[k])); };
+  const pushUp = r => { while (pend.length) { const p = pend.shift(), v = new THREE.Vector3(p.x, p.y, p.layer); r.copyTextureToTexture(p.src, tex, null, v); p.src.dispose(); } };
+  book('sword'); book('spear'); book('bow');
+
+  // ---- one mesh for everybody
+  const geo = new THREE.InstancedBufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 2, 0, 1, 2, 0], 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); geo.setIndex([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4]);
+  const A = {}; for (const n of ['aPos', 'aRect', 'aOff', 'aFx', 'aTint']) { A[n] = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage); geo.setAttribute(n, A[n]); } geo.instanceCount = 0;
+  const U = { uAtlas: { value: tex }, uPal: { value: pal }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uNight: { value: 0 } };
+  const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); mat.onBeforeCompile = s => {
+    Object.assign(s.uniforms, U);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uSun;\n' + COMMON).replace('#include <begin_vertex>', `vec2 l; card(l); float px = aPos.w; vec3 base = aPos.xyz, R3 = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), U3 = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), F3 = normalize(vec3(viewMatrix[0][2], 0., viewMatrix[2][2]));
+      vec3 Q = base + R3 * l.x * px + U3 * l.y * px, D = Q - cameraPosition; float t = l.y < -.01 ? (base.y + .03 - cameraPosition.y) / D.y : dot(base - cameraPosition, F3) / dot(D, F3); vec3 P = cameraPosition + D * t; P -= normalize(D) * aFx.y; vec3 transformed = P;`)
+      .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(transformed, 1.); gl_Position = projectionMatrix * mvPosition; vW = gl_Position.w; vTexel.xy *= vW;')
+      .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(base + vec3(0., .25 + max(l.y, 0.) * px * .8, 0.) + uSun * .55, 1.);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSun, uSunC; uniform float uNight; vec3 sN; float sE;\n' + FETCH)
+      .replace('#include <map_fragment>', `vec2 tp = vTexel.xy / vW, fw = clamp(fwidth(tp), vec2(1e-4), vec2(1.)), fr = fract(tp - .5), bl = clamp((fr - .5) / fw + .5, 0., 1.); ivec2 ip = ivec2(floor(tp - .5)); vec4 acc = vec4(0.); vec2 nn = vec2(0.); float ee = 0.;
+        for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { float w = (i == 0 ? 1. - bl.x : bl.x) * (j == 0 ? 1. - bl.y : bl.y); if (w < .004) continue; vec2 q = texel(ip + ivec2(i, j)) * 255.; if (q.x < .5) continue; vec4 c = texelFetch(uPal, ivec2(int(q.x + .5), int(vFx.x + .5)), 0); acc += vec4(c.rgb, 1.) * w; ee += c.a * w; nn += (vec2(floor(q.y / 16.), mod(floor(q.y + .5), 16.)) / 7. - 1.) * w; }
+        if (acc.a < .5) discard; if (vFx.z < .999) { float d = fract(sin(dot(floor(tp), vec2(12.99, 78.23))) * 43758.5); if (d > vFx.z) discard; }
+        diffuseColor.rgb = acc.rgb / acc.a; sE = ee / acc.a; nn = nn / acc.a * vec2(vMir, 1.); sN = vec3(nn, sqrt(max(.04, 1. - dot(nn, nn))));`)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(mix(sN, vec3(0., .25, 1.), .3)); nonPerturbedNormal = normal;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * (sE * mix(1.15, 1.9, uNight) + mix(vec3(.24, .2, .17), vec3(.05, .07, .1), uNight));')
+      .replace('#include <opaque_fragment>', `vec3 sv = (viewMatrix * vec4(uSun, 0.)).xyz; float rim = smoothstep(.62, .95, length(sN.xy)) * smoothstep(-.1, .7, dot(normalize(sN.xy + 1e-4), normalize(sv.xy + 1e-4)));
+        outgoingLight = outgoingLight * (1. - sE * .7) + (diffuseColor.rgb + .06) * uSunC * rim * .3; outgoingLight += diffuseColor.rgb * vFx.w * vec3(1., .66, .36) * smoothstep(-.9, .6, -sN.y + sN.z * .5) * uNight; outgoingLight = mix(outgoingLight, vTint.rgb * 1.6, vTint.a);\n#include <opaque_fragment>`);
+  };
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); depth.onBeforeCompile = s => {
+    Object.assign(s.uniforms, U);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + COMMON).replace('#include <begin_vertex>', 'vec2 l; card(l); float px = aPos.w; vec3 R3 = vec3(viewMatrix[0][0], 0., viewMatrix[2][0]); R3 = length(R3) < .05 ? vec3(1., 0., 0.) : normalize(R3); vec3 transformed = aPos.xyz + R3 * l.x * px + vec3(0., max(l.y, 0.) * px * 1.08, 0.);').replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(transformed, 1.); gl_Position = projectionMatrix * mvPosition;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FETCH).replace('#include <map_fragment>', 'if (texel(ivec2(floor(vTexel.xy / vW))).x < .002 || vFx.z < .6) discard;');
+  };
+  const mesh = new THREE.Mesh(geo, mat); mesh.name = 'sprites'; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = depth; mesh.matrixAutoUpdate = false; scene.add(mesh);
+
+  // ---- actors
+  const actors = [], tmp = new THREE.Color(), wp = new THREE.Vector3(); let sun = null, hemi = null, age = 0;
+  function actor(kind) {
+    const isHero = kind === 'hero', main = isHero ? 'sword' : kind; if (!DEFS[main]) throw new Error('no sprite: ' + kind); book(main);
+    const group = new THREE.Group(); scene.add(group); let weapon = 'sword', bk = books[main], row = ROW[main], an = null, name = '', t = 0, dur = 1, speed = 1, loop = true, done = false, dir = 0, mir = 1, ang = 0; const fl = { c: new THREE.Color(), k: 0 };
+    const find = n => { for (let i = 0, m = n; i < 3 && m; i++, m = ALT[m]) if (bk.anims[m]) return m; return null; };
+    const pick = n => { if (isHero) { const w = books[weapon].anims[n] ? weapon : 'sword'; bk = books[w]; row = ROW[w]; } return find(n) || 'idle'; };
+    const api = {
+      group, kind, alpha: 1, glow: isHero ? .5 : 0, scale: 1, get done() { return done; }, get anim() { return name; }, has: n => isHero ? !!books.sword.anims[n] : !!bk.anims[n],
+      setAnim(n, o = {}) { if (typeof o !== 'object') o = { loop: !!o }; const r = pick(n), L = o.loop ?? bk.anims[r].loop; speed = o.speed ?? 1; if (n === name && L && loop) return api; name = n; an = bk.anims[r]; loop = L; t = 0; done = false; dur = (isHero || n.startsWith('tell')) && DUR[n] && r === n ? DUR[n] : an.n / an.fps; api.warp = isHero ? WARP[n] : null; if (!isHero && !L && n.startsWith('atk') && an.hit) t = an.hit * .55; return api; },
+      face(dx, dz) { if (dx * dx + dz * dz < 1e-6) return; ang = Math.atan2(dx, dz); const cur = dir * Math.PI / 4 * mir, d = Math.atan2(Math.sin(ang - cur), Math.cos(ang - cur)); if (Math.abs(d) < .5) return; const k = Math.round(ang / (Math.PI / 4)); dir = Math.min(4, Math.abs(k)); if (dir > 0 && dir < 4) mir = k < 0 ? -1 : 1; },
+      flash(hex = '#ffffff', k = .85) { fl.c.set(hex); fl.k = k; }, setWeapon(id) { if (books[id] && id !== weapon) { weapon = id; if (name) { const r = pick(name); an = bk.anims[r]; } } return api; }, remove() { const i = actors.indexOf(api); if (i >= 0) actors.splice(i, 1); group.removeFromParent(); },
+      step(dt) { if (!done) { t += dt * speed / dur; if (loop) t %= 1; else if (t >= 1) { t = 1; done = true; } } fl.k = Math.max(0, fl.k - dt * 7); },
+      write(i) {
+        let u = t; if (api.warp) { const [g, h] = api.warp; u = t < g ? t / g * h : h + (t - g) / (1 - g) * (1 - h); } const c = an.rects[dir][Math.min(an.n - 1, Math.floor(u * an.n + (loop ? 0 : .001)))], j = i * 4; group.getWorldPosition(wp);
+        A.aPos.array.set([wp.x, wp.y, wp.z, api.scale / 28.2], j); A.aRect.array.set([bk.x + c.x, bk.y + c.y, c.w, c.h], j); A.aOff.array.set([c.ox, c.oy, mir, bk.layer], j); A.aFx.array.set([row, name === 'ride' ? .9 : .3, api.alpha, api.glow], j); A.aTint.array.set([fl.c.r, fl.c.g, fl.c.b, fl.k], j);
+      }
+    };
+    actors.push(api); api.setAnim('idle', { loop: true }); api.face(0, 1); return api;
+  }
+  const hero = actor('hero'), seen = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+  if (renderer) renderer.domElement.addEventListener('webglcontextrestored', () => { const ks = Object.keys(books); used[0] = { y: 0, l: 0, r: 0 }; used[1] = { y: 0 }; pend.length = 0; for (const k of ks) { const old = books[k]; delete books[k]; const b = place(k, bake(DEFS[k])); old.x = b.x; old.y = b.y; old.anims = b.anims; books[k] = old; } });
+  return {
+    hero, make: actor, portrait, icon, mesh, kinds: Object.keys(DEFS), books, list: actors,
+    update(dt, camera) {
+      age += dt; if (!sun) scene.traverse(o => { if (o.isDirectionalLight && (!sun || o.castShadow)) sun = o; if (o.isHemisphereLight) hemi = o; });
+      if (sun) { U.uSun.value.copy(sun.position).sub(sun.target.position).normalize(); U.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity); U.uNight.value = clamp((2.6 - sun.intensity) / 1.2, 0, 1); }
+      // the boss is drawn in small slices long before it is met
+      if (!books.boss && age > 2) { bossGen ||= bakeGen(DEFS.boss); const e = performance.now() + (mobile ? 3 : 4); let r; do r = bossGen.next(); while (!r.done && performance.now() < e); if (r.done) { bossGen = null; place('boss', r.value); } }
+      if (renderer) pushUp(renderer); let n = 0; for (const a of actors) { a.step(dt); if (n < MAX && a.alpha > 0 && seen(a.group)) { if (camera) { a.group.getWorldPosition(wp); if (Math.abs(wp.x - camera.position.x) > 34 || wp.z > camera.position.z + 4 || wp.z < camera.position.z - 70) continue; } a.write(n++); } }
+      geo.instanceCount = n; mesh.visible = n > 0; for (const k in A) { A[k].clearUpdateRanges(); A[k].addUpdateRange(0, n * 4); A[k].needsUpdate = true; }
+    }
+  };
+}
