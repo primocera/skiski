@@ -33,7 +33,7 @@ export const ITEMS = {
   minnow: { name: 'Minnow', kind: 'fish' }, trout: { name: 'Mere trout', kind: 'fish' }, glowcarp: { name: 'Lantern carp', kind: 'fish' },
   herb: { name: 'Bitterleaf', kind: 'green' }, root: { name: 'Bog root', kind: 'root' }, mushroom: { name: 'Brown cap', kind: 'cap' }, berry: { name: 'Duskberry', kind: 'berry' },
 };
-export const BUFFS = { might: 'Hits harder', ward: 'Takes less', swift: 'Moves faster', focus: 'Fills focus' };
+export const BUFFS = { might: 'Hits harder', ward: 'Takes less damage', swift: 'Moves faster', focus: 'Fills focus' };
 // first match wins; need = kinds that must be in the pot
 export const DISHES = {
   lanternsteak: { name: 'Lantern steak', how: 'grill', need: ['glowcarp'], heal: 70, buff: 'might', time: 90 },
