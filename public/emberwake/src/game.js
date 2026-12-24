@@ -220,11 +220,12 @@ export function createGame(X) {
   // ---------- camera ----------
   const cam = new THREE.Vector3(), look = new THREE.Vector3(); let zoom = 1, seed = 0;
   function moveCamera(dt) {
-    const asp = G.size.w / G.size.h; let D = asp < .8 ? 28 : G.size.h < 480 ? 20 : 24; V.copy(H.p);
+    const asp = G.size.w / G.size.h; let D = asp < .8 ? 38 : G.size.h < 480 ? 25 : 28; V.copy(H.p);
     if (H.vx || H.vz) { V.x += H.vx * .2; V.z += H.vz * .16; } if (boss.on) { V.lerp(V2.set(boss.p.x, H.p.y, boss.p.z), .32); D *= asp < .8 ? 1.12 : 1.2; } if (H.mount) D *= 1.12; if (F.on) { V.x += H.dx * 2.5; V.z += H.dz * 2.5; D *= .82; } if (H.st === 'cook') D *= .8;
     let k = 1 - Math.exp(-dt * 6.5); if (scenePan) { scenePan.t += dt; const p = scenePan; if (p.path) { const u = clamp(p.t / (p.d - 1)) * (p.path.length - 1), i = Math.min(p.path.length - 2, u | 0), f = u - i, e = f * f * (3 - 2 * f), a = p.path[i], b = p.path[i + 1]; const x = a.x + (b.x - a.x) * e, z = a.z + (b.z - a.z) * e; V.set(x, world.heightAt(x, z), z); D *= 1.25; k = 1 - Math.exp(-dt * 3); if (p.t > p.d) { scenePan = null; cam.copy(H.p); } } else { V.lerp(at(p.s, 1.5).clone(), .8); D *= 1.12; k = 1 - Math.exp(-dt * 2.6); if (p.t > p.d) scenePan = null; } }
     cam.lerp(V, k); zoom += (D - zoom) * (zoom === 1 ? 1 : 1 - Math.exp(-dt * 2.5)); shake = Math.max(0, shake - dt * 2.2); seed += dt * 34; nudge.multiplyScalar(Math.exp(-dt * 9)); const sh = shake * shake * .45, sx = Math.sin(seed * 1.7) * sh, sy = Math.sin(seed * 2.3 + 1) * sh;
-    look.set(cam.x + nudge.x + sx, cam.y + .9, cam.z + nudge.y + sy); const P = 48 * DEG; camera.position.set(look.x, look.y + Math.sin(P) * zoom, look.z + Math.cos(P) * zoom); camera.lookAt(look); camera.updateMatrixWorld();
+    look.set(cam.x + nudge.x + sx, cam.y + .9, cam.z + nudge.y + sy + (asp < .8 && !F.on ? 1.5 : 0));   // upright phones: the hero stands above the buttons
+     const P = 48 * DEG; camera.position.set(look.x, look.y + Math.sin(P) * zoom, look.z + Math.cos(P) * zoom); camera.lookAt(look); camera.updateMatrixWorld();
   }
   function project(v) { const p = v.clone().project(camera); return { x: (p.x * .5 + .5) * G.size.w, y: (-p.y * .5 + .5) * G.size.h }; }
   G.project = project;

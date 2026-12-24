@@ -2,13 +2,14 @@
 import { V, frame, at, sub, dirOf, ik, along, ident } from './raster.js';
 const S = Math.sin, C = Math.cos, PI = Math.PI, TAU = PI * 2;
 export const HERO_MATS = {
-  skin: { soft: 1, c: ['#6b3532', '#c98468', '#eab08e', '#fad0ac', '#ffe2c4', '#fff0dc'] },
+  skin: { soft: 1, c: ['#7a4038', '#dc9c80', '#f6c6a6', '#ffdfc2', '#ffecd8', '#fff6ea'] },
   blush: { soft: 1, c: ['#d98468', '#e0896c', '#ee9f82', '#f6ad90', '#f6ad90', '#f6ad90'] },
-  hair: ['#08171f', '#0e2a35', '#143f49', '#1c5a60', '#2f7f7c', '#66b8a6'],
-  scarf: ['#5b3210', '#9a5a14', '#cd8719', '#eeb12c', '#ffd257', '#ffeb9a'],
-  coat: ['#39293a', '#7d6a72', '#ad9c93', '#d6c9b2', '#f0e6cd', '#fff9e6'],
-  trim: ['#3a1716', '#6e2b22', '#97402b', '#bd5a37', '#d97c4c', '#eea26d'],
-  pants: ['#141a2b', '#1f2a41', '#2c3c57', '#3d5270', '#54708e', '#7793ab'],
+  hair: ['#3a2c3c', '#9c8a94', '#c9b9b6', '#e8dccf', '#f8f0e2', '#fffdf6'],
+  tips: { c: ['#6a2a1c', '#c4552a', '#e8813c', '#f7ab5c', '#ffcf8a', '#ffe9c0'], e: .3 },
+  scarf: ['#0b2a33', '#12505a', '#1c7a7c', '#2fa39b', '#5fcdb9', '#a5ecd8'],
+  coat: ['#0f1222', '#1d2338', '#2b3450', '#3d4a6c', '#56678e', '#7d90b5'],
+  trim: ['#4a2a14', '#94602a', '#c78f42', '#e6bd6c', '#f6dc9c', '#fff1cc'],
+  pants: ['#1c1420', '#33232f', '#4b3442', '#684b58', '#876674', '#a88794'],
   boot: ['#20130f', '#3c251b', '#5a3826', '#7a5035', '#9d6d48', '#c19164'],
   brass: ['#40260f', '#74471a', '#a96f26', '#d79a3a', '#f3c566', '#ffeaa8'],
   steel: ['#2a2f42', '#59637c', '#8792a8', '#b6c1cf', '#dfe8ee', '#ffffff'],
@@ -56,10 +57,14 @@ function sim(cl, p) {
   const neck = at(chest, 0, 12.6, -2.5), behind = a => a[2] > neck[2] - .6 ? [a[0], a[1], neck[2] - .6] : a;
   cl.step('s1', V.add(neck, V.mul(chest.X, 1.6)), [3, 3, 3, 2.6], [.15, -.9, -.5], [wind[0], q * .8, wind[2] * 1.15], { grav: .34, damp: .84, push: behind });
   cl.step('s2', V.add(neck, V.mul(chest.X, -.6)), [2.8, 2.8, 2.4], [-.1, -.9, -.5], [wind[0], q * .6, wind[2]], { grav: .36, damp: .82, push: behind });
+  // long hair: five strands from the back of the head, down to the hips, lifted by the wind when she runs
+  const Hd = headOf(p, chest), nape = at(chest, 0, 6, -5), off = a => { const d = V.dot ? V.dot(V.sub(a, nape), chest.Z) : (a[0] - nape[0]) * chest.Z[0] + (a[1] - nape[1]) * chest.Z[1] + (a[2] - nape[2]) * chest.Z[2]; return p.tuck || d < 0 ? a : V.sub(a, V.mul(chest.Z, d)); };
+  for (let i = 0; i < 5; i++) { const s = (i - 2) / 2; cl.step('h' + i, at(Hd, s * 6.2, 4.6 - Math.abs(s) * .6, -4.6 + Math.abs(s) * 2.2), [4.2, 4.2, 4, 3.6, 3].map(l => l * [.84, 1.04, 1.16, .98, .9][i]), V.norm([s * .3, -1, -.4]), [wind[0] + s * .05, q * 1.1, wind[2] * 1.05], { grav: .42, damp: .82, push: off }); }
   const legs = legPts(p, hipF);
   for (let i = 0; i < COAT; i++) { const a = PI + (i / (COAT - 1) - .5) * TAU * .86, sx = S(a), sz = C(a), an2 = at(hipF, sx * 5, 1.2, sz * 3.8); cl.step('c' + i, an2, [5.8, 5.6], dirOf(hipF, sx * .35, -1, sz * .3), [wind[0] + sx * .05, 0, wind[2] * .75 + sz * .04], { grav: .55, damp: .72, stiff: .1, push: P => { for (const L of legs) for (const [m, r] of [[L.mid, 3.4], [V.mix(L.mid, L.end, .4), 3.2], [V.mix(L.a, L.mid, .5), 3.6]]) { const d = V.sub(P, m), l = V.len(d); if (l < r) P = V.add(m, V.mul(d, r / (l || 1))); } return P; } }); }
   const hook = at(hipF, 5.6, .6, 1.2); cl.step('lamp', hook, [3.4], [.1, -1, 0], [wind[0] + .1, 0, wind[2] * .45], { grav: .7, damp: .86, push: a => a[0] < hook[0] + .3 ? [hook[0] + .3, a[1], a[2]] : a });
 }
+const headOf = (p, chest) => sub(chest, [0, 13.4 - p.tuck * 2.5, .4 + p.tuck * 2.5], p.head[0], -p.head[1] + p.tuck * .75, p.head[2]);
 const legPts = (p, hipF) => [['fr', -1, p.tr], ['fl', 1, p.tl]].map(([k, s, tip]) => { const a = at(hipF, s * 2.9, -.4, 0); let f = p[k]; if (p.tuck) f = V.mix(f, at(hipF, s * 3.4, -3, 6), Math.min(1, p.tuck * 1.2)); const ank = [f[0], f[1] + 2.4, f[2]]; const r = ik(a, ank, 6.9, 6.7, p.wide ? [s * .9, .3, .6] : dirOf(hipF, s * .12, .1, 1)); return { a, mid: r.mid, end: r.end, tip, s }; });
 export function drawLantern(R, top, M, k = 1, dirY = [0, -1, 0]) {
   const f = along(top, V.add(top, dirY)); R.chain([top, at(f, 0, 1.2 * k, 0)], [.5 * k], M.brass, 0, .5); R.ell(f, [0, 2.1 * k, 0], [1.9 * k, .9 * k, 1.9 * k], M.brass, 1, null, .6); R.ell(f, [0, 4 * k, 0], [1.7 * k, 2 * k, 1.7 * k], M.glow, 0, null, .7); R.ell(f, [0, 5.9 * k, 0], [2 * k, .8 * k, 2 * k], M.brass, 0, null, .6);
@@ -75,7 +80,7 @@ export function bowDraw(R, g, aim, pull, M, up, hr) { // g grip, aim direction
 }
 export function makeDraw(kind) {
   return function draw(R, p, cl, M, t, name) {
-    const { hipF, chest } = rig(p), H = sub(chest, [0, 13.4 - p.tuck * 2.5, .4 + p.tuck * 2.5], p.head[0], -p.head[1] + p.tuck * .75, p.head[2]), an = anims[name] || anims.idle;
+    const { hipF, chest } = rig(p), H = headOf(p, chest), an = anims[name] || anims.idle;
     for (const L of legPts(p, hipF)) { R.chain([L.a, L.mid, L.end], [2.7, 2.25, 1.8], M.pants); const e = L.end, f = frame(e, p.yaw * .2 + L.s * .12, p.tuck ? p.lean : L.tip, 0); R.chain([V.mix(L.mid, e, .45), e], [2.35, 2.2], M.boot); R.ell(f, [0, -.9, 1], [2.1, 1.6, 3.3], M.boot, 0); }
     const rows = [[], [], []]; for (let i = 0; i < COAT; i++) { const c = cl['c' + i]; if (c) for (let k = 0; k < 3; k++) rows[k].push(c[k]); }
     if (rows[0].length) { R.sheet(rows, M.coat); const hem = rows[2]; for (let i = 0; i < hem.length - 1; i++) R.chain([hem[i], hem[i + 1]], [.55], M.trim, 0, .5); }
@@ -94,6 +99,7 @@ export function makeDraw(kind) {
     else if (name === 'cast' && p.lamp) drawLantern(R, V.add(hands.hl, [0, -.3, 0]), M, 1.15);
     R.part++; for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; R.ball(at(chest, S(a) * 3.7, 12.1 + C(a) * -.5, C(a) * 3.2 + .3), 1.75, M.scarf, S(a * 2) > .5 ? -1 : 0, .3); }
     if (cl.s1) { R.chain(cl.s1, [1.7, 1.8, 1.7, 1.5, .9], M.scarf); R.chain(cl.s2, [1.5, 1.6, 1.4, .8], M.scarf, -1); R.part++; R.ball(cl.s1[4], 1, M.trim, 1, .2); R.ball(cl.s2[3], .9, M.trim, 0, .2); }
+    R.part++; for (const i of [0, 4, 1, 3, 2]) { const h = cl['h' + i]; if (!h) continue; R.chain(h.slice(0, 5), [3.5, 3.5, 3.2, 2.7, 2], M.hair, i % 2 ? -1 : 0, .15); R.chain(h.slice(4), [2, .7], M.tips, 0, .15); }
     head(R, H, p, M);
   };
 }
@@ -103,7 +109,7 @@ export function head(R, H, p, M) {
   e([0, 9.2, -1.2], [8.5, 7.7, 7.8], M.hair, 0, (x, y, z) => { if (z > .1 && y < .34) return null; if (z > .02 && y < .1) return null; const g = S(Math.atan2(x, z + .3) * 7); return y > .3 && y < .52 && z > -.6 && g > -.3 ? [0, 1] : g > .88 ? [0, -1] : 0; });
   e([0, 5.2, -3.6], [7.4, 5.8, 4.8], M.hair, 0, (x, y) => y < -.1 && S(x * 8) > .8 ? [0, -1] : 0);
   const lock = (a, b, c, r, o = 0) => R.chain([at(H, ...a), at(H, ...b), at(H, ...c)], r, M.hair, o, .2);
-  for (const s of [-1, 1]) { lock([s * 6.9, 11, 1.2], [s * 7.9, 7, 1], [s * 7.3, 3.4, 1.6], [2.2, 1.6, .5]); lock([s * 6.8, 6, -3], [s * 7.6, 2, -4], [s * 8.6, .2, -5.2], [2.6, 1.9, .5]); }
+  for (const s of [-1, 1]) { lock([s * 6.9, 11, 1.2], [s * 8, 6, 1.4], [s * 7.2, -.6, 2.6], [2.3, 1.9, .7]); lock([s * 6.8, 6, -3], [s * 7.6, 2, -4], [s * 8.6, .2, -5.2], [2.6, 1.9, .5]); }
   lock([-3, 14.4, 3.6], [-5.4, 12.6, 6], [-6.6, 9.6, 5.6], [2.4, 1.9, .5]); lock([0, 14.8, 4], [-2, 12.6, 6.8], [-3, 10.2, 7], [2.4, 1.8, .5]); lock([2.4, 14.6, 3.8], [2.6, 12.8, 6.8], [.8, 10.6, 7.3], [2.4, 1.7, .5]); lock([4, 13.8, 3], [5.6, 12.4, 5.6], [6.4, 9.6, 5.2], [2.3, 1.7, .5]);
   lock([0, 15.8, -1], [2, 18.2, -2], [4.2, 18.4, -1.4], [1.7, 1.1, .4], 1); lock([-1, 15.8, -2.5], [-1.4, 17.8, -4.6], [-3.6, 18.2, -5.4], [1.6, 1, .4]); lock([0, 3, -7], [1, .2, -8], [0, -1.6, -9.4], [2.4, 1.6, .4]);
   for (const s of [-1, 1]) {
