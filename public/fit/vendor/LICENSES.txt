@@ -1,0 +1,4 @@
+mediapipe/  @mediapipe/tasks-vision 0.10.21 (Google), Apache License 2.0, see mediapipe/LICENSE.
+            pose_full.task: BlazePose GHUM pose landmarker "full" (float16), Google, Apache License 2.0.
+mediabunny/ Mediabunny 1.66.8, Mozilla Public License 2.0, unmodified, see mediabunny/LICENSE. Source: https://github.com/Vanilagy/mediabunny
+fonts/      Big Shoulders Display and Archivo, SIL Open Font License 1.1, see the OFL files.
