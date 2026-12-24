@@ -1,6 +1,7 @@
 // A made-up athlete to look around with. It lives only in memory: nothing here is ever saved or mixed with the person's own data.
 import * as E from './engine.js';
 import * as M from './metrics.js';
+import { climbInfo } from './climb.js';
 const LIFT = { 'barbell-squat': [92.5, 5], deadlift: [120, 5], 'barbell-bench': [72.5, 6], 'cable-row': [55, 10], pulldown: [55, 10], 'shoulder-machine': [35, 10], 'hip-thrust': [100, 8], 'db-curl': [12, 10] };
 export function demo(keep, now = Date.now()) {
   const s = E.blank(), at = (t, h, m = 0) => new Date(M.addDays(t, 0)).setHours(h, m, 0, 0); let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -28,5 +29,6 @@ export function demo(keep, now = Date.now()) {
   s.goals = [{ name: en ? 'Spring half marathon' : 'Pomladni polmaraton', d: race, from: +start, km: 21.1, sport: 'run', sec: 5940 }, { name: en ? 'Squat 120 kg' : 'Počep 120 kg', d: lift, from: +start, ex: 'barbell-squat', kg: 120 }];
   for (const [i, sc] of [68, 74, 79, 83, 88].entries()) s.form.push({ t: M.addDays(now, -28 + i * 6) + 18 * E.H, exId: 'barbell-squat', score: sc, speedLoss: 22 - i * 2, kg: 80 + i * 2.5, thumb: null, feedback: null, reps: Array.from({ length: 5 }, (_, r) => ({ score: Math.min(100, sc + 4 - r * 2), romCm: 58 + i, peak: 0.92 - r * 0.03, avg: 0.51 - r * 0.02, sec: 2.6 + r * 0.1, lean: 34 - i, knee: [96 - i * 3, 174], elbow: [null, null], passed: [], failed: [] })) });
   Object.assign(s, { lang: keep.lang, theme: keep.theme, fig: keep.fig, fit13: null, kit: 'gym', kg: 78, cm: 181, age: 31, lvl: { pull: 4, push: 2, hand: 1, legs: 2, core: 2 }, fridge: ['skuta', 'eggs', 'berries', 'nuts', 'bread', 'veg'], ready: true });
-  s.sessions.sort((a, b) => a.t - b.t); s.acts.sort((a, b) => a.t - b.t); M.fillPlan(s, now); return s;
+  s.climb = { n: 24, from: M.addDays(now, -19), seen: 0 }; s.peaks = 2;
+  s.sessions.sort((a, b) => a.t - b.t); s.acts.sort((a, b) => a.t - b.t); M.fillPlan(s, now); s.climb.seen = climbInfo(s, now).at; return s;
 }

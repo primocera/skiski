@@ -13,7 +13,7 @@ const full = side => { const [x, y, X, Y] = ANATOMY[sex][side].box; return [x - 
 // Paths live once in the page and are reused, so lists with many small figures stay light.
 export function sprite() {
   const one = (id, d) => `<path id="${id}" d="${d}"/>`;
-  return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(ANATOMY).map(([s, v]) => Object.entries(v).map(([side, a]) => ['skin', 'rest', 'hair'].map(k => one(`${s}-${side}-${k}`, a[k])).join('') + Object.entries(a.m).map(([m, g]) => one(`${s}-${side}-${m}`, g.d)).join('')).join('')).join('')}</defs></svg>`;
+  return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(ANATOMY).map(([s, v]) => Object.entries(v).map(([side, a]) => ['skin', 'hair'].map(k => a[k] ? one(`${s}-${side}-${k}`, a[k]) : '').join('') + Object.entries(a.m).map(([m, g]) => one(`${s}-${side}-${m}`, g.d) + (g.line ? one(`${s}-${side}-${m}-line`, g.line) : '')).join('')).join('')).join('')}</defs></svg>`;
 }
 
 let uid = 0;
@@ -36,16 +36,16 @@ export function bodySvg({ side, st = {}, main = null, also = [], tap = false, pi
       fill = `url(#${id}-${m})`;
     }
     const attrs = tap ? ` role="button" tabindex="0" data-a="muscle" data-m="${m}" aria-label="${label(m)}"${picked ? ` aria-pressed="${picked.has(m)}"` : ''}` : '';
-    out += `<g class="m${heat && heat[m] ? ' hot' : ''}" style="--i:${Math.round(g.box[1] / 90)}"${attrs}>${part(m, g.d, `class="edge" fill="${fill}" ${empty ? `stroke="${C.outline}" stroke-width="5"` : ''}`)}</g>`;
+    out += `<g class="m${heat && heat[m] ? ' hot' : ''}" style="--i:${Math.round(g.box[1] / 90)}${heat && heat[m] ? `;--h:${heat[m]}` : ''}"${attrs}>${part(m, g.d, `class="edge" fill="${fill}" ${empty ? `stroke="${C.outline}" stroke-width="5"` : ''}`)}${g.line ? part(m + '-line', g.line, `class="line-in" fill="none" stroke="${C.line2 || C.skin}" stroke-width="2.6" stroke-linecap="round"`) : ''}</g>`;
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(view || full(side)).join(' ')}" class="body" ${tap ? 'role="group"' : 'role="img"'} aria-label="${title}"><defs>${defs}</defs>${part('skin', a.skin, `fill="${C.skin}" stroke="${C.rim}" stroke-width="3"`)}${part('rest', a.rest, `fill="${C.still}"`)}${out}${part('hair', a.hair, `fill="${C.hair}"`)}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(view || full(side)).join(' ')}" class="body" ${tap ? 'role="group"' : 'role="img"'} aria-label="${title}"><defs>${defs}</defs>${part('skin', a.skin, `fill="${C.skin}" stroke="${C.rim}" stroke-width="3"`)}${out}${a.hair ? part('hair', a.hair, `fill="${C.hair}"`) : ''}</svg>`;
 }
 
 // A crop around the muscles that work. shape = width / height.
 export function crop(ms, side, shape = 1, room = 1.25) {
   const a = ANATOMY[sex][side], here = ms.filter(m => a.m[m]);
   let l = here.map(m => a.m[m].box), wide = Math.max(...l.map(b => b[2])) - Math.min(...l.map(b => b[0]));
-  if (wide > 430) l = here.map(m => a.m[m].one);       // arms: show one side, large
+  if (wide > 380) l = here.map(m => a.m[m].one);       // arms: show one side, large
   const x = Math.min(...l.map(b => b[0])), y = Math.min(...l.map(b => b[1])), X = Math.max(...l.map(b => b[2])), Y = Math.max(...l.map(b => b[3]));
   const h = Math.max(300, (Y - y) * room, (X - x) * room / shape), w = h * shape;
   return [(x + X) / 2 - w / 2, (y + Y) / 2 - h / 2, w, h];

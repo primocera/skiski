@@ -6,6 +6,8 @@ import { bodySvg, closeUp } from './body.js';
 import { HEAT, THEMES } from './theme.js';
 import { OFFER } from './offer.js';
 import { GYM } from './gym.js';
+import { climbInfo, height } from './climb.js';
+import { works, daysLeft } from './ascent.js';
 import { bars, lines, legend, ring, donut, route, meter } from './charts.js';
 import { S, ui, T, t, esc, num, fix, signed, date, cap, pl, count, hours, daysN, weeksN, setsN, palms, mName, names, few, exName, unit, mins, hm, pace, clockTime, when, clock, KIND, TINT, ICON, palmIcon, btn, chips, field, input, card, big, empty, pill, kv, worked, titleOf, nameOf, mark, speed, statsOf, stats, plan, planName, night, LIST, today } from './core.js';
 
@@ -16,6 +18,13 @@ export const moodName = x => ({ hungry: T('lačno', 'hungry'), sleep: T('počiva
 const goalText = g => g.km ? `${date(M.keyTime(g.d), { day: 'numeric', month: 'short', year: 'numeric' })}${g.sec ? `. ${T('Cilj', 'Target')} ${clockTime(g.sec)}.` : '.'}` : g.ex ? `${date(M.keyTime(g.d), { day: 'numeric', month: 'short', year: 'numeric' })}. ${T('Cilj', 'Target')} ${num(g.kg)} kg.` : date(M.keyTime(g.d), { day: 'numeric', month: 'long', year: 'numeric' }) + '.';
 
 /* ---------- today ---------- */
+// The climb in one line; a tap opens the mountain.
+function climbCard(now) {
+  const c = climbInfo(S, now), won = S.peaks + (c?.top ? 1 : 0), foot = won ? T(`Osvojeni vrhovi: ${won}`, `Summits reached: ${won}`) : '';
+  if (!c) return card(12, T('Tvoj vzpon', 'Your climb'), '', `<p class="sub">${T('Postavi si cilj za 30 dni. Vsak trening te dvigne višje.', 'Set a goal for 30 days. Every workout takes you higher.')}</p><div class="end">${btn('climb-open', T('Postavi cilj', 'Set a goal'), 'btn white')}</div>`, { cls: 'peak' });
+  return card(12, T('Tvoj vzpon', 'Your climb'), c.top ? T('Na vrhu', 'Summit') : c.over ? T('Končano', 'Over') : daysLeft(c.days), `${big(c.at, T(`od ${c.n} treningov`, `of ${works(c.n)}`))}<span class="meter gold"><i style="width:${c.at / c.n * 100}%"></i></span><div class="split2 end"><span class="sub">${fix(c.metres)} m ${T('od', 'of')} ${fix(height(1))} m</span>${btn('climb-open', T('Odpri goro', 'Open the mountain'), 'btn white')}</div>`, { cls: 'peak', foot });
+}
+
 function vToday(now) {
   const r = M.readiness(S, now), f = M.fitness(S, now, 90).at(-1), debt = M.sleepDebt(S, now), all = M.everything(S).filter(x => x.t <= now), last = all.at(-1), hour = new Date(now).getHours();
   const word = r.score === null ? null : r.score >= 75 ? T('Dober dan za delo', 'Good to go') : r.score >= 50 ? T('Miren dan', 'Steady day') : T('Lažji dan', 'Easy day');
@@ -40,7 +49,7 @@ function vToday(now) {
   }
   const km = S.acts.some(x => x.km && now - x.t < 98 * DAY), wk = M.weeks(S, now, 14, km ? M.kmOf : M.minutesOf), n = wk.at(-1).n, g = M.nextGoal(S, now), left = g && M.daysBetween(now, M.keyTime(g.d)), other = g && S.goals.find(x => x !== g && M.keyTime(x.d) >= E.midnight(now));
   const done = S.ticks[today()] || [], items = LIST();
-  return { k: long(now), h, f: facts, html: ready + lastCard
+  return { k: long(now), h, f: facts, html: climbCard(now) + ready + lastCard
     + card(6, T('Ta teden', 'This week'), T(`Teden ${date(M.monday(now))}`, `Week of ${date(M.monday(now))}`), all.length ? big(km ? Math.round(n * 10) / 10 : Math.round(n), km ? T('km do zdaj', 'km so far') : T('min do zdaj', 'min so far'), km && n % 1 ? 1 : 0) + bars(weekLabels(wk, x => x.n), 'cyan', km ? T('Kilometri po tednih', 'Kilometres per week') : T('Minute po tednih', 'Minutes per week'), { h: 74 }) : empty(T('Po prvem vpisu se tu nabirajo tedni.', 'Weeks add up here after your first entry.')), { cls: 'push', foot: km ? T('Razdalja po tednih', 'Distance per week') : T('Čas vadbe po tednih', 'Training time per week') })
     + card(3, T('Odštevanje', 'Countdown'), g ? (g.km ? T('Tekma', 'Race') : T('Cilj', 'Goal')) : '', g ? `${big(left, T(pl(left, ['dan', 'dneva', 'dnevi', 'dni']), left === 1 ? 'day' : 'days'))}<p class="sub">${esc(g.name)}, ${goalText(g)}</p><div class="end"><p class="dots" aria-hidden="true">${Array.from({ length: Math.min(28, Math.max(1, Math.ceil(left / 7))) }, (_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</p><p class="sub">${other ? T(`${esc(other.name)} čez ${daysN(M.daysBetween(now, M.keyTime(other.d)))}`, `${esc(other.name)} in ${daysN(M.daysBetween(now, M.keyTime(other.d)))}`) : T('Vsaka pika je en teden', 'Each dot is one week')}</p></div>` : empty(T('Tekma, dvig ali dogodek, na katerega se pripravljaš.', 'A race, a lift or an event you are training for.'), btn('goal', T('Dodaj cilj', 'Add a goal'), 'btn light')), { cls: 'push', foot: g ? T('Iz tvojih ciljev', 'From your goals') : '' })
     + card(3, T('Dnevni seznam', 'Daily checklist'), T(`${done.length} od ${items.length}`, `${done.length} of ${items.length}`), `<ul class="ticks">${items.map((x, i) => `<li><label><input type="checkbox" data-tick="${i}"${done.includes(x) ? ' checked' : ''}><span>${esc(x)}</span></label></li>`).join('')}</ul>${btn('list', T('Uredi', 'Edit'), 'btn white')}`, { foot: T('Kljukice so shranjene v tem brskalniku', 'Ticks are saved in this browser') }) };

@@ -9,6 +9,7 @@ import { readTrack } from './gpx.js';
 import { demo } from './demo.js';
 import { PAGES, TITLES, moveList } from './pages.js';
 import * as H from './sheets.js';
+import * as Up from './ascent.js';
 import { KEY, $, S, setS, load, save, ui, on, dropUndo, T, t, esc, fix, palms, count, exName, ICON, btn, plan, night, setNight, LIST, today } from './core.js';
 
 const view = $('#view'), dlg = $('#sheet'), toastEl = $('#toast'), layer = $('#coach'), still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -31,7 +32,7 @@ function draw() {
   put($('#dock'), item('me', '<b>LM</b>', 'me') + DOCK.map(k => item(k, ICON[k], PHONE.includes(k) ? '' : 'wide')).join('') + btn('more', ICON.more, `more${PHONE.includes(ui.tab) || ui.tab === 'me' ? '' : ' sel'}`, `aria-label="${T('Vse strani', 'All pages')}"`));
   document.title = `${names[ui.tab]} · ${t(GYM.app)}`;
   if (ui.sheet) put(dlg, `<div class="in">${ui.sheet()}</div>`);
-  placeToast();
+  Up.render(); placeToast();
 }
 // Numbers count up once, when a page arrives.
 function countUp() {
@@ -77,9 +78,9 @@ function rest(run, sec = S.rest, name = T('Odmor', 'Rest')) {
 }
 
 /* ---------- helpers ---------- */
-function saveSession(ses, live = null) {
+function saveSession(ses, live = null, then = null) {
   close(); ui.force = null; ui.plan = null; rest(false);
-  change(() => { S.sessions.push(ses); S.live = live; }, Date.now() - ses.t < E.FEED_WINDOW ? T('Shranjeno. Mišice so zdaj lačne.', 'Saved. Your muscles are hungry now.') : T('Shranjeno.', 'Saved.')); go('body');
+  change(() => { S.sessions.push(ses); S.live = live; }, Date.now() - ses.t < E.FEED_WINDOW ? T('Shranjeno. Mišice so zdaj lačne.', 'Saved. Your muscles are hungry now.') : T('Shranjeno.', 'Saved.')); go('body'); Up.ascend(then);
 }
 const read = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
 const inside = (v, a, z) => { const n = read(v); return n !== null && n >= a && n <= z ? n : null; };
@@ -104,7 +105,7 @@ export async function importTracks(files) {
   const got = []; let bad = 0, dup = 0;
   for (const f of files) { let a = null; try { a = f.size < 40e6 ? readTrack(await f.text()) : null; } catch { a = null; } if (!a) bad++; else if (same(a) || got.some(x => x.t === a.t)) dup++; else got.push(a); }
   if (got.length === 1) { ui.act = { ...got[0], file: true, feel: 'ok' }; open(H.shActEdit); }
-  else if (got.length) { close(); change(() => S.acts.push(...got.map(a => ({ ...a, feel: 'ok' }))), T(`Uvoženo: ${got.length}.`, `Imported: ${got.length}.`)); go('work'); }
+  else if (got.length) { close(); change(() => S.acts.push(...got.map(a => ({ ...a, feel: 'ok' }))), T(`Uvoženo: ${got.length}.`, `Imported: ${got.length}.`)); go('work'); Up.ascend(); }
   if (!got.length) toast(dup ? T('Ta aktivnost je že vpisana.', 'This activity is already logged.') : T('V datoteki ni aktivnosti s časom in razdaljo.', 'No activity with time and distance in this file.'));
   else if (bad) toast(T(`${bad} datotek ni bilo mogoče prebrati.`, `${bad} files could not be read.`));
 }
@@ -121,7 +122,7 @@ async function openCoach(id) {
     coach = m.mountCoach(layer.firstChild, { lang: S.lang, heightCm: S.cm, setHeight: cm => { S.cm = inside(cm, 120, 230); save(); }, exerciseId: m.EXERCISES_COACHED.includes(id) ? id : undefined, onSave: saveSet, calibration: past, mark: limits().mark ? OFFER.address || t(GYM.app) : null });
   } catch (e) { console.error(e); closeCoach(); toast(T('Pregled ponovitev se ni odprl. Poskusi znova s povezavo.', 'The rep check did not open. Try again while online.')); }
 }
-function closeCoach() { try { coach?.destroy(); } finally { coach = null; layer.hidden = true; layer.innerHTML = ''; document.body.classList.remove('locked'); draw(); } }
+function closeCoach() { try { coach?.destroy(); } finally { coach = null; layer.hidden = true; layer.innerHTML = ''; document.body.classList.remove('locked'); draw(); Up.ascend(); } }
 const shrink = src => new Promise(ok => { if (!src) return ok(null); const i = new Image(); i.onerror = () => ok(null); i.onload = () => { const k = Math.min(1, 200 / Math.max(i.width, i.height)), c = Object.assign(document.createElement('canvas'), { width: Math.round(i.width * k), height: Math.round(i.height * k) }); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.72)); }; i.src = src; });
 // A result with the same time is an update (a correction or a new weight), so the set is logged only once.
 export async function saveSet(raw) {
@@ -138,9 +139,13 @@ export async function saveSet(raw) {
 
 /* ---------- actions ---------- */
 const goalForm = i => { const g = S.goals[i]; return g ? { i, type: g.km ? 'race' : g.ex ? 'lift' : 'date', name: g.name, d: g.d, sport: g.sport || 'run', km: g.km ?? '', time: g.sec ? new Date(g.sec * 1e3).toISOString().slice(11, 19) : '', ex: g.ex || 'barbell-squat', kg: g.kg ?? '' } : { i: null, type: 'race', name: '', d: '', sport: 'run', km: '', time: '', ex: 'barbell-squat', kg: '' }; };
+// What the mountain has shown is stored without dropping a pending undo.
+const quiet = () => { if (!ui.demo) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { ui.saveFailed = true; } };
+Up.setHooks({ seen: n => { S.climb.seen = n; quiet(); }, later: d => { S.climbAsk = d; quiet(); }, train: () => go('train'), set: (c, won) => { if (won) S.peaks++; S.climb = c; save(); draw(); } });
 const toggle = (s, v) => { s.has(v) ? s.delete(v) : s.add(v); draw(); };
 const A = {
-  tab: d => { close(); go(d.v); }, more: () => open(H.shMore), close, undo: () => { if (ui.sheet === H.shDone) close(); const u = ui.undo; toastEl.innerHTML = ''; ui.undo = null; u?.(); },
+  ...Up.actions,
+  tab: d => { close(); go(d.v); }, more: () => open(H.shMore), close, undo: () => { if (ui.sheet === H.shDone) close(); if (Up.isOpen()) Up.hide(false); const u = ui.undo; toastEl.innerHTML = ''; ui.undo = null; u?.(); },
   map: d => { ui.map = d.v; draw(); }, month: d => { ui.month = +d.n ? ui.month + +d.n : 0; draw(); }, all: () => { ui.all = !ui.all; draw(); },
   muscle: d => ui.sheet === H.shLog ? toggle(ui.log.m, d.m) : open(H.shMuscle(d.m)),
   palm: d => { const n = +(d.n || 1); change(() => S.meals.push({ t: Date.now(), palms: n }), T(`Dodano: ${palms(n)}.`, `Added: ${palms(n)}.`)); },
@@ -170,8 +175,8 @@ const A = {
   done: d => {
     if (!S.live) return close();
     const now = Date.now(), min = Math.min(600, Math.max(1, Math.round((now - S.live.t) / 6e4)));
-    saveSession({ t: now, feel: d.v, min, muscles: [], ex: S.live.ex.filter(x => x.done).map(x => ({ id: x.id, sets: x.done, ...(x.kg ? { kg: x.kg } : {}), ...(x.reps ? { reps: x.reps } : {}) })) });
-    clearTimeout(toastT); toastEl.innerHTML = ''; ui.doneAt = now; open(H.shDone);
+    saveSession({ t: now, feel: d.v, min, muscles: [], ex: S.live.ex.filter(x => x.done).map(x => ({ id: x.id, sets: x.done, ...(x.kg ? { kg: x.kg } : {}), ...(x.reps ? { reps: x.reps } : {}) })) }, null, () => { ui.doneAt = now; open(H.shDone); });
+    clearTimeout(toastT); toastEl.innerHTML = '';
   },
   ex: d => open(H.shEx(d.id)), post: d => H.postEx(d.id), 'share-body': () => H.postBody(), 'share-ses': d => H.postSession(S.sessions[+d.i]), 'share-set': d => H.postSet(S.form[+d.i]),
   add: d => {
@@ -209,7 +214,7 @@ const A = {
   'act-new': () => { ui.act = { sport: 'run', day: 0, km: '', min: '', up: '', hr: '', feel: 'ok' }; open(H.shActEdit); }, 'act-sport': d => { ui.act.sport = d.v; draw(); }, 'act-day': d => { ui.act.day = +d.v; draw(); }, 'act-feel': d => { ui.act.feel = d.v; draw(); },
   'act-save': () => {
     const a = ui.act; let x; if (a.file) { const { file, day, ...y } = a; x = y; } else { const v = { km: inside(a.km, 0.01, 2000), min: inside(a.min, 1, 6000), up: inside(a.up, 0, 20000), hr: inside(a.hr, 30, 250) }; if (!v.km && !v.min) return toast(T('Vpiši razdaljo ali čas.', 'Enter a distance or a time.')); const at = new Date(); at.setDate(at.getDate() - a.day); x = { t: +at, sport: a.sport, feel: a.feel, ...Object.fromEntries(Object.entries(v).filter(y => y[1] !== null)) }; }
-    for (const k of Object.keys(x)) if (x[k] === null) delete x[k]; close(); change(() => { S.acts = [...S.acts, x].sort((p, q) => p.t - q.t).slice(-400); }, T('Aktivnost shranjena.', 'Activity saved.')); go('work');
+    for (const k of Object.keys(x)) if (x[k] === null) delete x[k]; close(); change(() => { S.acts = [...S.acts, x].sort((p, q) => p.t - q.t).slice(-400); }, T('Aktivnost shranjena.', 'Activity saved.')); go('work'); Up.ascend();
   },
   day: d => { ui.day = d.v; open(H.shDay); }, 'day-k': d => editDay(x => { x.k = d.v; if (d.v !== 'strength') delete x.f; }), 'day-min': d => editDay(x => { x.min = +d.v; }), 'day-f': d => editDay(x => { x.f = d.v; }),
   'day-go': d => { close(); if (d.v) { ui.force = d.v; ui.plan = null; } go('train'); },
@@ -230,7 +235,7 @@ const A = {
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-a]'); if (layer.contains(e.target) && b?.dataset.a !== 'coach-close') return; if (b && !b.disabled) A[b.dataset.a]?.(b.dataset); else if (e.target === dlg && ui.sheet !== H.shHello) close(); });
-document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('g[data-a]')) { e.preventDefault(); A[e.target.dataset.a](e.target.dataset); } if (e.key === 'Escape' && !layer.hidden && !dlg.open) closeCoach(); });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('g[data-a]')) { e.preventDefault(); A[e.target.dataset.a](e.target.dataset); } if (e.key === 'Escape' && !dlg.open) { if (!layer.hidden) closeCoach(); else if (Up.isOpen()) Up.hide(); } });
 document.addEventListener('input', e => {
   const n = e.target, v = n.value;
   if (n.id === 'find') { ui.log.q = v; $('#found').innerHTML = H.found(); } if (n.id === 'move-q') { ui.moves.q = v; $('#moves').innerHTML = moveList(); }
@@ -258,8 +263,8 @@ dlg.addEventListener('cancel', e => { if (ui.sheet === H.shHello) e.preventDefau
 document.addEventListener('visibilitychange', () => { if (!document.hidden && layer.hidden && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) draw(); });
 addEventListener('storage', e => { if (e.key !== KEY) return; if (ui.demo) { ui.real = load(); return; } dropUndo(); setS(load()); ui.plan = null; if (!S.live) { rest(false); if (ui.sheet === H.shFinish) close(); } if (layer.hidden) draw(); });
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { if (!layer.hidden) return; e.preventDefault(); const l = [...(e.dataTransfer?.files || [])].filter(f => /\.(gpx|tcx)$/i.test(f.name)); if (l.length) importTracks(l); });
-const route = () => { ui.hash = location.hash; const id = decodeURIComponent(location.hash.slice(1)); if (Object.hasOwn(E.EX, id)) { open(H.shEx(id)); return true; } const p = E.openPlan(location.hash.slice(1)); if (p) { open(H.shPlan(p)); return true; } if (Object.hasOwn(PAGES, id)) { ui.tab = id; draw(); } return false; };
-addEventListener('hashchange', route);
+const route = () => { ui.hash = location.hash; const id = decodeURIComponent(location.hash.slice(1)); if (Object.hasOwn(E.EX, id)) { open(H.shEx(id)); return true; } const p = E.openPlan(location.hash.slice(1)); if (p) { open(H.shPlan(p)); return true; } if (Object.hasOwn(PAGES, id)) { ui.tab = id; draw(); return 'page'; } return false; };
+addEventListener('hashchange', () => { if (route() && Up.isOpen()) Up.hide(false); });
 
 /* ---------- offline ---------- */
 // The app itself is stored by sw.js. The rep check is large, so the page stores it file by file and shows how far it is.
@@ -276,5 +281,7 @@ import('./coach/rules.js').then(m => { for (const [id, x] of Object.entries(m.CO
 document.body.insertAdjacentHTML('afterbegin', sprite());
 if (new URLSearchParams(location.search).has('demo')) { ui.real = S; ui.demo = true; setS(demo(S)); }
 const opened = route(); draw(); if (!still.matches) arrive();
-if (!opened && !S.ready && !ui.demo) open(H.shHello);
+const hello = () => { if (!S.ready && !ui.demo) open(H.shHello); };
+// The mountain comes first. Not in the middle of a workout, not over a link, and "not now" holds for the day.
+if (!opened && !ui.demo && !S.live && (S.climb || S.climbAsk !== today())) Up.show('view', hello); else if (!opened || opened === 'page') hello();
 if (self === top && isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { ui.offline = true; if (ui.tab === 'me') draw(); return storeCoach(); }).catch(() => {});

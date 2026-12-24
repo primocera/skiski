@@ -17,7 +17,7 @@ export const SPORTS = ['run', 'ride', 'swim', 'hike', 'other'], PLAN = ['rest', 
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 
 export const blank = () => ({ v: 1, sessions: [], meals: [], fridge: [], skip: {}, lvl: {}, kg: null, kit: 'gym', diet: 0, rest: 90, theme: 'green', nights: [], wake: '07:00', fit13: null, fig: 'm', lang: 'sl', minutes: 40, live: null, ready: false,
-  acts: [], checks: [], plan: [], week: null, goals: [], list: null, ticks: {}, form: [], cm: null, age: null, hrMax: null, improve: false });
+  acts: [], checks: [], plan: [], week: null, goals: [], list: null, ticks: {}, form: [], cm: null, age: null, hrMax: null, improve: false, climb: null, climbAsk: '', peaks: 0 });
 
 // Daily protein portions. About 1.6 g per kg, one palm is about 25 g.
 export const target = s => s.kg ? clamp(Math.round(s.kg * 1.6 / 25), 3, 7) : 4;
@@ -215,6 +215,9 @@ export function clean(raw) {
   const slotOf = x => ({ k: one(x?.k, PLAN, 'rest'), min: num(x?.min, 5, 600) ? x.min : 40, ...(Object.hasOwn(TEMPLATES, x?.f) ? { f: x.f } : {}) });
   b.week = Array.isArray(o.week) && o.week.length === 7 ? o.week.map(slotOf) : null;
   b.plan = arr(o.plan).filter(x => day(x.d)).slice(-500).map(x => ({ d: x.d, ...slotOf(x) }));
+  // the climb: n workouts in 30 days from a day, and how many of them the person has already seen on the mountain
+  if (Number.isInteger(o.climb?.n) && num(o.climb.n, 1, 31) && num(o.climb.from, 1, 4e12)) b.climb = { n: o.climb.n, from: o.climb.from, seen: Number.isInteger(o.climb.seen) && num(o.climb.seen, 0, 31) ? o.climb.seen : 0 };
+  b.climbAsk = day(o.climbAsk) ? o.climbAsk : ''; b.peaks = Number.isInteger(o.peaks) && num(o.peaks, 0, 9999) ? o.peaks : 0;
   b.goals = arr(o.goals).filter(x => day(x.d) && text(x.name, 60)).slice(0, 5).map(x => ({ name: text(x.name, 60), d: x.d, from: num(x.from, 1, 4e12) ? x.from : Date.now(),
     ...(num(x.km, 0.1, 1000) ? { km: x.km, sport: one(x.sport, SPORTS, 'run'), ...(num(x.sec, 10, 4e5) ? { sec: x.sec } : {}) } : {}), ...(Object.hasOwn(EX, x.ex) && num(x.kg, 1, 999) ? { ex: x.ex, kg: x.kg } : {}) }));
   b.list = Array.isArray(o.list) ? o.list.filter(x => typeof x === 'string' && x.trim()).slice(0, 10).map(x => x.trim().slice(0, 60)) : null;
