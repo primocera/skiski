@@ -16,7 +16,7 @@ export function createFog(scene, opts) {
     // builds what is needed, all of it at once and behind the dark: later nothing has to be made. He always lies asleep when she comes
     begin() { for (const n of ['asleep', 'rising', 'standing']) make(n); lifted = false; show('asleep'); },
     get stages() { return Object.keys(S); }, get stage() { return act; }, show, uniforms: u, warm() { u.uOpen.value = 1; if (act !== 'asleep') POSE.cup = [...HIGH]; if (act === 'rising') POSE.hands[0] = POSE.hands[1] = 1; }, get aloft() { return aloft; },
-    get awake() { return awake; }, get waits() { return act === 'standing' && !lifted; }, onFace: (x, z) => act === 'asleep' && !awake && onFace(x, z), off: (x, z) => awake && z > -14, atFeet: (x, z) => act === 'standing' && !lifted && z < -8.5, safe: (x, z) => act === 'asleep' ? z < -30 && upHead(x, z) > -14 ? FOOT : null : GATEWAY,
+    get awake() { return awake; }, get waits() { return act === 'standing' && !lifted; }, onFace: (x, z) => act === 'asleep' && !awake && onFace(x, z), off: (x, z) => awake && z > -3, atFeet: (x, z) => act === 'standing' && !lifted && z < -8.5, safe: (x, z) => act === 'asleep' ? z < -30 && upHead(x, z) > -14 ? FOOT : null : GATEWAY,
     heightAt: (x, z) => aloft ? S[act].cup.heightAt(x, z) : S[act].w.heightAt(x, z), collide: (p, r) => aloft ? S[act].cup.hold(p) : S[act].w.collide(p, r), areaAt: (x, z) => aloft ? { id: 'aloft', name: 'Above the Clouds' } : S[act].w.areaAt(x, z),
     get tips() { const p = aloft ? S[act].cup.tip() : [0, 0]; return { x: p[0], z: p[1] }; }, atTips: (x, z) => aloft && S[act].cup.out(x, z) > 10.3,
     update(dt, p, ...a) { if (aloft) up(); if (tail) tail(dt); S[act].w.update(dt, p, ...a); },
