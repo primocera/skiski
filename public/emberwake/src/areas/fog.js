@@ -204,13 +204,7 @@ function build(ctx) {
 export const spots = { sleeper: { x: .9, z: -34.5 }, up: [{ x: -8.5, z: 19 }], chests: [], beacons: [], climbs: [], spawn: { x: -8.4, z: 17 }, bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
 export const camps = [];
 const AREAS = [[3, 'hill', 'The Hill in the Clouds'], [99, 'sill', 'Below the Beacon']];
-export const fog = {
-  areaAt: (x, z) => { const a = AREAS.find(o => z < o[0]); return { id: a[1], name: a[2] }; },
-  id: 'fog', name: 'The Hill in the Clouds', box: [-40, -88, 80, 128], spots, camps, roomD, dry: 1, tall: 1, seed: 33, night: .62, fire: 1.5, shadow: 23, east: 1, pitch: 46, grain: .8, void: 99, fine: [[-7.5, -55.5, 8, -30, .125, .2], [-16, -28, -3, -11, .16, .32]],
-  sun: ['#c4d6f0', 2.9, [11, 9, 1.5]], sky: ['#7596bd', '#2b384e', 1.45], fog: ['#54708f', 40, 78, '#2b3e58'], clouds: [.20, .5, .014, .004], cover: ['#4b5f55', .20, 0], wind: [.12, .08, .3, 0],
-  uniforms: { uLamp: { value: new Vector3() }, uFogA: { value: new Vector3(.055, .090, .150) }, uFogB: { value: new Vector3(.19, .265, .36) }, uWarm: { value: new Vector3(1, .56, .20) }, uSwell: { value: 0 }, uBreathe: { value: 1 }, uThin: { value: 0 }, uEye: { value: 0 }, uRise: { value: 0 }, uWide: { value: 0 }, uCeil: { value: 999 }, uMoon: { value: new Vector3(.34, .20, -.92).normalize() } }, mist: MIST, after,
-  at: (x, z) => STATE === 'asleep' ? at(x, z) : landUp(x, z), build, leaves: ['#46624a', '#4f6a48'], flowers: [['#eef0ea', '#e0cc80', 2], ['#fff', '#fff', 1], ['#fff', '#fff', 1]],
-  ground: /* glsl */`c = mix(vec3(.105, .138, .092), vec3(.150, .188, .122), smoothstep(.3, .7, big + rnd * .1)) * mix(vec3(1.), lay(px, 9.), .5); vec3 g = c;
+const GROUND = /* glsl */`c = mix(vec3(.105, .138, .092), vec3(.150, .188, .122), smoothstep(.3, .7, big + rnd * .1)) * mix(vec3(1.), lay(px, 9.), .5); vec3 g = c;
     if (m.g > .02) { // worn flags, each one whole, in trodden earth; the grass comes in from the side
       vec2 sp = px * vec2(1.42, 1.62) + (nB.rb - .5) * .22, id = floor(sp), cc = vec2(0.); float d1 = 9., d2 = 9., hh = 0.; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 k = id + vec2(float(i), float(j)), hs = fract(sin(vec2(dot(k, vec2(127.1, 311.7)), dot(k, vec2(269.5, 183.3)))) * 43758.5453), pp = k + .5 + (hs - .5) * .62; float dd = length(sp - pp); if (dd < d1) { d2 = d1; d1 = dd; cc = pp; hh = hs.x; } else if (dd < d2) d2 = dd; }
       float edge = d2 - d1, pm = texture2D(uMask, maskUv(cc / vec2(1.42, 1.62))).g, has = step(.52 + hh * .34 + smoothstep(-3., -14., vR.z) * .30, pm); vec2 bev = (sp - cc) / max(d1, .01);
@@ -227,7 +221,14 @@ export const fog = {
     vec3 eyeL = vec3(0.); if (vF.y > 30.) { // the ball under the lid: he burns inside, and the iris is where one can look in
       vec2 e = floor(vR.xz * 40.) / 40. - vec2(${HEAD.x}, ${HEAD.z}); e = vec2(e.x * ${ca.toFixed(5)} + e.y * ${sa.toFixed(5)}, e.x * ${sa.toFixed(5)} - e.y * ${ca.toFixed(5)}); float s = sign(e.x); e -= vec2(s * 2.08 - .06, .33); float q = length(e * vec2(1., .74)), an = atan(e.y, e.x), fib = texture2D(uNoise, vec2(an * .32, q * .10 + uTime * .004)).b, lidS = smoothstep(1.02, .52, vF.z), low = .92 + .08 * sin(uTime * 1.7 + s);
       vec3 ball = mix(vec3(.34, .085, .018), vec3(.10, .022, .010), smoothstep(.45, 1.15, q)) * (.7 + .6 * nB.b), iris = mix(vec3(1.0, .30, .035), vec3(2.3, 1.35, .38), smoothstep(.46, .17, q + (fib - .5) * .22)); iris *= .72 + .7 * fib;
-      eyeL = mix(ball, iris, smoothstep(.49, .45, q)); eyeL *= mix(1., .28, smoothstep(.05, .0, abs(q - .49))); eyeL = mix(eyeL, vec3(.035, .008, .004), smoothstep(.185, .155, length(e * vec2(1.3, .66)))); eyeL *= mix(.30, 1., lidS) * low * smoothstep(.0, .25, uEye); if (length((e - vec2(.17, .24)) * vec2(1., .75)) < .055) eyeL += vec3(.8, .95, 1.1); c = vec3(.02); }`,
+      eyeL = mix(ball, iris, smoothstep(.49, .45, q)); eyeL *= mix(1., .28, smoothstep(.05, .0, abs(q - .49))); eyeL = mix(eyeL, vec3(.035, .008, .004), smoothstep(.185, .155, length(e * vec2(1.3, .66)))); eyeL *= mix(.30, 1., lidS) * low * smoothstep(.0, .25, uEye); if (length((e - vec2(.17, .24)) * vec2(1., .75)) < .055) eyeL += vec3(.8, .95, 1.1); c = vec3(.02); }`;
+export const fog = {
+  areaAt: (x, z) => { const a = AREAS.find(o => z < o[0]); return { id: a[1], name: a[2] }; },
+  id: 'fog', name: 'The Hill in the Clouds', box: [-40, -88, 80, 128], spots, camps, roomD, dry: 1, tall: 1, seed: 33, night: .62, fire: 1.5, shadow: 23, east: 1, pitch: 46, grain: .8, void: 99, fine: [[-7.5, -55.5, 8, -30, .125, .2], [-16, -28, -3, -11, .16, .32]],
+  sun: ['#c4d6f0', 2.9, [11, 9, 1.5]], sky: ['#7596bd', '#2b384e', 1.45], fog: ['#54708f', 40, 78, '#2b3e58'], clouds: [.20, .5, .014, .004], cover: ['#4b5f55', .20, 0], wind: [.12, .08, .3, 0],
+  uniforms: { uLamp: { value: new Vector3() }, uFogA: { value: new Vector3(.055, .090, .150) }, uFogB: { value: new Vector3(.19, .265, .36) }, uWarm: { value: new Vector3(1, .56, .20) }, uSwell: { value: 0 }, uBreathe: { value: 1 }, uThin: { value: 0 }, uEye: { value: 0 }, uRise: { value: 0 }, uWide: { value: 0 }, uCeil: { value: 999 }, uMoon: { value: new Vector3(.34, .20, -.92).normalize() } }, mist: MIST, after,
+  at: (x, z) => STATE === 'asleep' ? at(x, z) : landUp(x, z), build, leaves: ['#46624a', '#4f6a48'], flowers: [['#eef0ea', '#e0cc80', 2], ['#fff', '#fff', 1], ['#fff', '#fff', 1]],
+  get ground() { return GROUND.replace(/vR\b/g, this.bend ? 'vR' : 'vW'); },
   groundGlow: 'totalEmissiveRadiance += eyeL;', onGround: buildGround,
   air: [{ n: 70, size: .045, vert: 'p += vec3(t * .35 + sin(t * .5 + s * 40.) * .6, sin(t * .4 + s * 60.) * .3, cos(t * .43 + s * 90.) * .5); c = vec4(vec3(.42, .52, .62) * .5 * (.4 + s), 1.); b.y = 5.;' }],
 };
