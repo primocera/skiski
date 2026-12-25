@@ -13,6 +13,9 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 1, 90);
 let game; const on = new Proxy({}, { get: (_, k) => { const v = game && game.on[k]; return typeof v === 'function' || v === undefined ? (...a) => game?.on[k]?.(...a) : v; } });
 // Two worlds, one at a time: the valley, and the land to the east of it. Going from one to the other saves and starts the page again.
+if (new URLSearchParams(location.search).has('east')) { // a link straight into the east; everything else in the save stays
+  try { const s = JSON.parse(localStorage.getItem('emberwake1')) || { v: 1 }; if (s.region !== 'east') localStorage.setItem('emberwake1', JSON.stringify({ ...s, region: 'east', pos: null, rest: null })); } catch { /* no storage */ } history.replaceState(null, '', location.pathname);
+}
 let region = ''; try { region = JSON.parse(localStorage.getItem('emberwake1'))?.region || ''; } catch { /* no save yet */ }
 const { createWorld, U } = await (region === 'east' ? import('./east.js') : import('./world.js'));
 const world = createWorld(scene, { mobile, renderer }), sprites = createSprites(scene, world, { mobile, renderer }), fx = createFx(scene, { mobile, world, camera }), post = createPost(renderer, scene, camera, { mobile, U, east: region === 'east' }), audio = createAudio(), ui = createUI(document.getElementById('ui'), on, { mobile, sprites });

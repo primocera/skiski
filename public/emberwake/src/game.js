@@ -250,7 +250,7 @@ export function createGame(X) {
 
   // ---------- input ----------
   const press = k => { inp.buf = { k, t: k === 'attack' ? .28 : .2 }; };
-  const on = {
+  const on = { region: G.region, travel,
     start() { if (G.started) return; G.started = true; ui.title(false); audio.unlock(); },
     stick(x, z) { inp.stick.x = x; inp.stick.z = z; }, attack(d, aimAt) { if (F.on) return fishPress(d); inp.atk = d; if (d) { inp.atkT = 0; inp.aim = aimAt || null; press('attack'); } }, parry() { press('parry'); }, dodge() { if (F.on) return cancelFish(); press('dodge'); }, skill(k) { press(k); },
     use(d = true) { if (F.on) { if (F.ph === 'ready' && d === 'leave') cancelFish(); else fishPress(d); return; } if (d && !G.paused) { if (spot) { audio.sfx('ui'); const s = spot; spot = null; useT = 0; s.fn(); } else useT = .45; } }, leave() { if (F.on) cancelFish(); else on.use(true); }, eat() { if (['free', 'atk', 'dodge'].includes(H.st) && !G.calm) eat(); }, slot(n) { cycleSlot(n); }, weapon(w) { if (H.st !== 'atk' || H.t > .2) weapon(w ?? 0); }, mount() { if (S.hare) mount(!H.mount); },
@@ -283,7 +283,9 @@ export function createGame(X) {
   { // a small signpost where the two worlds meet
     const c = document.createElement('canvas'); c.width = 26; c.height = 30; const g = c.getContext('2d'), R = (x, y, w, h, f) => { g.fillStyle = f; g.fillRect(x, y, w, h); };
     R(11, 4, 4, 26, '#2a1a14'); R(12, 5, 2, 24, '#7a5236'); const l = east ? -1 : 1; for (let i = 0; i < 5; i++) { const w = 21 + (i < 3 ? i : 4 - i) * 2, x = l > 0 ? 2 : 24 - w; R(x, 7 + i * 2, w - 1, 2, i === 0 || i === 4 ? '#2a1a14' : ['', '#c08a55', '#a87447', '#8c5d38'][i]); } R(6, 11, 13, 1, '#3a241a'); R(l > 0 ? 17 : 7, 10, 1, 3, '#3a241a');
-    const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.73), new THREE.MeshLambertMaterial({ map: t, alphaTest: .5, side: THREE.DoubleSide })), x = GATE.x + (east ? -.9 : .9), z = GATE.z - .7; m.position.set(x, world.heightAt(x, z) + .82, z); m.rotation.x = -.3; m.castShadow = true; scene.add(m);
+    const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3), new THREE.MeshLambertMaterial({ map: t, alphaTest: .5, side: THREE.DoubleSide })), x = GATE.x + (east ? -.9 : .9), z = GATE.z - .7; m.position.set(x, world.heightAt(x, z) + 1.42, z); m.rotation.x = -.3; m.castShadow = true; scene.add(m);
+    const lc = document.createElement('canvas'); lc.width = 256; lc.height = 64; const q = lc.getContext('2d'); q.font = '800 44px Alegreya, Georgia, serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.lineJoin = 'round'; q.lineWidth = 9; q.strokeStyle = '#1b1210'; const word = east ? 'Valley' : 'East'; q.strokeText(word, 128, 32); q.fillStyle = '#ffd98a'; q.fillText(word, 128, 32);
+    const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace; const ls = new THREE.Sprite(new THREE.SpriteMaterial({ map: lt, depthTest: false, fog: false })); ls.scale.set(3.4, .85, 1); ls.position.set(x, world.heightAt(x, z) + 3.5, z); ls.renderOrder = 20; scene.add(ls);
   }
   addEventListener('pagehide', () => { if (!G.noSave && G.started) save(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && G.started && !G.noSave) save(); });
   return Object.assign(G, { on, inp, F, init, update, save, place, story, startBoss, hero, fishPress, spotNow });

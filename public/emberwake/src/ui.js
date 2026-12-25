@@ -108,7 +108,7 @@ export function createUI(root, on, { mobile, sprites }) {
     const S = on.state, box = el('div', 'card menu'), body = el('div', 'scroll'); let sure = 0; const tog = (t, k) => { const b = btn('row', '', () => { on[k](!S[k]); b.lastChild.textContent = S[k] ? 'On' : 'Off'; }); b.append(el('span', '', t), el('b', '', S[k] ? 'On' : 'Off')); return b; };
     const again = btn('row warn', 'Begin again', () => { if (!sure++) { again.textContent = 'Erase this journey? Tap again'; return; } on.again(); });
     const keys = el('dl'); if (!mobile) for (const [a, b] of [['W A S D', 'Walk'], ['J, click', 'Strike, hold to go on'], ['K, right click', 'Parry'], ['Space', 'Dodge'], ['E', 'Use'], ['Q  R', 'Skills'], ['F  G', 'Eat, change food'], ['1 2 3', 'Weapons'], ['H', 'Ride'], ['M', 'Map']]) keys.append(el('dt', '', a), el('dd', '', b));
-    body.append(btn('row main', 'Back to the valley', shut), tog('Sounds', 'sound'), tog('Music', 'music'), keys, again); box.append(head('Rest a moment'), body); open('menu', box, null, c => { if (c === 'Escape') shut(); return true; });
+    body.append(btn('row main', 'Keep playing', shut), btn('row', on.region === 'east' ? 'Travel home to the valley' : 'Travel to the east', () => { shut(); on.travel(); }), tog('Sounds', 'sound'), tog('Music', 'music'), keys, again); box.append(head('Rest a moment'), body); open('menu', box, null, c => { if (c === 'Escape') shut(); return true; });
   }
   function toggle(n) { if (panel === n) return shut(); if (panel) return; on.start(); if (n === 'map') mapPanel(); else menuPanel(); }
 
