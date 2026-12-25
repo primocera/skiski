@@ -38,7 +38,7 @@ function chandelier(k, x, z, h, R, lit, tilt = 0) {
 }
 
 /** the doors of the three towers under the side windows: [side, z, open]. The one to the tower of books stands ajar */
-export const DOORS = [[-1, 9, 1], [1, -1, 0], [-1, -11, 0]];
+export const DOORS = [[-1, 9, 1], [1, -1, 1], [-1, -11, 0]];
 function towerDoors(k, w) {
   for (const [s, z, open] of DOORS) { k.push(s * (w - .12), 0, z, -s * Math.PI / 2); k.add(archFrame(0, 0, 4.6, 2.5, .36, .9), SL, { vary: 0, ring: 3 }).add(new THREE.ShapeGeometry(arch(new THREE.Shape(), 0, 0, 4.6, 2.5), 8), open ? '#33476f' : WOOD, { z: .04, vary: 0, glow: open ? .4 : 0, ring: open ? 0 : 3 });
     if (open) { k.box(1.9, .02, 1.2, '#5f78a8', { z: .6, y: .012, glow: .12, vary: 0 }); k.push(-1.2, 0, .1, -1.15).box(1.2, 4, .14, WOOD, { x: .6, y: 2, ring: 3 }).box(1.1, .16, .2, IRON, { x: .6, y: 1, vary: 0 }).box(1.1, .16, .2, IRON, { x: .6, y: 3, vary: 0 }).pop(); } else for (const y of [.9, 2.7]) k.box(2.3, .16, .16, IRON, { y, z: .08, vary: 0 }); k.pop(); }

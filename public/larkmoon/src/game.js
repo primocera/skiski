@@ -16,6 +16,7 @@ const BOSS = { // what the banners say, and the sword each one leaves behind
   mosshorn: { sub: 'Guardian of the stone ring', col: '#5dffb8', done: ['Mosshorn rests', 'The meadow is quiet again'], item: 'mossheart', cry: 'roar' },
   tolla: { sub: 'She rings in her sleep', col: '#8ff3ff', done: ['Tolla remembers', 'The bell is awake again'], item: 'bellmetal', cry: 'bell' },
   vesper: { sub: 'So much light, and no way to sleep', col: '#d9b0ff', done: ['Vesper sleeps', 'The light goes home'], item: 'moonrise', cry: 'gust' },
+  mirrored: { sub: 'It knows everything that you know', col: '#9fb8ff', done: ['The pool is still', 'It is only a reflection again'], cry: 'gust' },
   warden: { sub: 'It has kept these pages in order for a very long time', col: '#cfdcff', done: ['The Warden rests', 'The books are quiet again'], cry: 'gust' },
   cairnboss: { sub: 'It was only resting', col: '#ffb45a', done: ['The Great Cairnling rests', 'A little tree stays behind'], cry: 'clack' },
   moondragon: { sub: 'It came all the way down for you', col: '#9fc4ff', done: ['The Moon Dragon bows', 'It takes the moon back up'], cry: 'howl' },
@@ -33,7 +34,7 @@ const ZONES = {
 export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   const R = fx.R;
   // ---------- state ----------
-  const fresh = () => ({ level: 1, xp: 0, points: 0, str: 0, vit: 0, spi: 0, agi: 0, coins: 0, hpPots: 3, mpPots: 3, items: ['dawnsteel'], weapon: 'dawnsteel', twin: false, stage: 0, count: 0, turnin: false, won: false, region: 'meadow', mats: {}, charms: [], charm: null, up: {}, gifts: [], side: {}, chests: [], tablets: [], kills: {}, track: 'main', qd: {}, hall: 0, tower: 0, lamps: 0, pieces: [], cradle: [] }); // hall: saved inside the castle (2: in the tower of books); tower and lamps: how far one is there; pieces of the moon carried, and set in the cradle
+  const fresh = () => ({ level: 1, xp: 0, points: 0, str: 0, vit: 0, spi: 0, agi: 0, coins: 0, hpPots: 3, mpPots: 3, items: ['dawnsteel'], weapon: 'dawnsteel', twin: false, stage: 0, count: 0, turnin: false, won: false, region: 'meadow', mats: {}, charms: [], charm: null, up: {}, gifts: [], side: {}, chests: [], tablets: [], kills: {}, track: 'main', qd: {}, hall: 0, tower: 0, lamps: 0, pieces: [], cradle: [], water: 0, eyes: 0, mir: [6, 2, 5, 0] }); // hall: saved inside the castle (2: in the tower of books, 3: in the tower of water); tower and lamps, water, eyes and mir: how far one is there; pieces of the moon carried, and set in the cradle
   let S = fresh();
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.level) { settleSave(s); S = { ...S, ...s }; if (s.quest && Q[s.quest] !== undefined) S.stage = Q[s.quest]; } } catch {}
   const cfg = { sound: true, music: true, shake: true, quality: 'auto', cycle: true };
@@ -253,7 +254,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   function slash() {
     if (H.dead || talking) return; if (H.busy > 0) { H.queued = true; return; }
     H.combo = H.comboT > 0 ? (H.combo + 1) % 3 : 0; const i = H.combo, tw = S.twin, dur = (i === 2 ? 0.52 : 0.38) * (tw ? 0.72 : 1) * (perk() === 'fang' ? 0.9 : 1), tusk = S.charm === 'tusk' ? 1.12 : 1;
-    const t = aim(6.5); H.busy = dur * 0.82; H.root = dur * 0.75; H.comboT = dur + 0.4; H.trail = dur; hero.play('slash' + (i + 1), dur); if (H.echo > 0) ghost.play('slash' + (i + 1), dur);
+    const t = aim(6.5); H.busy = dur * 0.82; H.root = dur * 0.75; H.comboT = dur + 0.4; H.trail = dur; hero.play('slash' + (i + 1), dur); if (H.echo > 0) for (const g of twins()) g.play('slash' + (i + 1), dur);
     if (t) H.lunge = clamp(dist2d(t.p.x, t.p.z, pos.x, pos.z) - t.body.radius - 1.3, 0, 3.4) / 0.12; else H.lunge = 7; H.lungeT = 0.12;
     audio.sfx('slash' + (i + 1), { pitch: tw ? 1.2 : R(0.95, 1.05) });
     after(dur * (i === 2 ? 0.45 : 0.3), () => {
@@ -262,7 +263,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
       else { fx.arc(pos, y, { r: 3.7, color: c, d: 0.34, roll: 1.25, dir: 1 }); fx.arc(pos, y, { r: 3.5, color: c, d: 0.36, dir: -1 }); const x = pos.x + Math.sin(y) * 2, z = pos.z + Math.cos(y) * 2; fx.decal(x, z, 3.2, 0, c, 0.45); fx.burst(V(x, heightAt(x, z) + 0.2, z), 14, c, { speed: 7, up: 3, shape: 1 }); const pk = perk(); cone(3.8, 1.5, (tw ? 1.3 : 1.75) * tusk * (pk === 'crack' ? 1.2 : 1), { knock: 9, stag: 0.5, skill: 0, breaks: pk === 'crack' }); shake(0.2);
         if (pk === 'ring') { fx.decal(pos.x, pos.z, 6, 0, '#ffd76a', 0.55); audio.sfx('bell', { pitch: 2.2, vol: 0.35 }); near(pos.x, pos.z, 5.6).forEach(e => damage(e, 0.45, { knock: 4, crit: false, col: '#ffd76a' })); }
         if (pk === 'moon') wave(y, 0.75, '#fff1b0'); }
-      if (H.echo > 0) { const g = ghost.group.position; fx.arc(g, y, { r: i === 2 ? 3.7 : 2.9, color: '#dfe6ff', roll: i ? -0.35 : 0.35, dir: i ? 1 : -1, d: 0.28 }); for (const e of near(g.x + Math.sin(y), g.z + Math.cos(y), 2.8)) damage(e, i === 2 ? 0.95 : 0.55, { knock: 1, from: g, col: '#dfe6ff', stag: 0.1 }); }
+      if (H.echo > 0) for (const o of twins()) { const g = o.group.position; fx.arc(g, y, { r: i === 2 ? 3.7 : 2.9, color: '#dfe6ff', roll: i ? -0.35 : 0.35, dir: i ? 1 : -1, d: 0.28 }); for (const e of near(g.x + Math.sin(y), g.z + Math.cos(y), 2.8)) damage(e, i === 2 ? 0.95 : 0.55, { knock: 1, from: g, col: '#dfe6ff', stag: 0.1 }); }
     });
   }
   function wave(y, m, col) { const o = fx.crescent(pos, y, 1.9, 19, col, 0.6, 0), hit = new Set(); o.tick = q => { const p = q.mesh.position, cx = p.x + Math.sin(y) * 1.4, cz = p.z + Math.cos(y) * 1.4; for (const e of near(cx, cz, 1.4)) if (!hit.has(e)) { hit.add(e); damage(e, m, { knock: 2, crit: false, col }); } }; }
@@ -310,12 +311,12 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
       hero.play('starfall', 0.7); H.busy = 0.5; H.root = 0.45; const x = pos.x, z = pos.z;
       after(0.24, () => { for (let k = 0; k < 3; k++) after(k * 0.12, () => fx.decal(x, z, 10 - k * 1.5, 4, k & 1 ? '#8ff3ff' : '#ffe08a', 0.62)); fx.flashLight(pos, '#8ff3ff', 120); shake(0.5); kick = 0.7; fx.burst(V(x, pos.y + 0.6, z), 60, '#bff6ff', { speed: 15, up: 1.5, life: 0.7, size: 0.4 }); for (const e of near(x, z, 9)) after(dist2d(e.p.x, e.p.z, x, z) / 9 * 0.3, () => damage(e, 1.7 * pw, { knock: 15, stag: 1, breaks: true, from: { x, z }, col: '#bff6ff' })); });
     } else if (id === 'echo') {
-      hero.play('cast', 0.5); H.busy = 0.35; H.echo = 9; ghost ||= makeGhost(); ghost.setTwin(S.twin); placeGhost(1); ghost.group.visible = true; ghost.play('revive', 0.6); fx.beam(ghost.group.position, 1.1, 7, '#dfe6ff', 0.9); fx.flashLight(pos, '#dfe6ff', 70); fx.burst(V(ghost.group.position.x, pos.y + 1, ghost.group.position.z), 30, '#dfe6ff', { speed: 4, shape: 1, g: 0 });
+      hero.play('cast', 0.5); H.busy = 0.35; H.echo = 9; while (ghosts.length < (S.gifts.includes('echo2') ? 2 : 1)) ghosts.push(makeGhost()); placeGhost(1); for (const g of twins()) { g.setTwin(S.twin); g.group.visible = true; g.play('revive', 0.6); fx.beam(g.group.position, 1.1, 7, '#dfe6ff', 0.9); } const ghost = ghosts[0]; fx.flashLight(pos, '#dfe6ff', 70); fx.burst(V(ghost.group.position.x, pos.y + 1, ghost.group.position.z), 30, '#dfe6ff', { speed: 4, shape: 1, g: 0 });
     }
   }
   // the moon twin walks at your shoulder and repeats every swing
-  let ghost = null; const makeGhost = () => { const g = createHero(); g.tint(0.85); g.setWeapon({ color: '#dfe6ff' }); g.setAura(1.2); scene.add(g.group); return g; };
-  function placeGhost(k) { const g = ghost.group.position, a = H.yaw + 1.9, x = pos.x + Math.sin(a) * 1.5, z = pos.z + Math.cos(a) * 1.5; g.x = k === 1 ? x : lerp(g.x, x, k); g.z = k === 1 ? z : lerp(g.z, z, k); g.y = heightAt(g.x, g.z); ghost.group.rotation.y = H.yaw; }
+  const ghosts = [], twins = () => S.gifts.includes('echo2') ? ghosts : ghosts.slice(0, 1), makeGhost = () => { const g = createHero(); g.tint(0.85); g.setWeapon({ color: '#dfe6ff' }); g.setAura(1.2); scene.add(g.group); return g; };
+  function placeGhost(k) { for (const [i, ghost] of twins().entries()) { const g = ghost.group.position, a = H.yaw + (i ? -1.9 : 1.9), x = pos.x + Math.sin(a) * 1.5, z = pos.z + Math.cos(a) * 1.5; g.x = k === 1 ? x : lerp(g.x, x, k); g.z = k === 1 ? z : lerp(g.z, z, k); g.y = heightAt(g.x, g.z); ghost.group.rotation.y = H.yaw; } }
   // the lantern guard: one glass-thin shell of light
   const shell = new THREE.Mesh(new THREE.SphereGeometry(1.25, 26, 18), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: U.uTime, uK: { value: 0 } }, vertexShader: 'varying vec3 vN,vV,vP; void main(){ vec4 m=modelViewMatrix*vec4(position,1.); vN=normalMatrix*normal; vV=-m.xyz; vP=position; gl_Position=projectionMatrix*m; }', fragmentShader: 'uniform float uT,uK; varying vec3 vN,vV,vP; void main(){ float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),2.6); float b=smoothstep(.9,1.,sin(vP.y*9.-uT*3.+sin(atan(vP.x,vP.z)*3.)*.8)); gl_FragColor=vec4(vec3(1.,.86,.5)*(f*1.5+b*.22+.04)*uK,1.); }' })); shell.visible = false; shell.renderOrder = 6; scene.add(shell);
   function heal(n) { n = Math.round(Math.min(n, D.maxHp - H.hp)); if (n > 0) { H.hp += n; number(pos, 2, '+' + n, 'heal'); } }
@@ -432,7 +433,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
     H.busy -= dt; H.root -= dt; H.comboT -= dt; H.inv -= dt; H.dashCd -= dt; H.combat -= dt; H.trail -= dt; bossLock -= dt; appleT -= dt;
     if (S.charm === 'core' && !H.dead) H.hp = Math.min(D.maxHp, H.hp + dt * D.maxHp * 0.009);
     if (H.shield > 0 && (H.shieldT -= dt) <= 0) popShield(); { const u = shell.material.uniforms.uK; u.value = damp(u.value, H.shield > 0 ? 0.55 + H.shield * 0.25 : 0, 9, dt); shell.visible = u.value > 0.02; shell.position.set(pos.x, pos.y + 1.05, pos.z); }
-    if (H.echo > 0) { H.echo -= dt; placeGhost(1 - Math.exp(-9 * dt)); ghost.update(dt, { speed: Math.hypot(H.vel.x, H.vel.z), moving: inp.mag > 0.1 }); if (H.echo <= 0) { ghost.group.visible = false; fx.burst(V(ghost.group.position.x, pos.y + 1, ghost.group.position.z), 24, '#dfe6ff', { speed: 3, g: 0 }); } }
+    if (H.echo > 0) { H.echo -= dt; placeGhost(1 - Math.exp(-9 * dt)); for (const ghost of twins()) { ghost.update(dt, { speed: Math.hypot(H.vel.x, H.vel.z), moving: inp.mag > 0.1 }); if (H.echo <= 0) { ghost.group.visible = false; fx.burst(V(ghost.group.position.x, pos.y + 1, ghost.group.position.z), 24, '#dfe6ff', { speed: 3, g: 0 }); } } }
     if (!H.dead) { H.mp = Math.min(D.maxMp, H.mp + dt * (3.4 + S.spi * 0.15)); if (H.combat <= 0) { H.steady = true; H.hp = Math.min(D.maxHp, H.hp + dt * D.maxHp * 0.03); } if (H.regen > 0) { const b = Math.floor(H.regen); H.regen -= dt; if (Math.floor(H.regen) !== b) { heal(D.maxHp * 0.04); fx.burst(V(pos.x, pos.y + 0.6, pos.z), 6, '#7dffb4', { speed: 1.5, up: 2.5, g: 0 }); } } }
     if (started && !H.dead && (inp.held || inp.keys.has('Space')) && H.busy <= 0) slash(); else if (H.queued && H.busy <= 0) { H.queued = false; slash(); }
     const sp = D.speed * (H.root > 0 ? 0.12 : H.spin > 0 ? 0.75 : 1) * H.slow; H.spin -= dt; const go = inp.mag > 0.1 && !H.dead;
@@ -514,7 +515,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   function updateUi(raw) {
     ui.setHero({ name: TITLE, level: S.level, hp: Math.round(H.hp), maxHp: D.maxHp, mp: Math.floor(H.mp), maxMp: D.maxMp, xp: S.xp, xpNext: D.xpNext, points: S.points, coins: S.coins, hpPots: S.hpPots, mpPots: S.mpPots, twin: S.twin });
     for (const s of SKILLS) if (ready(s)) ui.skillState(s.id, { cdLeft: cds[s.id], cdMax: s.cd, locked: S.level < s.lv, usable: H.mp >= s.mp });
-    if ((slowTick -= raw) < 0) { slowTick = 0.12; bl = blips(); maps = IN.on ? [] : world.maps(); refreshQuest(); const me = REGION_INFO[REGION.id]; let z = REGION.id === 'meadow' && Math.hypot(pos.x, pos.z - 12) <= 38 ? ['Larkmoon Village', 'Safe'] : [me.name, me.lv]; for (const [k, n, l] of ZONES[REGION.id]) if (dist2d(pos.x, pos.z, LAYOUT[k].x, LAYOUT[k].z) < (LAYOUT[k].r || 12) + 4) { z = [n, l]; break; } if (IN.on) z = [IN.room.name, S.hall === 2 && S.tower < 4 ? 'Not quite quiet' : 'Quiet']; if (z[0] !== zone) { zone = z[0]; ui.setZone(z[0], z[1]); } const h = talking || H.dead || ui.panelOpen ? null : findHot(); const pt = h ? h.text : null; if (pt !== promptOn) { promptOn = pt; ui.setPrompt(pt); } hot = h; }
+    if ((slowTick -= raw) < 0) { slowTick = 0.12; bl = blips(); maps = IN.on ? [] : world.maps(); refreshQuest(); const me = REGION_INFO[REGION.id]; let z = REGION.id === 'meadow' && Math.hypot(pos.x, pos.z - 12) <= 38 ? ['Larkmoon Village', 'Safe'] : [me.name, me.lv]; for (const [k, n, l] of ZONES[REGION.id]) if (dist2d(pos.x, pos.z, LAYOUT[k].x, LAYOUT[k].z) < (LAYOUT[k].r || 12) + 4) { z = [n, l]; break; } if (IN.on) z = [IN.room.name, S.hall === 2 && S.tower < 4 || S.hall === 3 && S.water < 4 ? 'Not quite quiet' : 'Quiet']; if (z[0] !== zone) { zone = z[0]; ui.setZone(z[0], z[1]); } const h = talking || H.dead || ui.panelOpen ? null : findHot(); const pt = h ? h.text : null; if (pt !== promptOn) { promptOn = pt; ui.setPrompt(pt); } hot = h; }
     ui.minimap(maps, { x: pos.x, z: pos.z, yaw: cam.yaw + Math.PI, heroYaw: H.yaw, blips: bl, night: U.uNight.value });
     for (const n of npcs) tagNpc(n); for (const n of story.npcs) tagNpc(n); for (const g of story.signs) tagSign(g);
     const g = goal(), gd = dist2d(g.x, g.z, pos.x, pos.z), lens = boss && dark > 0; fx.beacon.visible = IN.on ? false : lens ? gd > 2.6 : gd > 13 && !boss; if (fx.beacon.visible) fx.beacon.position.set(g.x, heightAt(g.x, g.z), g.z);

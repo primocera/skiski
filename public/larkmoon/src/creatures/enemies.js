@@ -1,5 +1,6 @@
 // Slime, shroomling, thornboar and Mosshorn. One skinned mesh each; the slime adds a jelly shell.
 import { looseBook, warden } from './books.js';
+import { createHero } from './people.js';
 import * as THREE from 'three';
 import { U, clamp, damp } from '../shared.js';
 import { RigBuilder, spawnRig, creatureMat, compile, Animator, sph, lathe, cone, torus, taper, limb, rock, part, hash3 } from './rig.js';
@@ -227,7 +228,7 @@ export const isKind = k => !!KIND[k];
 /** makes the body of a creature ahead of time, so that nobody waits when it first appears */
 export function prepare(kind) { const K = KIND[kind], baked = cache[kind] ||= K.bake(); K.compiled ||= compile(baked, K.acts); }
 export function createEnemy(kind, { moonlit = false, scale = 1, pale = 0 } = {}) {
-  if (kind === 'book') return looseBook(); if (kind === 'warden') return warden();
+  if (kind === 'mirrored') return reflection(); if (kind === 'book') return looseBook(); if (kind === 'warden') return warden();
   const K = KIND[kind], baked = cache[kind] ||= K.bake(); K.compiled ||= compile(baked, K.acts);
   const mat = creatureMat({ rim: K.rim, rimK: .45, height: K.h, moon: moonlit, side: K.side, ...K.look }), rig = spawnRig(baked, mat, K.reach || K.h * 1.5 + 1, K.h * .5), group = new THREE.Group(), u = mat.userData.u;
   rig.top.scale.setScalar(scale); group.add(rig.top);
@@ -255,4 +256,12 @@ export function createEnemy(kind, { moonlit = false, scale = 1, pale = 0 } = {})
     },
     dispose() { group.removeFromParent(); mat.dispose(); rig.skeleton.dispose(); if (jelly) jelly.material.dispose(); },
   };
+}
+
+/** the hero herself, made of cold water: the same body and the same moves */
+function reflection() {
+  const h = createHero(), MAP = { spawn: 'revive', windup: 'cast', roar: 'starfall', attack: 'slash1', attack2: 'slash2', attack3: 'slash3', open: 'heal' }; h.tint(0.85); h.setWeapon({ color: '#6f8cff' }); h.setAura(1.5); let ice = false, open = 0;
+  return { group: h.group, radius: 0.6, height: 1.9, big: 1, fly: false, phase: 0, glow: { value: 1 }, flash() { h.play('hit', 0.2); }, setFrozen(b) { ice = b; h.tint(b ? 1.4 : 0.85); }, play(n, d) { if (n === 'open') { open = d; return; } if (n !== 'hit') h.play(MAP[n] || n, d); },
+    update(dt, { speed = 0 } = {}) { if (ice) return; open -= dt; h.setAura(open > 0 ? 0.1 : 1.5); h.tint(open > 0 ? 0.25 : 0.85); h.update(dt, { speed, moving: speed > 0.3 }); },
+    dispose() { h.group.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); } };
 }
