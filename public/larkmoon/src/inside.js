@@ -1,49 +1,137 @@
-// Going into the castle and out again. The great hall stands far to the side of the castle's land, so nothing of the outside is near it, but with a z that
-// belongs to that land: the save, the land under the feet and the building of lands never notice. While the hero is inside, everything outside is switched off.
+// The inside of the castle: the great hall and the tower of books. Both stand far to the side of the castle's land, so nothing of the outside is near them, but
+// with a z that belongs to that land: the save, the land under the feet and the building of lands never notice. While the hero is inside, the outside is switched off.
 import * as THREE from 'three';
-import { IN, CLIMB, U, W, clamp, dist2d, smooth } from './shared.js';
-import { buildHall, HALL } from './regions/hall.js';
+import { IN, CLIMB, U, W, clamp, lerp, dist2d, smooth, angleDelta } from './shared.js';
+import { buildHall, createCradle, HALL, DOORS } from './regions/hall.js';
+import { buildTower, TOWER, STEP } from './regions/tower.js';
+import { SKILLS } from './data.js';
 
-const breathe = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+const breathe = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))), S1 = Math.sin, C1 = Math.cos, V = (x, y, z) => new THREE.Vector3(x, y, z);
+// where a tower quest stands (save.tower): 0 not seen, 1 light the lamps, 2 climb, 3 the Warden, 4 the piece lies free, 5 the piece was taken
 export function createInside(G) {
-  const { pos, H, scene, world, ui, audio, fx, cam } = G, X = IN.x, Z = IN.z, c = HALL.cradle, S = () => G.S; let root = null, hidden = null, old = null, busy = false;
-  // what one cannot walk through: [x, z, radius] in the hall's own metres. The columns stand on wide roots.
-  const solid = [[c.x, c.z, 4.6], [-5.7, -2, .7], [6.8, -5.5, .7], [5.6, 11.5, .9], [8.2, 8.4, .9], [6.5, 9.7, .6], [-8.8, -3.4, .7], [-4.9, c.z + 6.2, .6]]; for (const s of [-1, 1]) for (let i = 0; i < 8; i++) solid.push([s * 12, 24 - i * 10, 3.5]);
-  IN.h = (x, z) => { const r = Math.hypot(x - X - c.x, z - Z - c.z); let y = 0; for (const R of [9.7, 8.4, 7.1]) y += .637 * (1 - smooth(R - .2, R + .2, r)); return y; };
-  IN.confine = (x, z, out) => { for (let n = 0; n < 2; n++) { for (const [a, b, r] of solid) { const dx = x - X - a, dz = z - Z - b, d = Math.hypot(dx, dz) || 1e-3, m = r + .4; if (d < m) { x = X + a + dx / d * m; z = Z + b + dz / d * m; } } x = clamp(x, X - 11.3, X + 11.3); z = clamp(z, Z + HALL.z1 + 1.5, Z + HALL.z0 - 1.2); } out.x = x; out.z = z; return out; };
-  /** true where the camera would stand in a wall, a column or the cradle's foot */
-  IN.rock = (x, z) => { x -= X; z -= Z; if (Math.abs(x) > 11.6 || z > HALL.z0 - .7 || z < HALL.z1 + .8 || Math.hypot(x - c.x, z - c.z) < 3) return true; for (let i = 0; i < 8; i++) if (Math.hypot(Math.abs(x) - 12, z - 24 + i * 10) < 2.1) return true; return false; };
-  /** the last word: the camera is pushed out of columns and walls at once, however fast one turns */
-  IN.eye = v => { const push = (a, b, r) => { const dx = v.x - X - a, dz = v.z - Z - b, d = Math.hypot(dx, dz) || 1e-3; if (d < r) { v.x = X + a + dx / d * r; v.z = Z + b + dz / d * r; } }; push(c.x, c.z, 3.05); for (const s of [-1, 1]) for (let i = 0; i < 8; i++) push(s * 12, 24 - i * 10, 2.15); v.x = clamp(v.x, X - 11.5, X + 11.5); v.z = clamp(v.z, Z + HALL.z1 + .9, Z + HALL.z0 - .8); };
+  const { pos, H, scene, world, ui, audio, fx, cam, after } = G, R = fx.R, S = () => G.S; let hidden = null, old = null, busy = false, cradle = null, tw = null;
 
-  async function make() {
-    const t = await new THREE.TextureLoader().loadAsync(new URL('../img/pano_night.jpg', import.meta.url).href).catch(() => new THREE.Texture()); t.colorSpace = THREE.SRGBColorSpace; t.center.set(.5, .5); t.rotation = Math.PI;
-    root = new THREE.Group(); root.position.set(X, 0, Z); buildHall(root, t); root.visible = false; scene.add(root);
+  // ---------- the great hall ----------
+  const c = HALL.cradle, solid = [[c.x, c.z, 4.6], [-5.7, -2, .7], [6.8, -5.5, .7], [5.6, 11.5, .9], [8.2, 8.4, .9], [6.5, 9.7, .6], [-8.8, -3.4, .7], [-4.9, c.z + 6.2, .6]]; for (const s of [-1, 1]) for (let i = 0; i < 8; i++) solid.push([s * 12, 24 - i * 10, 3.5]); // [x, z, radius]; the columns stand on wide roots
+  const pushOut = (p, list, r0) => { for (const [a, b, r] of list) { const dx = p.x - a, dz = p.z - b, d = Math.hypot(dx, dz) || 1e-3, m = r + r0; if (d < m) { p.x = a + dx / d * m; p.z = b + dz / d * m; } } };
+  const hall = {
+    x: 600, z: -520, root: null, eye: [1.6, 4.4, 26.5], at: [-.2, 13.4, -19], name: 'The Great Hall',
+    h(x, z) { const r = Math.hypot(x - c.x, z - c.z); let y = 0; for (const q of [9.7, 8.4, 7.1]) y += .637 * (1 - smooth(q - .2, q + .2, r)); return y; },
+    confine(p) { for (let n = 0; n < 2; n++) { pushOut(p, solid, .4); p.x = clamp(p.x, -11.3, 11.3); p.z = clamp(p.z, HALL.z1 + 1.5, HALL.z0 - 1.2); } },
+    rock(x, z) { if (Math.abs(x) > 11.6 || z > HALL.z0 - .7 || z < HALL.z1 + .8 || Math.hypot(x - c.x, z - c.z) < 3) return true; for (let i = 0; i < 8; i++) if (Math.hypot(Math.abs(x) - 12, z - 24 + i * 10) < 2.1) return true; return false; },
+    lens(p) { pushOut(p, [[c.x, c.z, 3.05], ...solid.slice(8).map(([a, b]) => [a, b, 2.15])], 0); p.x = clamp(p.x, -11.5, 11.5); p.z = clamp(p.z, HALL.z1 + .9, HALL.z0 - .8); },
+    async make(root) { const t = await new THREE.TextureLoader().loadAsync(new URL('../img/pano_night.jpg', import.meta.url).href).catch(() => new THREE.Texture()); t.colorSpace = THREE.SRGBColorSpace; t.center.set(.5, .5); t.rotation = Math.PI; buildHall(root, t); await breathe(); cradle = createCradle(root); S().cradle.forEach((_, i) => cradle.set(i, 1)); },
+    update(dt) { cradle.update(dt, G.time); },
+  };
+
+  // ---------- the tower of books ----------
+  const low = TOWER.low, heap = [[8.3, -2.6, 1.9], ...TOWER.lamps.map(([x, z]) => [x, z, .45])]; let way = false, k = 0, bad = 0, firm = -1, clock = 0, told = false, wave = [], start = -1;
+  const step = (x, z) => (Math.atan2(x, -z) + 1.62) / .232; // which step of the way lies in this direction, as a broken number
+  const stepU = (x, z) => { const u = step(x, z); return u < -7 ? u + 27.08 : u; };
+  const topOf = i => i < 0 ? 0 : tw ? tw.treads[Math.min(i, 13)].y + tw.treads[Math.min(i, 13)].dy : STEP(Math.min(i, 13)).y;
+  const tower = {
+    x: 700, z: -520, root: null, eye: [.7, 3, 10.4], at: [.1, 7.8, -4], name: 'The Tower of Books',
+    h(x, z) { if (!way) return 0; const u = clamp(stepU(x, z), -1, 13), i = Math.floor(u), f = smooth(.3, .7, u - i); return lerp(topOf(i), topOf(Math.min(13, i + 1)), f) + S1(f * Math.PI) * .22; },
+    confine(p, hero) {
+      if (hero && way) { let u = stepU(p.x, p.z); if (u > 18) u = -1; if (u < -.75) { way = false; return; } u = Math.min(u, 13.35); const a = -1.62 + u * .232, d = 8.6 - u * .13, r = clamp(Math.hypot(p.x, p.z), d - .85, d + .8); p.x = S1(a) * r; p.z = -C1(a) * r; return; }
+      pushOut(p, S().tower >= 3 && S().tower < 5 ? [...heap, [low.x, low.z, 2.5]] : heap, .4); const r = Math.hypot(p.x, p.z), m = 10.2; if (r > m) { p.x *= m / r; p.z *= m / r; }
+      if (hero && S().tower === 2 && tw.treads[0].out > .95) { const q = tw.treads[0]; if (Math.hypot(p.x - q.x, p.z - q.z) < 1) { way = true; k = -.4; firm = -1; bad = 0; const u = clamp(stepU(p.x, p.z), -.5, .4), a = -1.62 + u * .232; p.x = S1(a) * 8.6; p.z = -C1(a) * 8.6; } }
+    },
+    rock(x, z) { return Math.hypot(x, z) > 10.9; }, lens(p) { const r = Math.hypot(p.x, p.z); if (r > 10.8) { p.x *= 10.8 / r; p.z *= 10.8 / r; } },
+    async make(root) { tw = buildTower(root); for (let i = 0; i < 3; i++) tw.lamps[i].visible = !!(S().lamps & 1 << i); if (S().tower === 1 && S().lamps === 7) S().tower = 2; if (S().tower === 2) for (const t of tw.treads) { t.out = 1; t.place(); } if (S().tower >= 3) shard(1); tw.shard.visible = tw.glow.visible = S().tower < 5; },
+    update: climb,
+  };
+  /** 0: high up in its iron cradle, 1: down on the ground */
+  const shard = f => { const q = TOWER.shard, e = f * f * (3 - 2 * f); tw.shard.position.set(lerp(q.x, low.x, e), lerp(q.y + .2, low.y, e), lerp(q.z, low.z, e)); tw.glow.position.copy(tw.shard.position).z += 1; };
+  const say = t => ui.toast(t, 'quest');
+  function climb(dt) {
+    const s = S(), t = tw.treads; clock += dt; const up = s.tower === 2;
+    for (const o of t) { const want = up && clock > start + o.i * .22 ? 1 : up ? o.out : 0; if (o.out !== want) { const was = o.out; o.out = clamp(o.out + Math.sign(want - o.out) * dt * 1.1); if (was < .9 && o.out >= .9) audio.sfx('clack', { pitch: .7 + o.i * .04, vol: .5 }); } }
+    // the light runs up between two shelves; a book carries only while it glows
+    let a = -1; for (let b = 0; b < t.length; b++) { if (!t[b].firm) continue; const n = b - a - 1, sec = [2, 6, 10, 13].indexOf(b), gap = [.6, .62, .56, .55][sec], hold = [2.3, 1.75, 1.5, 1.4][sec], loop = n * gap + hold + .8, p = (clock + sec * 1.7) % loop; for (let j = 0; j < n; j++) { const o = t[a + 1 + j], q = p - j * gap; o.on = q > 0 && q < hold ? 1 : 0; o.warn = o.on && hold - q < .45; } t[b].on = 1; a = b; }
+    const here = way ? clamp(Math.round(k = stepU(pos.x - tower.x, pos.z - tower.z)), -1, 13) : -2;
+    for (const o of t) { const lit = o.firm ? .8 : o.on ? (o.warn ? .55 + .45 * S1(clock * 40) : 1.25) : .03; o.lit.value += (lit - o.lit.value) * Math.min(1, dt * 14); const sink = here === o.i && !o.firm && !o.on ? -Math.min(1, bad * bad * 4) : o.firm ? 0 : o.on ? S1(clock * 2 + o.i) * .04 : -.16; o.dy += (sink - o.dy) * Math.min(1, dt * 9); o.place(); if (up && o.on && !o.firm && Math.random() < dt * 5) fx.spark(tower.x + o.x + R(1), o.y + .2, tower.z + o.z + R(.6), 0, R(.4, .9), 0, '#bcd2ff', 1.3, 1.1, .2, 0); }
+    if (way && !up) way = false;
+    if (way && here >= 0) {
+      const o = t[here]; if (o.firm) { if (firm !== here) { firm = here; audio.sfx('chime', { pitch: .7 + here * .03, vol: .4 }); } bad = 0; } else if (o.on) bad = Math.max(0, bad - dt * 3); else if ((bad += dt) > .5) fall();
+      if (!told && here > -1) { told = true; say('A book carries you while it glows'); }
+    }
+    if (wave.length && wave.every(e => e.dead)) { wave = []; if (s.lamps === 7) rise(); else say('One more lamp burns. The light is getting stronger'); }
+    if (fell) { fell.t = Math.min(1, fell.t + dt / 2.4); shard(fell.t); if (fell.t >= 1) fell = null; }
+    if (s.tower < 5) tw.glow.material.uniforms.uK.value = .2 + S1(clock * 1.1) * .03;
   }
+  let fell = null;
+  function fall() { bad = 0; audio.sfx('gust', { vol: .6 }); fx.burst(V(pos.x, pos.y + .6, pos.z), 18, '#bcd2ff', { speed: 4, g: 0 }); const i = firm, p = i < 0 ? { x: -7.4, z: 2.2 } : STEP(i); way = i >= 0; H.vel.set(0, 0, 0); H.dashT = H.lungeT = 0; H.inv = .6; pos.set(tower.x + p.x, 0, tower.z + p.z); pos.y = tower.h(p.x, p.z); fx.burst(V(pos.x, pos.y + .8, pos.z), 18, '#bcd2ff', { speed: 3, g: 0 }); }
+  const foe = (x, z) => { const e = G.spawn('book', tower.x + x, tower.z + z, S().level); e.moon = false; e.name = 'Restless book'; e.max = e.hp = Math.round(G.D.atk * 4.4); e.atk = 9 + S().level * 1.6; e.aggro = e.noLeash = true; e.seen = 999; e.t = R(.8, 1.8); fx.burst(V(e.p.x, 1.2, e.p.z), 14, '#cfd8f0', { speed: 3 }); return e; };
+  function light(i) { S().lamps |= 1 << i; tw.lamps[i].visible = true; G.save(); G.refreshQuest(); audio.sfx('ember', { vol: .5, pitch: 1.3 }); const [x, z] = TOWER.lamps[i], n = S().lamps === 7 ? 4 : i === 0 && S().lamps === 1 ? 2 : 3; fx.burst(V(tower.x + x, 2.1, tower.z + z), 24, '#ffb45c', { speed: 3, up: 2 }); wave = []; const mine = wave; busy2 = 1.2; after(.7, () => { audio.sfx('flutter', {}); if (IN.room !== tower) return; if (S().lamps === 1 << i) say('The books do not like the light'); for (let j = 0; j < n; j++) { const a = Math.atan2(x, z) + Math.PI + (j - (n - 1) / 2) * .9; mine.push(foe(S1(a) * 6.5, C1(a) * 6.5)); } }); }
+  let busy2 = 0;
+  function rise() { S().tower = 2; start = clock; firm = -1; G.save(); G.refreshQuest(); G.shake(.4); audio.sfx('slam', { pitch: .6, vol: .7 }); ui.banner('The way opens', 'Follow the light up'); }
+  async function reach() { // at the top: the piece comes loose and sinks, and she with it
+    if (busy) return; busy = true; try { audio.sfx('bell', { pitch: .5 }); G.shake(.7); await ui.dark(true); way = false; S().tower = 3; G.save(); G.refreshQuest(); stand(tower, -.6, 6.4, Math.PI); fell = { t: 0 }; await breathe(); await breathe(); } finally { busy = false; ui.dark(false); } after(2.3, fight);
+  }
+  function fight() { if (S().tower !== 3 || G.boss || H.dead || IN.room !== tower) return; G.startBoss('warden', { x: tower.x, z: tower.z - 1, r: 9.6, still: true, yaw: Math.atan2(pos.x - tower.x, pos.z - tower.z + 1) }); const b = G.boss; b.loose = false; b.max = b.hp = Math.round(G.D.atk * 125); b.atk = 16 + S().level * 2.2; }
+  function killed(e) { if (e.kind !== 'warden') return; S().tower = 4; }
+  function take() { S().tower = 5; S().pieces.push('books'); G.save(); G.refreshQuest(); audio.sfx('levelup', { pitch: .9 }); fx.beam(pos, 1.6, 9, '#bcd2ff', 1.6); fx.burst(V(tower.x + low.x, low.y, tower.z + low.z), 50, '#dfe8ff', { speed: 5, g: 0 }); tw.shard.visible = tw.glow.visible = false; ui.banner('A piece of the moon', 'Carry it to the cradle'); }
+
+  // ---------- going from room to room ----------
   /** the outside goes dark; only the hero and his magic stay */
   function swap(on) {
     if (on) {
-      const keep = new Set([root, G.hero.group, G.shell, fx.beacon.parent]); hidden = scene.children.filter(o => o.visible && !keep.has(o)); for (const o of hidden) o.visible = false;
+      const keep = new Set([hall.root, tower.root, G.hero.group, G.shell, fx.beacon.parent]); hidden = scene.children.filter(o => o.visible && !keep.has(o)); for (const o of hidden) o.visible = false;
       old = { bg: scene.background, near: scene.fog.near, far: scene.fog.far, exp: world.exposure() }; scene.background = new THREE.Color('#0a0e1a'); scene.fog.near = 1e5; scene.fog.far = 2e5; world.exposure(1.15);
     } else if (hidden) { for (const o of hidden) o.visible = true; hidden = null; scene.background = old.bg; scene.fog.near = old.near; scene.fog.far = old.far; world.exposure(old.exp); }
-    root.visible = IN.on = on;
+    IN.on = on;
   }
-  const stand = (x, y, z, yaw) => { pos.set(x, y, z); H.vel.set(0, 0, 0); H.lungeT = H.dashT = 0; H.yaw = yaw; G.hero.group.rotation.y = yaw; cam.yaw = 0; cam.k = 1; cam.look.set(x, y + 1.4, z); U.uPlayer.value.copy(pos); };
-  async function enter() {
-    if (busy || IN.on) return; busy = true;
-    try { await ui.dark(true); if (!root) await make(); CLIMB.on = false; swap(true); stand(X, 0, Z + 17.5, Math.PI); cam.high = 0; cam.pitch = cam.base = .12; S().hall = S().door = 1; G.save(); G.refreshQuest(); G.nightIn(); await Promise.race([Promise.all([root, G.hero.group].map(o => world.compile(o))), new Promise(r => setTimeout(r, 4000))]); await breathe(); await breathe(); cam.show = 1; } finally { busy = false; ui.dark(false); }
-    ui.banner('The Great Hall', 'Mind your head');
+  IN.h = (x, z) => IN.room.h(x - IN.room.x, z - IN.room.z);
+  const q0 = { x: 0, z: 0 }; IN.confine = (x, z, out, hero) => { const r = IN.room; q0.x = x - r.x; q0.z = z - r.z; r.confine(q0, hero); out.x = r.x + q0.x; out.z = r.z + q0.z; return out; };
+  IN.rock = (x, z) => IN.room.rock(x - IN.room.x, z - IN.room.z);
+  IN.eye = v => { const r = IN.room; q0.x = v.x - r.x; q0.z = v.z - r.z; r.lens(q0); v.x = r.x + q0.x; v.z = r.z + q0.z; };
+  /** on the way up the view follows it, a little from the inside */
+  IN.lead = yaw => { if (IN.room !== tower || !way) return null; const a = -1.62 + k * .232, tx = C1(a), tz = S1(a), up = S1(yaw) * tx + C1(yaw) * tz < 0 ? 1 : -1; return Math.atan2(-tx * up, -tz * up) + up * .1; };
+  function stand(r, x, z, yaw) { pos.set(r.x + x, 0, r.z + z); pos.y = r.h(x, z); H.vel.set(0, 0, 0); H.lungeT = H.dashT = 0; H.yaw = yaw; G.hero.group.rotation.y = yaw; cam.yaw = yaw - Math.PI; cam.k = 1; cam.pitch = cam.base = .12; cam.high = 0; cam.look.set(pos.x, pos.y + 1.4, pos.z); U.uPlayer.value.copy(pos); }
+  function clean() { G.endBoss(); for (const e of [...G.foes]) if (e.kind === 'book') G.removeFoe(e); wave = []; way = false; fell = null; if (tw && S().tower >= 3) shard(1); }
+  async function go(r, x, z, yaw, show) {
+    if (busy) return; busy = true;
+    try {
+      await ui.dark(true); const first = !r.root; if (first) { r.root = new THREE.Group(); r.root.position.set(r.x, 0, r.z); r.root.visible = false; await r.make(r.root); scene.add(r.root); } if (IN.on) clean();
+      CLIMB.on = false; IN.room = r; if (!IN.on) swap(true); for (const o of [hall, tower]) if (o.root) o.root.visible = o === r; stand(r, x, z, yaw); S().hall = r === tower ? 2 : 1; S().door = 1; G.save(); G.refreshQuest(); G.nightIn(); r.update(.016);
+      if (first) await Promise.race([Promise.all([r.root, G.hero.group].map(o => world.compile(o))), new Promise(q => setTimeout(q, 4000))]); await breathe(); await breathe(); cam.show = show ? 1 : 0;
+    } finally { busy = false; ui.dark(false); }
+    if (show) ui.banner(r.name, r === hall ? 'Mind your head' : 'Something rustles');
   }
+  const [bs, bz] = DOORS[0], enter = () => S().hall === 2 ? toTower() : go(hall, 0, 17.5, Math.PI, true);
+  const toTower = () => { if (!S().tower) S().tower = 1; return go(tower, -1.6, 7.2, Math.PI + .2, true); }, toHall = () => go(hall, bs * 6.4, bz, -bs * Math.PI / 2, false);
   /** back to the outside, wherever the hero is put then */
-  function out() { swap(false); S().hall = 0; }
+  function out() { clean(); for (const o of [hall, tower]) if (o.root) o.root.visible = false; swap(false); S().hall = 0; }
   async function leave() {
     if (busy || !IN.on) return; busy = true;
-    try { await ui.dark(true); out(); const d = W('hang').door; CLIMB.on = true; stand(d.x, 46, d.z + 3.2, 0); G.save(); G.refreshQuest(); for (let i = 0; i < 3; i++) await breathe(); } finally { busy = false; ui.dark(false); }
+    try { await ui.dark(true); out(); const d = W('hang').door; CLIMB.on = true; stand({ x: d.x, z: d.z, h: () => 46 }, 0, 3.2, 0); cam.yaw = 0; G.save(); G.refreshQuest(); for (let i = 0; i < 3; i++) await breathe(); } finally { busy = false; ui.dark(false); }
   }
-  const look = () => ui.dialogue({ who: 'Moon Dragon', role: 'Far above', lines: ['The moon used to sleep in this cradle. When the castle turned over, it fell out and broke.', 'Three pieces are missing, one for each hollow in the step. They lie in the towers, and the towers are still closed.'] });
-  const spots = [{ x: c.x, z: c.z + 10.4, r: 4.2, text: 'Look at the cradle', act: look }, { x: 0, z: HALL.z0, r: 6, text: 'Go outside', act: leave }];
+  /** after a lost fight: up again just inside the door of the same room */
+  function back() { clean(); if (IN.room === tower) stand(tower, -1.6, 7.2, Math.PI + .2); else stand(hall, 0, 17.5, Math.PI); }
+
+  // ---------- things to touch, and the goal ----------
+  const talk = lines => ui.dialogue({ who: 'Moon Dragon', role: 'Far above', lines });
+  const look = () => { const n = S().cradle.length; return talk(n ? ['One piece is back, and the hall remembers its light.', 'The other two lie in the next towers. I am still working on their doors. They open soon.'] : ['The moon used to sleep in this cradle. When the castle turned over, it fell out and broke.', 'Three pieces are missing, one for each hollow in the step. The first lies in the tower of books. Its door is open now, on the left as you come in.']); };
+  function set() {
+    const s = S(), i = s.cradle.length; s.cradle.push(s.pieces.shift()); cradle.set(i); const p = cradle.at(i), at = V(hall.x + p.x, p.y + .4, hall.z + p.z); audio.sfx('bell', { pitch: .7 }); fx.burst(at, 50, '#cfe0ff', { speed: 4, up: 4, g: 0 }); fx.beam(at, 1, 14, '#bcd2ff', 2.4); G.shake(.3); after(1.1, () => audio.sfx('chime', { pitch: .8 }));
+    if (!s.gifts.includes('echo')) { s.gifts.push('echo'); after(2.2, () => { G.refreshSkills(); const q = SKILLS.find(x => x.gift === 'echo'); ui.banner('New power', q.name); ui.toast(q.desc, 'quest'); audio.sfx('levelup'); fx.beam(pos, 1.8, 12, '#dfe6ff', 1.6); }, true); } else { s.coins += 200; after(2.2, () => ui.toast('200 coins', 'loot'), true); }
+    G.save(); G.refreshQuest();
+  }
+  const spots = { hall: [{ x: c.x, z: c.z + 10.4, r: 4.2, text: () => S().pieces.length ? 'Set the piece in the cradle' : 'Look at the cradle', act: () => S().pieces.length ? set() : look() }, { x: 0, z: HALL.z0, r: 6, text: 'Go outside', act: leave }, ...DOORS.map(([s, z, open]) => ({ x: s * 10.6, z, r: 3.6, text: open ? 'Enter the tower of books' : 'Try the door', act: open ? toTower : () => ui.dialogue({ who: 'A tower door', role: 'Shut', lines: ['Iron bars hold it from the other side. This tower opens soon.'] }) }))],
+    tower: [{ x: TOWER.door.x, z: TOWER.door.z, r: 2.4, text: 'Back to the great hall', when: () => !G.boss && !way, act: toHall }, ...TOWER.lamps.map(([x, z], i) => ({ x, z, r: 2.4, text: 'Light the lamp', when: () => S().tower === 1 && busy2 <= 0 && !(S().lamps & 1 << i) && !wave.some(e => !e.dead), act: () => light(i) })),
+      { x: STEP(13).x, z: STEP(13).z, r: 1.7, text: 'Reach for the piece', when: () => S().tower === 2 && way && k > 12.3, act: reach }, { x: low.x, z: low.z, r: 7, text: () => S().tower === 4 ? 'Take the piece of the moon' : 'Reach for the piece', when: () => !G.boss && !fell && (S().tower === 4 || S().tower === 3), act: () => S().tower === 4 ? take() : fight() }] };
+  const goalAt = (r, x, z, title, text, progress = []) => ({ title, x: r.x + x, z: r.z + z, text, progress });
   return {
-    enter, leave, out, hot() { if (!busy) for (const s of spots) if (dist2d(pos.x, pos.z, X + s.x, Z + s.z) < s.r) return s; return null; },
-    goal: () => ({ title: 'The Upside-down Castle', x: X + c.x, z: Z + c.z + 10.4, text: 'Three pieces of the moon are missing from the cradle. The towers are still closed', progress: [] }),
+    enter, leave, out, back, killed, get busy() { return busy; }, get way() { return way; }, get tw() { return tw; }, get step() { return k; }, get firm() { return firm; }, toTower, toHall,
+    hot() { let b = null, bd = 99; if (!busy) for (const s of IN.room === hall ? spots.hall : spots.tower) { const d = dist2d(pos.x, pos.z, IN.room.x + s.x, IN.room.z + s.z); if (d < s.r && d < bd && (!s.when || s.when())) { b = s; bd = d; } } return b && { text: typeof b.text === 'function' ? b.text() : b.text, act: b.act }; },
+    goal() {
+      const s = S(), T = 'The Tower of Books', cr = [c.x, c.z + 10.4], d = TOWER.door;
+      if (IN.room === hall) { const L = 'The Upside-down Castle', n = s.cradle.length, p = [{ label: 'Pieces of the moon', n, of: 3 }]; return s.pieces.length ? goalAt(hall, ...cr, L, 'Set the piece in the cradle', p) : n ? goalAt(hall, ...cr, L, 'One piece is back in the cradle. The next two towers open soon', p) : goalAt(hall, bs * 10.6, bz, L, 'The first piece of the moon lies in the tower of books. Its door is open', p); }
+      if (s.tower === 1) { const i = [0, 1, 2].find(i => !(s.lamps & 1 << i)) ?? 0, n = [0, 1, 2].filter(i => s.lamps & 1 << i).length; return goalAt(tower, ...TOWER.lamps[i], T, wave.some(e => !e.dead) ? 'Calm the restless books' : 'Light the three lamps', [{ label: 'Lamps', n, of: 3 }]); }
+      if (s.tower === 2) return way ? goalAt(tower, STEP(13).x, STEP(13).z, T, 'Wait on a shelf, then follow the light over the books') : goalAt(tower, STEP(0).x, STEP(0).z, T, 'Step onto the great books and follow the light up');
+      return s.tower === 3 ? goalAt(tower, low.x, low.z, T, G.boss ? 'Calm the Warden of Pages' : 'Reach for the piece of the moon') : s.tower === 4 ? goalAt(tower, low.x, low.z, T, 'Take the piece of the moon') : goalAt(tower, d.x, d.z, T, 'Carry the piece back to the cradle in the great hall');
+    },
+    update(dt) { busy2 -= dt; IN.room.update(dt); },
   };
 }

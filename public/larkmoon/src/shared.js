@@ -80,8 +80,8 @@ function gridHeight(d, x, z) {
 // line: world points { x, z, y, half (width to each side), s (metres from the start) }; rocks: what the camera must not enter up there
 export const CLIMB = { on: false, line: null, rocks: [], posts: [], len: 0, uS: { value: 0 }, uOn: { value: 0 } }; // uS, uOn: where the hero is on it, for the light under his feet
 export function setClimb(pts, rocks, posts = []) { let s = 0; CLIMB.line = pts.map(([x, z, y, half], i) => { if (i) s += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]); return { x, z, y, half, s }; }); CLIMB.len = s; CLIMB.rocks = rocks; CLIMB.posts = posts; }
-/** the great hall of the castle, see inside.js: on while the hero is in it; x and z are its middle */
-export const IN = { on: false, x: 600, z: -520, h: null, confine: null, rock: null };
+/** the great hall of the castle, see inside.js: on while the hero is in it or in one of its towers; room: where he is, with its middle x, z */
+export const IN = { on: false, room: null, h: null, confine: null, rock: null, eye: null, lead: null };
 const CP = { d: 0, x: 0, z: 0, y: 0, half: 0, s: 0, tx: 0, tz: 0, before: false };
 /** the nearest place on the steps; before: it lies in front of the first one */
 export function climbAt(x, z) {

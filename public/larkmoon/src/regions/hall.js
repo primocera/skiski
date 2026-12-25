@@ -37,6 +37,23 @@ function chandelier(k, x, z, h, R, lit, tilt = 0) {
   for (let i = 0; i < 12; i++) { const a = i / 12 * T; k.cyl(.17, .08, .1, IRON, { x: C(a) * R, z: S(a) * R, y: h + .12 }, 8); if (i * 7 % 5 !== 1) candle(k, C(a) * R, h + .17, S(a) * R, .2 + (i * 5 % 4) * .14, lit.includes(i)); } k.pop();
 }
 
+/** the doors of the three towers under the side windows: [side, z, open]. The one to the tower of books stands ajar */
+export const DOORS = [[-1, 9, 1], [1, -1, 0], [-1, -11, 0]];
+function towerDoors(k, w) {
+  for (const [s, z, open] of DOORS) { k.push(s * (w - .12), 0, z, -s * Math.PI / 2); k.add(archFrame(0, 0, 4.6, 2.5, .36, .9), SL, { vary: 0, ring: 3 }).add(new THREE.ShapeGeometry(arch(new THREE.Shape(), 0, 0, 4.6, 2.5), 8), open ? '#33476f' : WOOD, { z: .04, vary: 0, glow: open ? .4 : 0, ring: open ? 0 : 3 });
+    if (open) { k.box(1.9, .02, 1.2, '#5f78a8', { z: .6, y: .012, glow: .12, vary: 0 }); k.push(-1.2, 0, .1, -1.15).box(1.2, 4, .14, WOOD, { x: .6, y: 2, ring: 3 }).box(1.1, .16, .2, IRON, { x: .6, y: 1, vary: 0 }).box(1.1, .16, .2, IRON, { x: .6, y: 3, vary: 0 }).pop(); } else for (const y of [.9, 2.7]) k.box(2.3, .16, .16, IRON, { y, z: .08, vary: 0 }); k.pop(); }
+}
+/** the three hollows in the cradle's step. set(i) puts a piece of the moon in: the crescent answers with a line of light, and the dark wheel of candles burns again */
+export function createCradle(root) {
+  const c = HALL.cradle, list = [-1, 0, 1].map((s, i) => { const a = s * .3, g = new THREE.Group(), k = new Kit(); g.position.set(S(a) * 8.25, 1.3, c.z + C(a) * 8.25); g.rotation.set(.42, a, 0, 'YXZ');
+    const ball = new THREE.SphereGeometry(.56, 26, 12, 0, T, 0, Math.PI / 2), p = ball.attributes.position; for (let j = 0; j < p.count; j++) p.setY(j, p.getY(j) * .55 + S(p.getX(j) * 9 + i * 2) * S(p.getZ(j) * 7 + i) * .02); ball.computeVertexNormals(); k.add(ball, '#c3cde0', { y: .34, glow: .6, vary: 0 }); for (const [x, z, r] of [[-.2, .1, .13], [.18, -.16, .1], [.1, .24, .07]]) k.ball(r, '#8894ae', { x, z, y: .34 + .3 * Math.sqrt(1 - (x * x + z * z) / .32), sy: .25, glow: .4, vary: 0 });
+    const mat = carved({ inside: true, lit: 0 }), l = halo(0, .6, 0, 2.6, '#8fb4ff', 0); g.add(new THREE.Mesh(k.build(), mat), l); g.visible = false; root.add(g); return { g, lit: mat.userData.lit, k: l.material.uniforms.uK, v: 0, on: 0 }; });
+  const line = new THREE.Mesh(crescentLine(c.r, 3.3, -Math.PI / 2, 2.3, .09, 1.42, 1, 70), new THREE.MeshBasicMaterial({ color: '#bcd2ff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); line.position.set(c.x, c.y, c.z);
+  const air = halo(c.x, c.y - 1, c.z + 1, 11, '#7fa8ff', 0), f = new Kit(); f.push(6.8, 0, -5.5, .4, .09, .054); for (let i = 0; i < 12; i++) if (i * 7 % 5 !== 1) f.ball(.085, '#ffb45c', { x: C(i / 12 * T) * 2.3, z: S(i / 12 * T) * 2.3, y: 6.52 + (i * 5 % 4) * .14 + .2, sy: 2.1, glow: 2.2, vary: 0 }, 2); f.pop();
+  const fire = new THREE.Mesh(f.build(), carved({ inside: true })), lamp = new THREE.PointLight('#ff9a48', 0, 15, 1.8); lamp.position.set(6.8, 7.3, -5.5); const warm = halo(6.8, 7.1, -5.5, 3.2, '#ff9238', 0); line.visible = air.visible = fire.visible = warm.visible = false; root.add(line, air, fire, lamp, warm);
+  return { set(i, now) { const o = list[i]; o.on = 1; if (now) o.v = 1; o.g.visible = true; }, at: i => list[i].g.position, update(dt, t) { let n = 0; for (const o of list) { if (!o.on) continue; o.v = Math.min(1, o.v + dt * .5); n += o.v; const p = S(o.v * Math.PI); o.lit.value = o.v * (1 + .1 * S(t * 1.4)) + p * 1.5; o.k.value = o.v * .4 + p * .9; o.g.scale.setScalar(.6 + .4 * o.v); } const k = Math.min(1, n); line.visible = air.visible = fire.visible = warm.visible = n > 0; line.material.opacity = (.2 + n * .25) * k * (.9 + .1 * S(t * .9)); air.material.uniforms.uK.value = k * (.08 + n * .06); fire.scale.setScalar(Math.max(.001, k)); fire.position.set(0, 0, 0); lamp.intensity = k * 42; warm.material.uniforms.uK.value = k * .3; } };
+}
+
 export function buildHall(root, pano) {
   const { w, h, z0, z1 } = HALL, L = z0 - z1, r = mulberry(21), mat = carved({ inside: true }), wall = new Kit(), k = new Kit(), up = new Kit(), bars = new Kit(), step = 10, bays = [19, 9, -1, -11, -21, -31, -41], y0 = 29, y1 = 7, ww = 4.4, dir = V(1, -1.2, .16).normalize();
   { const g = new THREE.PlaneGeometry(w * 2, L, 1, 1).rotateX(-Math.PI / 2), m = new THREE.Mesh(g, carved({ inside: true, map: wornSky(QUALITY ? 1024 : 768) })); g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(12).fill(1), 3)); g.setAttribute('aGlow', new THREE.Float32BufferAttribute([0, 5, 0, 5, 0, 5, 0, 5], 2)); m.position.z = (z0 + z1) / 2; m.receiveShadow = true; m.name = 'floor'; root.add(m); }
@@ -50,6 +67,7 @@ export function buildHall(root, pano) {
       for (let j = 0; j < 5; j++) { const a = (s < 0 ? 0 : Math.PI) + (j - 2) * .62, l = 5.2 - Math.abs(j - 2) * .5, c = C(a), e = S(a); k.add(tube([V(c * .7, 7.3, e * .7), V(c * 1.05, 4.6, e * 1.05), V(c * 1.9, 2.1, e * 1.9), V(c * 3.3, .55, e * 3.3), V(c * l, -.1, e * l)], .42, .26, QUALITY ? 14 : 9, 8), SL, { ring: 3, vary: .05 }); } k.cyl(1.2, 2.4, 3.2, SD, { y: 1.4, ring: 3, vary: 0 }, 12).cyl(.9, 1.2, 4.4, SD, { y: 5, ring: 3, vary: 0 }, 12); k.pop(); }
     k.box(.7, .7, L, SD, { x: s * (w - .2), y: 32, z: (z0 + z1) / 2, vary: 0 });
   }
+  towerDoors(k, w);
   { // the wall behind the guest: calm stone and the great door, shut again
     const o = new THREE.Shape(); o.moveTo(-w, 0); o.lineTo(w, 0); o.lineTo(w, h); o.lineTo(-w, h); wall.push(0, 0, z0); wall.add(new THREE.ExtrudeGeometry(o, { depth: 1.8, bevelEnabled: false }), ST, { vary: 0, ring: 1 }); wall.pop();
     k.push(0, 0, z0 - .1); k.add(archFrame(0, 0, 7.4, 4.4, .42, .8), SL, { vary: 0, ring: 3 }).add(new THREE.ShapeGeometry(arch(new THREE.Shape(), 0, 0, 7.4, 4.4), 8), WOOD, { vary: 0, ring: 3 }); for (let i = 1; i < 6; i++) k.box(.05, 6, .1, DARK, { x: -2.2 + i * .733, y: 3.1, vary: 0 }); for (const y of [1.3, 4]) k.box(4.1, .2, .16, IRON, { y, z: -.04, vary: 0 }); k.pop(); }

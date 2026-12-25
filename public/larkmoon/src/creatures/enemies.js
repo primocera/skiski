@@ -1,4 +1,5 @@
 // Slime, shroomling, thornboar and Mosshorn. One skinned mesh each; the slime adds a jelly shell.
+import { looseBook, warden } from './books.js';
 import * as THREE from 'three';
 import { U, clamp, damp } from '../shared.js';
 import { RigBuilder, spawnRig, creatureMat, compile, Animator, sph, lathe, cone, torus, taper, limb, rock, part, hash3 } from './rig.js';
@@ -226,6 +227,7 @@ export const isKind = k => !!KIND[k];
 /** makes the body of a creature ahead of time, so that nobody waits when it first appears */
 export function prepare(kind) { const K = KIND[kind], baked = cache[kind] ||= K.bake(); K.compiled ||= compile(baked, K.acts); }
 export function createEnemy(kind, { moonlit = false, scale = 1, pale = 0 } = {}) {
+  if (kind === 'book') return looseBook(); if (kind === 'warden') return warden();
   const K = KIND[kind], baked = cache[kind] ||= K.bake(); K.compiled ||= compile(baked, K.acts);
   const mat = creatureMat({ rim: K.rim, rimK: .45, height: K.h, moon: moonlit, side: K.side, ...K.look }), rig = spawnRig(baked, mat, K.reach || K.h * 1.5 + 1, K.h * .5), group = new THREE.Group(), u = mat.userData.u;
   rig.top.scale.setScalar(scale); group.add(rig.top);
