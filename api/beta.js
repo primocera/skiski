@@ -30,14 +30,14 @@ export async function POST(request) {
   if (!saved?.ok) { console.error('beta: contact not saved', saved?.status ?? 'no answer'); return reply(502, { ok: false, error: 'contact' }); }
 
   // The key keeps repeated sign-ups with one address to one email in 24 hours.
-  const sent = await call('/emails', { from, to: [email], subject: 'Lačne mišice: tvoja povezava do bete', text: TEXT, html: HTML }, { 'idempotency-key': 'fit-beta/' + createHash('sha256').update(email).digest('hex') });
+  const sent = await call('/emails', { from, to: [email], subject: 'PC MOVES: tvoja povezava do bete', text: TEXT, html: HTML }, { 'idempotency-key': 'fit-beta/' + createHash('sha256').update(email).digest('hex') });
   if (!sent?.ok) { console.error('beta: email not sent', sent?.status ?? 'no answer'); return reply(502, { ok: false, error: 'email' }); }
   return reply(200, { ok: true });
 }
 
 const TEXT = `Živjo!
 
-Tukaj je tvoja povezava do bete aplikacije Lačne mišice:
+Tukaj je tvoja povezava do bete aplikacije PC MOVES:
 ${BETA}
 
 Pred prvim vpisom:
@@ -48,7 +48,7 @@ Pred prvim vpisom:
 To sporočilo dobivaš, ker je bil tvoj naslov vpisan na strani za beto. Če to nisi bil ti, ga prezri. Kako naslov izbrišemo: ${PRIVACY}
 `;
 const HTML = `<div style="font:16px/1.55 system-ui,-apple-system,sans-serif;color:#1b1a24;max-width:520px">
-<p>Živjo!</p><p>Tukaj je tvoja povezava do bete aplikacije Lačne mišice:</p>
+<p>Živjo!</p><p>Tukaj je tvoja povezava do bete aplikacije PC MOVES:</p>
 <p><a href="${BETA}" style="display:inline-block;padding:13px 24px;border-radius:99px;background:#d8bd7e;color:#1c1608;font-weight:600;text-decoration:none">Odpri beto</a></p>
 <p style="font-size:14px"><a href="${BETA}" style="color:#80602a">${BETA}</a></p>
 <p>Pred prvim vpisom:</p><ol><li>Povezavo odpri na telefonu v Safariju (iPhone) ali Chromu (Android).</li><li>V meniju izberi »Dodaj na začetni zaslon« in aplikacijo odpiraj z ikono.</li><li>Vpisi so samo na tvojem telefonu. V nastavitvah občasno shrani varnostno kopijo.</li></ol>

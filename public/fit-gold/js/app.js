@@ -29,7 +29,7 @@ function draw() {
   put(view, `${ui.demo ? '' : ui.saveFailed ? `<p class="banner">${T('Ta brskalnik ne dovoli shranjevanja. Ko zapreš stran, vpisi izginejo.', 'This browser blocks saving. Your entries disappear when you close the page.')}</p>` : ''}
     <header class="page"><p class="kick"><span>${p.k}</span><span class="brand">${ui.demo ? `<em>${T('Izmišljeni podatki', 'Made-up data')}</em>${btn('demo-end', T('Začni svoje', 'Start your own'), 'try')}` : ''}${t(GYM.app)}${OFFER.beta ? '<i>Beta</i>' : ''}</span></p><h1>${p.h[0]} <span>${p.h[1]}</span></h1><p class="facts">${p.f.map(x => `<span>${x}</span>`).join('')}</p></header><div class="grid">${p.html}</div>
     <p class="credit">${ui.demo ? T('Izmišljena oseba, izmišljeni podatki. ', 'Made-up athlete, made-up data. ') : ''}${T('Fotografija', 'Photo')}: <a href="https://commons.wikimedia.org/wiki/File:043_Matterhorn_reflecting_in_Stellisee_at_sunset_Photo_by_Giles_Laurent.jpg" target="_blank" rel="noopener">Matterhorn, Stellisee, Giles Laurent</a>, CC BY-SA 4.0, ${T('barve prilagojene', 'colours changed')}.</p>`);
-  put($('#dock'), item('me', '<b>LM</b>', 'me') + DOCK.map(k => item(k, ICON[k], PHONE.includes(k) ? '' : 'wide')).join('') + btn('more', ICON.more, `more${PHONE.includes(ui.tab) || ui.tab === 'me' ? '' : ' sel'}`, `aria-label="${T('Vse strani', 'All pages')}"`));
+  put($('#dock'), item('me', '<b>PC</b>', 'me') + DOCK.map(k => item(k, ICON[k], PHONE.includes(k) ? '' : 'wide')).join('') + btn('more', ICON.more, `more${PHONE.includes(ui.tab) || ui.tab === 'me' ? '' : ' sel'}`, `aria-label="${T('Vse strani', 'All pages')}"`));
   document.title = `${names[ui.tab]} · ${t(GYM.app)}`;
   if (ui.sheet) put(dlg, `<div class="in">${ui.sheet()}</div>`);
   Up.render(); placeToast();
@@ -228,9 +228,9 @@ const A = {
   begin: () => { navigator.storage?.persist?.().catch(() => {}); S.ready = true; save(); close(); go('today'); draw(); arrive(); },
   demo: () => { dropUndo(); rest(false); ui.real = S; ui.demo = true; setS(demo(S)); ui.relax = null; ui.plan = null; close(); go('today'); draw(); arrive(); },
   'demo-end': () => { dropUndo(); rest(false); ui.demo = false; ui.relax = null; const lang = S.lang; setS(ui.real); S.lang = lang; ui.force = null; ui.plan = null; go('today'); draw(); if (!S.ready) open(H.shHello); },
-  export: () => download(new Blob([JSON.stringify(S)], { type: 'application/json' }), `lacne-misice-${today()}.json`), backup: () => copy(JSON.stringify(S), T('Podatki kopirani.', 'Data copied.')),
+  export: () => download(new Blob([JSON.stringify(S)], { type: 'application/json' }), `pc-moves-${today()}.json`), backup: () => copy(JSON.stringify(S), T('Podatki kopirani.', 'Data copied.')),
   restore: () => restore($('#restore').value), 'restore-file': () => choose('.json,application/json,text/plain', false, async ([f]) => restore(await f.text())),
-  'post-size': d => { ui.post = { ...ui.post, size: d.v, url: '' }; draw(); H.render(ui.post); }, 'copy-cap': () => copy($('#cap').value, T('Besedilo kopirano.', 'Caption copied.')), 'post-share': () => give(ui.post.blob, 'lacne-misice.png'),
+  'post-size': d => { ui.post = { ...ui.post, size: d.v, url: '' }; draw(); H.render(ui.post); }, 'copy-cap': () => copy($('#cap').value, T('Besedilo kopirano.', 'Caption copied.')), 'post-share': () => give(ui.post.blob, 'pc-moves.png'),
 };
 
 /* ---------- events ---------- */
