@@ -1,6 +1,6 @@
 // Runs chapters 2 and 3: people, things you can touch, quest rules, goals. game.js owns fighting and movement; this file owns the rest.
 import * as THREE from 'three';
-import { CLIMB, LAYOUT, REGION, W, landAt, landDist, regionOf, nextStep, U, env, heightAt, clamp, damp, lerp, dist2d, angleDelta, MORE_LANDS } from './shared.js';
+import { CLIMB, LAYOUT, REGION, W, landAt, landDist, regionOf, U, env, heightAt, clamp, damp, lerp, dist2d, angleDelta, MORE_LANDS } from './shared.js';
 import { QUESTS, ITEMS, MATS, CHARMS, FOES, SKILLS } from './data.js';
 import { Q, PEOPLE, REGION_INFO, LANTERN_ORDER, CLUES, SIDE, TABLETS, MEADOW_CHESTS, CHESTS, CHATTER, FIND } from './quests.js';
 import { createWonders } from './wonders.js';
@@ -270,15 +270,11 @@ export function createStory(G) {
   const out = { x: 0, z: 0, title: '', text: '', progress: [], region: '' }; const near = (list, f) => { let b = null, bd = 1e9; for (const p of list) if (f(p)) { const d = dist2d(p.x, p.z, pos.x, pos.z); if (d < bd) { bd = d; b = p; } } return b; };
   const NIGHT = 'Rest by the campfire until the moon is up';
   function set(p, text) { out.x = p.x; out.z = p.z; out.text = text; return out; }
-  const LANDNAME = r => REGION_INFO[r].name.replace(/^The/, 'the');
-  /** a goal in another land is shown by the next bend of the road that leads there */
-  function lead(o) {
-    const a = landAt(pos.z), b = landAt(o.z); o.region = LAND[b]; if (a === b) return o;
-    const n = nextStep(pos.x, pos.z, o.x, o.z); o.x = n.x; o.z = n.z; if (!o.told) o.text = `Follow the road ${b > a ? 'north' : 'south'} to ${LANDNAME(LAND[b])}`; return o;
-  }
+  /** the goal is always the place itself, also when it lies in another land: no points on the way, and the words stay the same */
+  function lead(o) { o.region = LAND[landAt(o.z)]; return o; }
   const LAND = ['meadow', 'toad', 'hang'];
   /** what to do now and where; the compass, the map and the quest box all read this */
-  function view() { out.told = false; return lead(target()); }
+  function view() { return lead(target()); }
   function target() { // every quest of the first chapter lies in the Fields
     const L = W('meadow'), s = S(), tr = s.track && s.track !== 'main' && side(s.track).on ? s.track : null; out.progress = []; out.region = id;
     if (tr) {
@@ -288,7 +284,7 @@ export function createStory(G) {
       if (tr === 'apples') { const a = near(live.apples || [], o => o.m.visible); return set(a || L.orchard, d.text); }
       return set(L[d.at], d.text);
     }
-    const w = q(); if (!w) { out.title = 'Free roam'; { const c = W('hang').moonstone, stone = { x: c.x + c.sx, z: c.z + c.sz }; if (id === 'hang' && s.kills.moondragon && !s.door) return set(CLIMB.on ? W('hang').door : W('hang').steps, 'The Moon Dragon has opened the castle. Follow the moonlight up the floating stones'); if (id === 'hang' && s.kills.moondragon && s.cradle.length < 2) return set(CLIMB.on ? W('hang').door : W('hang').steps, s.cradle.length ? 'The tower of water in the castle is open. The second piece of the moon lies in it' : 'The towers in the castle are open. A piece of the moon lies in each'); if (id === 'hang') return set(stone, s.kills.moondragon ? 'The Moon Dragon will come again if you call' : 'Call the moon in the courtyard'); if (!s.kills.moondragon) { out.told = true; return set(stone, id === 'toad' ? 'Follow the road north to the castle that hangs in the sky' : 'Follow the road north, through the Toadstool Wood, to the castle in the sky'); } const k = Object.keys(SIDE).find(k => !side(k).done), n = k && SIDE[k].who; return !k ? set(L.arena, 'Mosshorn waits in the stone ring') : set(L[n], side(k).on ? 'Someone still needs a hand. Open the journal' : PEOPLE[n].name + ' has something for you'); } }
+    const w = q(); if (!w) { out.title = 'Free roam'; { const c = W('hang').moonstone, stone = { x: c.x + c.sx, z: c.z + c.sz }; if (s.kills.moondragon && !s.door) return set(CLIMB.on ? W('hang').door : W('hang').steps, 'The Moon Dragon has opened the castle. Follow the moonlight up the floating stones'); if (s.kills.moondragon && s.cradle.length < 2) return set(CLIMB.on ? W('hang').door : W('hang').steps, s.cradle.length ? 'The tower of water in the castle is open. The second piece of the moon lies in it' : 'The towers in the castle are open. A piece of the moon lies in each'); if (!s.kills.moondragon) return set(stone, 'Call the moon in the courtyard, under the castle that hangs in the sky'); const k = Object.keys(SIDE).find(k => !side(k).done), n = k && SIDE[k].who; return !k ? set(stone, 'The Moon Dragon will come again if you call') : set(L[n], side(k).on ? 'Someone still needs a hand. Open the journal' : PEOPLE[n].name + ' has something for you'); } }
     out.title = w.title; if (w.of) out.progress = [{ label: w.label, n: s.turnin ? w.of : s.count, of: w.of }];
     if (s.turnin) return set(LN(w.to), 'Go back to ' + PEOPLE[w.to].name);
     return set(L[w.at] || L.spawn, w.text);

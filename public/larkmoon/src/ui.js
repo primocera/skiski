@@ -243,7 +243,7 @@ export function createUI(root, handlers = {}) {
     const s = D * (touch ? 0.034 : 0.023), rim = c - s * 2.6, now = performance.now();
     for (const b of blips) {
       const dx = (b.x - x) * k, dz = (b.z - z) * k, d = Math.hypot(dx, dz); let px = dx * cr - dz * sr, py = dx * sr + dz * cr;
-      if (d > rim) { if (b.kind !== 'quest' && b.kind !== 'boss' && b.kind !== 'gate') continue; px *= rim / d; py *= rim / d; } // goals stick to the rim
+      if (d > rim) { if (b.kind !== 'quest' && b.kind !== 'boss') continue; px *= rim / d; py *= rim / d; } // goals stick to the rim
       blip(mg, c + px, c + py, b.kind, s, now);
     }
     arrow(mg, c, c, yaw - heroYaw, D * (touch ? 0.08 : 0.056));
