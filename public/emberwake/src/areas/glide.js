@@ -27,7 +27,7 @@ export function glide({ w, edge, uTop, bare, stones, from, steer, sfx, shake, en
       flat = [p.x, p.z]; const n = min(1, dt * 7); head = [mix(head[0], dx, n), mix(head[1], dz, n)]; const e = edge.at(p.x, y, p.z), o = c.who; o.x = e[0]; o.y = e[1]; o.z = e[2]; o.dx = dx - dz * ov * .12; o.dz = dz + dx * ov * .12; o.slide = slides; o.an = bump > 0 ? 'hurt' : slides || air ? 'idle' : 'run';
       if ((rumble -= dt) < 0) { rumble = 1.5; sfx('quake', { vol: .7 }); if (part === 0) shake(.4); }
       for (let i = 0; i < rocks.length; i++) { const r = rocks[i], a = ground(r.x, r.z, -1.5 + 1.75 * r.up * r.r); M.compose(V.set(a[0], a[1], a[2]), Q.setFromEuler(E.set(a[3] - .35, r.s, .2 * sin(r.s))), K.setScalar(r.up > .01 ? r.r : 0)); stones.setMatrixAt(i, M); } stones.instanceMatrix.needsUpdate = true;
-      if (part >= 1) kt += dt; k = ease(kt, 0, 1.6) * (1 - (part === 3 ? ease(pt, 0, .9) : 0)); /* on his leg the camera swings round behind her, at the foot back again */ if (back > .95) bare.value = 1; if (z > -2.6 && !over) { over = true; stones.visible = false; ended(); }
+      if (t > 1.4) kt += dt; /* early: seen from below, the torches above her would hang in the air */ k = ease(kt, 0, 1.6) * (1 - (part === 3 ? ease(pt, 0, .9) : 0)); /* on his leg the camera swings round behind her, at the foot back again */ if (back > .95) bare.value = 1; if (z > -2.6 && !over) { over = true; stones.visible = false; ended(); }
     },
     // behind her and above, looking down the body. At the beginning it swings round from the front, at the end back again; over the knee it looks up at him for a moment
     view(cam, asp) {
