@@ -23,9 +23,13 @@ game = createGame({ scene, camera, world, sprites, fx, audio, ui, post, mobile, 
 Object.assign(window, { __game: game, __renderer: renderer, __scene: scene });
 
 // Sharpness follows the frame rate, but 33 ms is simply what low power mode allows, so it never lowers anything on a phone.
-const dpr = devicePixelRatio || 1, maxPr = Math.min(dpr, mobile ? 2 : 1.5), minPr = Math.min(dpr, mobile ? 1.5 : .75); let pr = maxPr, ceil = maxPr;
+const dpr = devicePixelRatio || 1, maxPr = Math.min(dpr, mobile ? 2 : 1.5), minPr = Math.min(dpr, mobile ? 1.75 : .75); let pr = maxPr, ceil = maxPr;
 function resize() { const w = innerWidth, h = innerHeight; if (!w || !h) return; game.size.w = w; game.size.h = h; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); post.setSize(w, h, pr); }
 addEventListener('resize', resize); resize();
+
+// iPhones allow sound only when the finger lifts, not when it lands, and again after a call or the lock screen: every tap asks.
+const wake = () => { if (!game.started) return; if (navigator.audioSession && navigator.audioSession.type !== 'playback') try { navigator.audioSession.type = 'playback'; } catch { /* older phone */ } audio.unlock(); };
+for (const t of ['touchend', 'pointerup', 'click']) window.addEventListener(t, wake, { capture: true, passive: true });
 
 const skip = e => e.ctrlKey || e.metaKey || e.altKey;
 addEventListener('keydown', e => { if (skip(e)) return; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.code === 'Enter' && e.target.closest?.('.layer')) return; game.key(e.code, true); });

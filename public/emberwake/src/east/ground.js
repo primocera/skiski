@@ -12,8 +12,8 @@ export function createGround(scene, map, mobile) {
       float lake = step(${LZ.toFixed(1)}, vW.z); if (lake > .5 && wd < 0.) discard; // the shore line is cut here, crisp
       float big = nA.r;
       vec3 g = mix(vec3(.142, .208, .044), vec3(.212, .272, .056), smoothstep(.3, .7, big + rnd * .12)); g = mix(g, vec3(.275, .272, .062), smoothstep(.62, .8, nA.b * .5 + big * .5) * .5);
-      g *= mix(vec3(1.), lay(px, 9.), .30);
-      vec3 dirt = mix(vec3(.390, .165, .062), vec3(.460, .205, .080), nB.r) * mix(vec3(1.), lay(px, 10.), .55);
+      g *= mix(vec3(1.), lay(px, 9.), .85) * 1.12;
+      vec3 dirt = mix(vec3(.390, .165, .062), vec3(.460, .205, .080), nB.r) * mix(vec3(1.), lay(px, 10.), .9) * 1.06;
       vec3 pave = mix(vec3(.30, .255, .20), vec3(.40, .345, .27), big) * lay(vW.xz, 8.);
       dirt = mix(dirt, vec3(.385, .36, .345) * (dot(dirt, vec3(.45, .4, .15)) * 3.3), uNight * .8);
       float pt = step(.5, m.g + rnd * .24); vec3 c = mix(g, dirt, pt);

@@ -14,6 +14,7 @@
 <meta name="theme-color" content="#17233f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="src/ui.css">
+<script>/* iPhone: sound may start only when a finger lifts, and should play with the ring switch off */(()=>{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const all=[];const W=class extends A{constructor(o){super(o);all.push(this)}};window.AudioContext=W;const f=()=>{for(const c of all){if(c.state==='closed')continue;try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}if(c.state!=='running'&&!document.hidden)c.resume().catch(()=>{})}};for(const t of['touchend','click','keydown'])addEventListener(t,()=>{f();setTimeout(f,0)},{passive:true});for(const t of['touchend','click'])addEventListener(t,f,{capture:true,passive:true})})()</script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/jsm/"}}</script>
 </head>
 <body>
