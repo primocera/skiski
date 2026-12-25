@@ -4,7 +4,7 @@ const rnd = (a = 0, b = 1) => a + Math.random() * (b - a), hz = m => 440 * 2 ** 
 export function createAudio() {
   let ctx = null, master, sfxBus, wet, musicBus, duck, amb, noiseBuf, soundOn = true, musicOn = true, live = 0;
   const L = {}, lastAt = {}; // L: score layers day night combat boss
-  const GAP = { step: 0.13, hit: 0.035, crit: 0.05, coin: 0.05, meteor: 0.06, enemydie: 0.05, slime: 0.12, shroom: 0.12, boar: 0.15, pickup: 0.05, hurt: 0.1, deny: 0.2 };
+  const GAP = { step: 0.13, hit: 0.035, crit: 0.05, coin: 0.05, meteor: 0.06, enemydie: 0.05, slime: 0.12, shroom: 0.12, boar: 0.15, pickup: 0.05, hurt: 0.1, deny: 0.2, bell: 0.08, chime: 0.1, croak: 0.12, clack: 0.06, block: 0.06, flutter: 0.15, splash: 0.1, yip: 0.12 };
 
   function build() {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
@@ -75,9 +75,22 @@ export function createAudio() {
     roar: (o, t, p) => { for (const d of [0, 42, -57]) tone(o, t, 82 * p, 1.5, 0.3, { f1: 48, type: 'sawtooth', lp: 720, a: 0.12, det: d }); noise(o, t, 1.4, 0.55, 420, { f1: 160, q: 0.9, a: 0.12 }); tone(o, t, 41, 1.5, 0.5, { a: 0.1 }); },
     slam: (o, t, p) => { tone(o, t, 120 * p, 0.8, 0.95, { f1: 30, glide: 0.35 }); noise(o, t, 0.7, 0.8, 1500, { f1: 80, type: 'lowpass' }); for (let i = 0; i < 5; i++) noise(o, t + rnd(0.08, 0.5), 0.05, 0.25, rnd(500, 1600), { q: 2 }); },
     howl: (o, t, p) => { tone(o, t, 310 * p, 0.5, 0.14, { f1: 520 * p, glide: 0.45, a: 0.2 }); tone(o, t + 0.45, 520 * p, 1.3, 0.15, { f1: 370 * p, a: 0.1 }); },
+    bell: (o, t, p) => { for (const [m, v, d] of [[1, 0.42, 2.6], [2.02, 0.2, 1.7], [2.41, 0.14, 1.3], [3.01, 0.1, 0.9], [4.2, 0.06, 0.5]]) tone(o, t, 196 * p * m, d, v, { a: 0.004 }); noise(o, t, 0.05, 0.18, 2400 * p, { q: 1.2 }); },
+    chime: (o, t, p) => { [0, 7, 12, 16].forEach((n, i) => bell(o, t + i * 0.06, hz(79 + n) * p, 1, 0.07)); },
+    croak: (o, t, p) => { for (let i = 0; i < 5; i++) tone(o, t + i * 0.045, (150 + i * 9) * p, 0.05, 0.32, { f1: 95 * p, type: 'sawtooth', lp: 900 }); },
+    yip: (o, t, p) => { tone(o, t, 620 * p, 0.1, 0.2, { f1: 980 * p, type: 'triangle' }); tone(o, t + 0.11, 820 * p, 0.12, 0.16, { f1: 520 * p, type: 'triangle' }); },
+    clack: (o, t, p) => { noise(o, t, 0.045, 0.6, 1900 * p, { q: 2.4 }); tone(o, t, 520 * p, 0.07, 0.24, { f1: 240 * p, type: 'triangle' }); noise(o, t + 0.09, 0.04, 0.4, 1500 * p, { q: 2.4 }); },
+    block: (o, t, p) => { bell(o, t, 1250 * p, 0.18, 0.2); noise(o, t, 0.06, 0.45, 3400 * p, { q: 1.8 }); tone(o, t, 330 * p, 0.09, 0.25, { f1: 200 * p, type: 'triangle' }); },
+    flutter: (o, t, p) => { for (let i = 0; i < 6; i++) noise(o, t + i * 0.055, 0.04, 0.22, (900 + i * 60) * p, { q: 0.9, a: 0.012 }); },
+    gust: (o, t, p) => noise(o, t, 0.8, 0.5, 300 * p, { f1: 1700 * p, q: 0.7, a: 0.12 }),
+    splash: (o, t, p) => { noise(o, t, 0.35, 0.45, 900 * p, { f1: 3600 * p, q: 0.6, a: 0.02 }); tone(o, t, 240 * p, 0.16, 0.2, { f1: 620 * p }); },
+    chest: (o, t) => { noise(o, t, 0.2, 0.25, 420, { f1: 900, q: 3, a: 0.05 }); arp(o, t + 0.18, [74, 78, 81, 86, 90], 0.07, 0.9, 0.11); },
+    guard: (o, t) => { arp(o, t, [69, 76, 81], 0.05, 1.1, 0.12); tone(o, t, 220, 0.8, 0.16, { f1: 440, a: 0.12, type: 'triangle', lp: 1200 }); },
+    tide: (o, t) => { for (const [m, v] of [[1, 0.5], [2.02, 0.22], [2.41, 0.16], [3.01, 0.1]]) tone(o, t, 147 * m, 2.2, v, { a: 0.004 }); tone(o, t, 73, 0.9, 0.6, { f1: 42 }); noise(o, t, 0.7, 0.3, 500, { f1: 2600, q: 0.6, a: 0.05 }); },
+    echo: (o, t) => { arp(o, t, [74, 81, 86, 81, 74], 0.09, 1.2, 0.09); noise(o, t, 0.9, 0.16, 7000, { f1: 2400, a: 0.3 }); },
     skip: (o, t) => { arp(o, t, [62, 69, 74, 81, 86, 93], 0.05, 0.8, 0.08); noise(o, t, 0.8, 0.2, 500, { f1: 6000, a: 0.35 }); },
   };
-  const BIG = { eclipse: 0.25, levelup: 0.4, roar: 0.35, slam: 0.45, quest: 0.5, starfall: 0.6, crit: 0.8 }, DRY = { step: 1, ui: 1, talk: 1, deny: 1, hit: 1 };
+  const BIG = { eclipse: 0.25, levelup: 0.4, roar: 0.35, slam: 0.45, quest: 0.5, starfall: 0.6, crit: 0.8, tide: 0.5 }, DRY = { step: 1, ui: 1, talk: 1, deny: 1, hit: 1 };
   function sfx(name, { vol = 1, pitch = 1, pan = 0 } = {}) {
     const fn = FX[name]; if (!fn || !ctx || !soundOn || ctx.state !== 'running' || vol < 0.02) return;
     const t = ctx.currentTime; if (t - (lastAt[name] ?? -9) < (GAP[name] ?? 0.025)) return; lastAt[name] = t;

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { U, clamp, damp } from '../shared.js';
 import { RigBuilder, spawnRig, creatureMat, compile, Animator, sph, lathe, cone, torus, taper, limb, rock, part, hash3 } from './rig.js';
+import { KIND2 } from './foes2.js'; import { KIND3 } from './foes3.js';
 
 const T = Math.PI * 2;
 function eyes(b, bone, x, y, z, r, o = {}) {
@@ -71,7 +72,7 @@ const boarActs = {
   hit: { dur: .32, keys: [[.25, 'o', { body: [-.12, .15, .12], head: [-.4, .3, .2], 'root.p': [0, .04, -.12], 'eyes.s': [1, .25, 1] }], [1, 'io', { body: [0, 0, 0], head: [0, 0, 0], 'root.p': [0, 0, 0], 'eyes.s': [1, 1, 1] }]] },
   die: { dur: 1, hold: true, keys: [[.2, 'o', { body: [-.3, 0, 0], head: [-.6, 0, 0], 'eyes.s': [1, .15, 1] }], [.55, 'i', { root: [0, 0, 1.5], 'root.p': [.2, .36, 0], body: [0, 0, 0], head: [.2, 0, 0], fr: [-.6, 0, 0], fl: [-.3, 0, 0], br: [.5, 0, 0], bl: [.3, 0, 0] }], [.68, 'o', { 'root.p': [.2, .46, 0] }], [.8, 'i', { 'root.p': [.2, .36, 0] }]] },
 };
-function bakeBoar() {
+function bakeBoar(old) {
   const F = 0x8a5a3c, D = 0x5c3a2a;
   const b = new RigBuilder().bone('root', null, 0, 0, 0).bone('body', 'root', 0, .62, 0).bone('head', 'body', 0, .06, .56).bone('eyes', 'head', 0, .14, .22).bone('tail', 'body', 0, .16, -.68);
   for (const [n, x, z] of [['fr', -.23, .36], ['fl', .23, .36], ['br', -.22, -.36], ['bl', .22, -.36]]) {
@@ -87,6 +88,11 @@ function bakeBoar() {
     if (i % 2) leaf(b, 'body', [[Math.sin(a) * R * .8, Math.cos(a) * R, z], [Math.sin(a + .3) * (R + .12), Math.cos(a + .3) * (R + .1), z - .05], [Math.sin(a + .6) * (R + .1), Math.cos(a + .6) * (R + .08), z - .14]], .06, 0x5a9a45);
   }
   for (const [x, y, z] of [[-.24, .42, .1], [.2, .43, -.25]]) { for (let i = 0; i < 5; i++) b.add('body', sph(.055, 8, 6), 0xff8fbf, { p: [x + Math.cos(i / 5 * T) * .07, y, z + Math.sin(i / 5 * T) * .07], s: [1, .5, 1], emit: .15 }); b.add('body', sph(.035, 8, 6), 0xffd84d, { p: [x, y + .03, z], emit: .4 }); }
+  if (old) { // Old Bristle: silver mane, moon-white tusk caps, a garden on his back
+    for (let i = 0; i < 18; i++) { const a = (hash3(i, 3, 9) - .5) * 2.1, z = .5 - i * .05; b.add('body', cone(.05, .42, 5), 0xdfe6ea, { p: [Math.sin(a) * .42, Math.cos(a) * .42 + .06, z], r: [-.9, 0, -a], flat: true }); }
+    for (const s of [-1, 1]) { b.add('head', torus(.052, .02, 6, 12), 0xffd24a, { p: [s * .29, .0, .585], emit: .5 }); b.add('head', sph(.04, 8, 6), 0xffffff, { p: [s * .25, .2, .58], emit: .9 }); }
+    for (const [x, y, z] of [[.1, .56, .3], [-.12, .55, -.1], [.05, .5, -.45]]) { b.add('body', cone(.16, .3, 6), 0x4f8f3a, { p: [x, y - .05, z] }); for (let i = 0; i < 6; i++) b.add('body', sph(.07, 8, 6), 0xfff1d6, { p: [x + Math.cos(i) * .1, y + .26, z + Math.sin(i) * .1], s: [1, .5, 1], emit: .4 }); b.add('body', sph(.05, 8, 6), 0xffd84d, { p: [x, y + .29, z], emit: .8 }); }
+  }
   b.add('head', sph(.33, 18, 14), F, { p: [0, .02, .08], s: [.95, .92, 1.05] });
   b.add('head', lathe([[.24, 0], [.19, .2], [.165, .32], [.17, .37], [0, .385]], 16), 0xa87050, { p: [0, -.06, .2], r: [Math.PI / 2 + .12, 0, 0] });
   b.add('head', sph(.155, 14, 10), 0xe59a86, { p: [0, -.105, .575], s: [1.05, .85, .35] });
@@ -178,8 +184,10 @@ function bakeBoss() {
 const KIND = {
   slime: { bake: bakeSlime, acts: slimeActs, radius: .65, height: 1.15, h: 1.1, rim: 0xb8ffe0 },
   shroom: { bake: bakeShroom, acts: shroomActs, radius: .55, height: 1.35, h: 1.3, rim: 0xffd8b0 },
-  boar: { bake: bakeBoar, acts: boarActs, radius: .85, height: 1.3, h: 1.3, rim: 0xffd0a0 },
-  mosshorn: { bake: bakeBoss, acts: bossActs, radius: 1.7, height: 5, h: 5, rim: 0xa8ffe0 },
+  bristle: { bake: () => bakeBoar(true), acts: boarActs, radius: .85, height: 1.4, h: 1.3, rim: 0xffe8c0, big: 1 },
+  boar: { bake: () => bakeBoar(false), acts: boarActs, radius: .85, height: 1.3, h: 1.3, rim: 0xffd0a0 },
+  mosshorn: { bake: bakeBoss, acts: bossActs, radius: 1.7, height: 5, h: 5, rim: 0xa8ffe0, big: 2 },
+  ...KIND2, ...KIND3,
 };
 const cache = {};
 const iceGeo = (() => { const b = new RigBuilder().bone('r', null, 0, 0, 0); for (let i = 0; i < 9; i++) { const a = i / 9 * T, h = .45 + hash3(i, 2, 3) * .5; b.add('r', cone(.16, h, 5), 0xa8ecff, { p: [Math.sin(a) * .95, -.05, Math.cos(a) * .95], r: [Math.cos(a) * .5, 0, -Math.sin(a) * .5], flat: true, emit: .45, vary: .5, grad: [0xffffff, .2, .8] }); } const g = b.bake().geo; g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight'); return g; })();
@@ -213,9 +221,11 @@ const base = {
     an.rot('legR', (s * .55 - .1) * run); an.rot('shinR', Math.max(0, -c) * .85 * run); an.rot('legL', (-s * .55 - .1) * run); an.rot('shinL', Math.max(0, c) * .85 * run);
   },
 };
-export function createEnemy(kind, { moonlit = false, scale = 1 } = {}) {
+base.bristle = base.boar; for (const k in KIND2) base[k] = KIND2[k].base; for (const k in KIND3) base[k] = KIND3[k].base;
+export const isKind = k => !!KIND[k];
+export function createEnemy(kind, { moonlit = false, scale = 1, pale = 0 } = {}) {
   const K = KIND[kind], baked = cache[kind] ||= K.bake(); K.compiled ||= compile(baked, K.acts);
-  const mat = creatureMat({ rim: K.rim, rimK: .45, height: K.h, moon: moonlit }), rig = spawnRig(baked, mat, K.h * 1.5 + 1, K.h * .5), group = new THREE.Group(), u = mat.userData.u;
+  const mat = creatureMat({ rim: K.rim, rimK: .45, height: K.h, moon: moonlit, side: K.side }), rig = spawnRig(baked, mat, K.reach || K.h * 1.5 + 1, K.h * .5), group = new THREE.Group(), u = mat.userData.u;
   rig.top.scale.setScalar(scale); group.add(rig.top);
   const an = new Animator(rig, K.compiled); let jelly = null, ice = null, frozen = false, flash = 0, t = Math.random() * 10, ph = Math.random() * 6, run = 0, iceK = 0;
   if (kind === 'slime') {
@@ -225,18 +235,18 @@ export function createEnemy(kind, { moonlit = false, scale = 1 } = {}) {
   return {
     group, radius: K.radius * scale, height: K.height * scale,
     play(name, dur) { an.play(name, dur); if (name === 'spawn') u.uDis.value = 0; },
-    flash() { flash = 1; },
+    flash() { flash = 1; }, glow: u.uGlow, big: K.big || 0, get phase() { return ph; }, get action() { return an.act && an.act.name; },
     setFrozen(b) { frozen = b; if (b && !ice) { ice = new THREE.Mesh(iceGeo, iceMat); ice.scale.setScalar(K.radius * 1.15); ice.scale.y = K.height * .75; ice.castShadow = true; rig.top.add(ice); } },
     update(dt, { speed = 0 } = {}) {
-      flash = damp(flash, 0, 13, dt); iceK = damp(iceK, frozen ? 1 : 0, 14, dt); u.uFlash.value = flash * .9; u.uIce.value = iceK;
+      flash = damp(flash, 0, 13, dt); iceK = damp(iceK, frozen ? 1 : 0, 14, dt); u.uFlash.value = flash * .9; u.uIce.value = Math.max(iceK, pale);
       if (ice) { ice.visible = iceK > .02; ice.scale.y = K.height * .75 * Math.max(iceK, .01); }
       if (!frozen) {
-        t += dt; run = damp(run, clamp(speed / (kind === 'mosshorn' ? 2 : 2.2)), 9, dt); if (run > .01) ph += dt * (kind === 'mosshorn' ? 1.6 + speed * .75 : kind === 'boar' ? 7 + speed * 1.1 : kind === 'slime' ? 6 + speed * .6 : 6 + speed * 1.8);
+        t += dt; run = damp(run, clamp(speed / (K.big === 2 ? 2 : 2.2)), 9, dt); if (run > .01) ph += dt * (K.ph ? K.ph + speed * (K.big === 2 ? .7 : 1) : K.big === 2 ? 1.6 + speed * .75 : base[kind] === base.boar ? 7 + speed * 1.1 : kind === 'slime' ? 6 + speed * .6 : 6 + speed * 1.8);
         an.reset(); base[kind](an, t, run, ph); an.update(dt);
       }
       const dying = an.act && an.act.name === 'die' ? an.progress : -1;
       u.uDis.value = dying < 0 ? 0 : clamp((dying - .45) / .55) * 1.08; rig.mesh.castShadow = u.uDis.value < .35;
-      const roar = an.act && /roar|summon|slam|windup/.test(an.act.name) ? .7 : 0; u.uGlow.value = damp(u.uGlow.value, dying > 0 ? 1 - dying * .8 : 1 + roar + U.uNight.value * .25, 6, dt);
+      const roar = an.act && /roar|summon|slam|windup|rays|rain|ring|spout/.test(an.act.name) ? .7 : 0; u.uGlow.value = damp(u.uGlow.value, dying > 0 ? 1 - dying * .8 : 1 + roar + U.uNight.value * .25, 6, dt);
       if (jelly) { const j = jelly.material.userData.u; j.uFlash.value = u.uFlash.value; j.uIce.value = iceK; j.uDis.value = u.uDis.value; jelly.castShadow = rig.mesh.castShadow; }
     },
     dispose() { group.removeFromParent(); mat.dispose(); rig.skeleton.dispose(); if (jelly) jelly.material.dispose(); },

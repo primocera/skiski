@@ -18,9 +18,9 @@ export function createPost(renderer, scene, camera) {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const grade = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uHurt: { value: 0 }, uKick: { value: 0 }, uNight: U.uNight, uEclipse: U.uEclipse },
+    uniforms: { tDiffuse: { value: null }, uHurt: { value: 0 }, uKick: { value: 0 }, uDark: { value: 0 }, uNight: U.uNight, uEclipse: U.uEclipse },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float uHurt,uKick,uNight,uEclipse; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uHurt,uKick,uDark,uNight,uEclipse; varying vec2 vUv;
     void main(){
       vec2 c=vUv-.5; float r=dot(c,c);
       vec3 col;
@@ -31,6 +31,7 @@ export function createPost(renderer, scene, camera) {
       float day=1.-uNight; col=pow(max(col,0.),vec3(mix(.88,.94,uNight))); vec3 sc=col*col*(3.-2.*col); col=mix(col,sc,.14*day+.18*uNight);
       float lm=dot(col,vec3(.299,.587,.114)); col+=day*(vec3(.030,.014,-.022)*smoothstep(.35,.9,lm)+vec3(-.022,.004,.030)*smoothstep(.5,.05,lm));
       col*=1.-r*mix(.22,.6,uNight);
+      col=mix(col,col*vec3(.24,.24,.42),uDark*smoothstep(.0,.26,r));
       col=mix(col,vec3(.75,.05,.08),uHurt*smoothstep(.1,.55,r)*.7);
       gl_FragColor=vec4(col,1.);
     }`,

@@ -8,6 +8,10 @@ export const SKILLS = [
   { id: 'starfall', key: 'Q', name: 'Starfall',    cd: 14,  mp: 28, lv: 3, desc: 'Call down stars on the enemies around you.' },
   { id: 'cyclone',  key: 'R', name: 'Cyclone',     cd: 18,  mp: 30, lv: 4, desc: 'A moonlit storm that pulls enemies in.' },
   { id: 'eclipse',  key: 'Z', name: 'Eclipse',     cd: 40,  mp: 45, lv: 6, desc: 'Put out the sun and cut everything in sight.' },
+  // taught by the story: `gift` is the word in the save that unlocks them
+  { id: 'guard',    key: '6', name: 'Lantern guard', cd: 16, mp: 20, lv: 1, gift: 'guard', desc: 'A shell of light takes the next three hits, then bursts.', from: 'Maren teaches it' },
+  { id: 'tide',     key: '7', name: 'Bell wave',   cd: 11,  mp: 24, lv: 1, gift: 'tide', desc: 'One deep note. Throws enemies back and breaks any guard.', from: 'A gift from Tolla' },
+  { id: 'echo',     key: '8', name: 'Moon echo',   cd: 26,  mp: 34, lv: 1, gift: 'echo', desc: 'A moonlit twin copies your sword for eight seconds.', from: 'Sleeps in the three seals' },
 ];
 export const ITEMS = {
   dawnsteel: { name: 'Dawnsteel', desc: 'A plain sword with a clear glow.', color: '#4fe3ff', atk: 10, rarity: 'common' },
@@ -15,13 +19,48 @@ export const ITEMS = {
   thornfang: { name: 'Thornfang', desc: 'Dropped by thorn boars.', color: '#8dff6a', atk: 19, rarity: 'rare' },
   mooncut:   { name: 'Mooncutter', desc: 'Sharper after dark.', color: '#b58cff', atk: 24, rarity: 'rare', price: 160 },
   mossheart: { name: 'Mossheart', desc: "Grown from Mosshorn's antler.", color: '#5dffb8', atk: 32, rarity: 'epic' },
+  reedwhisper:  { name: 'Reedwhisper', desc: 'Found in the reeds. Skills come back faster.', color: '#7dffd0', atk: 37, rarity: 'rare', perk: 'haste', where: 'A chest in the willow grove' },
+  shellbreaker: { name: 'Shellbreaker', desc: 'Heavy. The third swing cracks any guard.', color: '#ff9a7a', atk: 42, rarity: 'rare', perk: 'crack', where: 'Forge it with Bram', make: { plate: 5, reed: 4 }, price: 120 },
+  bellmetal:    { name: 'Bellmetal', desc: 'Hums when you swing. A gift from Tolla.', color: '#ffd76a', atk: 48, rarity: 'epic', perk: 'ring', where: 'Calm Tolla' },
+  duskfang:     { name: 'Duskfang', desc: 'Quick as a fox. More critical hits.', color: '#9a8cff', atk: 53, rarity: 'rare', perk: 'fang', where: 'Forge it with Bram', make: { fang: 6, wisp: 4 }, price: 180 },
+  starglass:    { name: 'Starglass', desc: 'Every critical hit drops a small star.', color: '#8fe8ff', atk: 60, rarity: 'epic', perk: 'star', where: 'Forge it with Bram', make: { star: 6, rune: 4 }, price: 240 },
+  moonrise:     { name: 'Moonrise', desc: 'The light Vesper gave back. Swings send out moonlight.', color: '#fff1b0', atk: 70, rarity: 'legendary', perk: 'moon', where: 'Calm Vesper' },
+};
+export const MATS = {
+  reed: { name: 'Silver reed', color: '#a8d86a', from: 'Croakers' }, wisp: { name: 'Wisp light', color: '#a99bff', from: 'Wisps' }, plate: { name: 'Shell plate', color: '#ff9a7a', from: 'Pincers' },
+  fang: { name: 'Fox charm', color: '#8c7cf0', from: 'Dusk foxes' }, rune: { name: 'Rune stone', color: '#c7a2ff', from: 'Sentinels' }, dust: { name: 'Moth dust', color: '#ffc8e6', from: 'Mothlings' }, star: { name: 'Starglass shard', color: '#8fe8ff', from: 'Falling stars' },
+};
+// +1 to +3 at the forge: each step adds a seventh of the sword's own strength
+export const UPGRADES = [{ coins: 60, low: 3 }, { coins: 130, low: 5 }, { coins: 240, low: 8 }];
+export const LOW = ['reed', 'wisp', 'plate', 'fang', 'dust', 'rune'];
+export const CHARMS = {
+  whistle: { name: 'Frog whistle', desc: 'Dash comes back much sooner.', color: '#8be05a', where: "Bring Pip home" },
+  core:    { name: 'Golden core', desc: 'Heals you slowly, even in a fight.', color: '#ffcf4a', where: "Tilda's golden apples" },
+  tusk:    { name: 'Tusk ring', desc: 'Your sword hits 12% harder.', color: '#f1e6cf', where: 'Old Bristle' },
+  stone:   { name: 'Balanced stone', desc: 'The first hit of every fight does nothing.', color: '#c6b8e8', where: 'The Great Cairnling' },
+  crown:   { name: 'Reed crown', desc: 'Skills are 20% stronger.', color: '#7dd8a0', where: 'The Reed King' },
+  feather: { name: 'Lark feather', desc: 'You run 12% faster.', color: '#8fd8ff', where: "Win Pip's race" },
+  coin:    { name: 'Old moon coin', desc: '10% more critical hits.', color: '#c9b8ff', where: 'Find all six tablets' },
+  bell:    { name: "Pedlar's bell", desc: 'Twice the coins, stronger potions.', color: '#ff9a6a', where: "Tilda's parcels" },
 };
 export const POTIONS = { hp: { name: 'Red potion', desc: 'Restores 45% health.', price: 8 }, mp: { name: 'Blue potion', desc: 'Restores 50% mana.', price: 8 } };
 export const FOES = {
   slime:    { name: 'Dew slime',   hp: 46,  atk: 7,  speed: 2.5, aggro: 8,  reach: 1.7, wind: 0.6, rest: 1.3, xp: 12, coins: 2 },
   shroom:   { name: 'Shroomling',  hp: 74,  atk: 10, speed: 2.1, aggro: 13, reach: 10,  wind: 0.8, rest: 1.9, xp: 22, coins: 3 },
   boar:     { name: 'Thorn boar',  hp: 135, atk: 17, speed: 3.4, aggro: 11, reach: 8,   wind: 0.9, rest: 1.7, xp: 36, coins: 5 },
-  mosshorn: { name: 'Mosshorn',    hp: 1500, atk: 26, speed: 2.7, aggro: 60, reach: 5.2, wind: 1.0, rest: 1.2, xp: 300, coins: 40 },
+  mosshorn: { name: 'Mosshorn',    hp: 1500, atk: 26, speed: 2.7, aggro: 60, reach: 5.2, wind: 1.0, rest: 1.2, xp: 300, coins: 40, big: 2, die: '#5dffb8' },
+  croaker:  { name: 'Croaker',     hp: 128, atk: 16, speed: 3.2, aggro: 12, reach: 8.5, wind: 0.75, rest: 1.5, xp: 40, coins: 5, mat: 'reed', die: '#a8f06a', note: 'It jumps where you stand. Step out of the ring, then hit it.' },
+  wisp:     { name: 'Wisp',        hp: 88,  atk: 14, speed: 3.4, aggro: 14, reach: 9,   wind: 1.0, rest: 2.2, xp: 40, coins: 5, mat: 'wisp', die: '#9fb4ff', note: 'Its light follows you. Dash through it. It blinks away when hit.' },
+  pincer:   { name: 'Pincer',      hp: 170, atk: 22, speed: 2.5, aggro: 10, reach: 2.9, wind: 0.95, rest: 2.0, xp: 58, coins: 8, mat: 'plate', die: '#ffb08a', note: 'The big claw blocks. Go round it, or wait for the slam.' },
+  fox:      { name: 'Dusk fox',    hp: 105, atk: 14, speed: 5.4, aggro: 14, reach: 6.5, wind: 0.7, rest: 1.2, xp: 52, coins: 7, mat: 'fang', die: '#a08cff', note: 'They circle and take turns. Watch for the one that crouches.' },
+  sentinel: { name: 'Sentinel',    hp: 300, atk: 27, speed: 1.9, aggro: 11, reach: 4.2, wind: 1.1, rest: 1.9, xp: 110, coins: 14, mat: 'rune', die: '#d0b0ff', armor: 1, note: 'Nothing makes it flinch. Hit it after the big slam.' },
+  mothling: { name: 'Mothling',    hp: 76,  atk: 13, speed: 3.8, aggro: 15, reach: 7,   wind: 0.85, rest: 1.5, xp: 44, coins: 6, mat: 'dust', die: '#ffc8f0', note: 'It dives in a line and leaves sleepy dust behind.' },
+  cairnling: { name: 'Cairnling',  hp: 120, atk: 14, speed: 2.4, aggro: 12, reach: 2.6, wind: 0.85, rest: 1.6, xp: 30, coins: 4, die: '#cfc6e0', note: 'It falls on you on purpose. Step aside, then hit it.' },
+  cairnboss: { name: 'The Great Cairnling', hp: 3300, tough: 0.6, atk: 35, speed: 2.5, aggro: 60, reach: 6, wind: 1, rest: 1.2, xp: 380, coins: 45, big: 2, lv: 8, die: '#ffb45a', note: 'When it has fallen over, the stones lie still. Hit them.' },
+  bristle:  { name: 'Old Bristle', hp: 3400, atk: 34, speed: 3.6, aggro: 60, reach: 9, wind: 0.9, rest: 1.4, xp: 420, coins: 40, big: 1, lv: 8, scale: 1.9, die: '#e8f0c0', note: 'Let him run into something hard.' },
+  king:     { name: 'The Reed King', hp: 5200, atk: 38, speed: 3, aggro: 60, reach: 12, wind: 0.9, rest: 1.2, xp: 520, coins: 50, big: 1, lv: 10, scale: 2.3, die: '#ffd86a', note: 'Three jumps, then he is out of breath.' },
+  tolla:    { name: 'Tolla, the Bell Tortoise', hp: 8200, atk: 46, speed: 1.9, aggro: 80, reach: 6, wind: 1, rest: 1.2, xp: 620, coins: 70, big: 2, lv: 11, scale: 1.12, die: '#8ff3ff', note: 'Dash through the rings of sound. After the spin she is dizzy.' },
+  vesper:   { name: 'Vesper, who drank the moon', hp: 13500, atk: 52, speed: 3.2, aggro: 80, reach: 8, wind: 1, rest: 1.2, xp: 1000, coins: 120, big: 2, lv: 15, scale: 1.15, die: '#fff1b0', note: 'When she hides the light, wake the three lenses.' },
 };
 export const CAMPS = [
   ...[[12, -18], [18, -26], [8, -30], [22, -17], [14, -34], [5, -20], [27, -28]].map(([x, z]) => ({ kind: 'slime', x, z, lv: 1 })),
@@ -29,6 +68,20 @@ export const CAMPS = [
   ...[[-58, 34], [-66, 38], [-70, 47], [-60, 51], [-54, 46], [-64, 56]].map(([x, z]) => ({ kind: 'shroom', x, z, lv: 3 })),
   ...[[50, 60], [60, 58], [66, 68], [56, 74], [46, 72]].map(([x, z]) => ({ kind: 'boar', x, z, lv: 5 })),
 ];
+export const REGION_CAMPS = { meadow: CAMPS,
+  mere: [
+    ...[[-56, 42], [-70, 28], [-78, 12], [-70, -4], [-84, -14], [-52, 34]].map(([x, z]) => ({ kind: 'croaker', x, z, lv: 8 })),
+    ...[[64, 18], [74, 4], [78, 18], [66, -4], [84, 10]].map(([x, z]) => ({ kind: 'pincer', x, z, lv: 9 })),
+    ...[[-56, -60], [-68, -62], [-58, -74], [-46, -70], [26, -80], [42, -66]].map(([x, z]) => ({ kind: 'wisp', x, z, lv: 9 })),
+    ...[[58, -44], [52, -60]].map(([x, z]) => ({ kind: 'croaker', x, z, lv: 10 })),
+  ],
+  heights: [
+    ...[[-50, 32], [-60, 24], [-52, 18], [-62, 34], [-46, 22]].map(([x, z]) => ({ kind: 'fox', x, z, lv: 12 })),
+    ...[[50, 30], [58, 18], [62, 28], [46, 16], [68, 8]].map(([x, z]) => ({ kind: 'mothling', x, z, lv: 12 })),
+    ...[[-10, -28], [11, -36], [-38, -38], [38, -39]].map(([x, z]) => ({ kind: 'sentinel', x, z, lv: 13, behind: 1 })),
+    ...[[-8, -46], [22, -34], [-26, -34]].map(([x, z]) => ({ kind: 'fox', x, z, lv: 13, behind: 1 })),
+    ...[[-80, -2], [80, -4]].map(([x, z]) => ({ kind: 'mothling', x, z, lv: 13 })),
+  ] };
 // stage index = quest index. type decides what moves it forward.
 export const QUESTS = [
   { type: 'talk', title: 'A bright morning', text: 'Talk to Rowan by the path', at: 'rowan' },

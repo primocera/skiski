@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { heightAt, pathDist, LAYOUT as L, QUALITY, U, mulberry, dist2d, POND_Y } from '../shared.js';
+import { heightAt, pathDist, LAYOUT as L, REGION, QUALITY, U, mulberry, dist2d, POND_Y, MORE_LANDS } from '../shared.js';
 import { Kit, NIGHT_GLSL, baseUniforms, lin } from './util.js';
 import { shadeSpot } from './ground.js';
 
-const W = { wood: '#8a5230', dark: '#5a3422', plaster: '#f3e6cc', stone: '#a7a69a', red: '#c8553d', teal: '#3f8f93', straw: '#e9bd55', cream: '#fff1d6' };
-const glows = []; // {x,z,r,color} light pools on the ground
+export const W = { wood: '#8a5230', dark: '#5a3422', plaster: '#f3e6cc', stone: '#a7a69a', red: '#c8553d', teal: '#3f8f93', straw: '#e9bd55', cream: '#fff1d6' };
+let glows = []; // {x,z,r,color} light pools on the ground
 const ground = (x, z) => heightAt(x, z);
 
-function prism(w, h, d) { // gable roof, ridge along z
+export function prism(w, h, d) { // gable roof, ridge along z
   const s = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, h)]);
   const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); return g;
 }
-function lantern(k, x, z, pole = true) {
+export function lantern(k, x, z, pole = true) {
   const y = ground(x, z); k.push(x, y, z, pathDist(x + 0.5, z) < pathDist(x - 0.5, z) ? 0 : Math.PI);
   if (pole) k.cyl(0.07, 0.1, 2.5, W.dark, { y: 1.2 }, 6).box(0.75, 0.08, 0.08, W.dark, { x: 0.3, y: 2.35 }).box(0.06, 0.5, 0.06, W.dark, { x: 0.22, y: 2.15, rz: 0.8 });
   k.box(0.26, 0.34, 0.26, '#ffd27a', { x: 0.6, y: 2.02, glow: 1, vary: 0 }).add(new THREE.ConeGeometry(0.26, 0.2, 4), W.dark, { x: 0.6, y: 2.28, ry: 0.785 }).box(0.32, 0.06, 0.32, W.dark, { x: 0.6, y: 1.84 });
@@ -43,7 +43,7 @@ function windmill(k) {
   for (let i = 0; i < 4; i++) { s.push(0, 0, 0, 0, 0, i * 1.5708); s.box(0.2, 6.6, 0.16, W.dark, { y: 3.4 }); s.box(1.35, 5, 0.05, W.cream, { x: 0.72, y: 4.1, ry: 0.16 }); for (let j = 0; j < 6; j++) s.box(1.5, 0.08, 0.1, W.wood, { x: 0.7, y: 1.6 + j, ry: 0.16 }); s.box(0.08, 5, 0.1, W.wood, { x: 1.4, y: 4.1, z: -0.1 }); s.pop(); }
   return { geo: s.build(), x: x + Math.sin(ry) * 3.75, y: y + 9.4, z: z + Math.cos(ry) * 3.75, ry };
 }
-function mushroom(k, x, z, h, r, cap, dots, glow) {
+export function mushroom(k, x, z, h, r, cap, dots, glow) {
   const y = ground(x, z), pts = []; for (let i = 0; i <= 7; i++) { const t = i / 7 * 1.62; pts.push(new THREE.Vector2(Math.sin(t) * r, Math.cos(t) * r * 0.72)); } pts.reverse();
   k.push(x, y, z, x * 3, 0, Math.sin(x * 5) * 0.09); const stem = new THREE.CylinderGeometry(r * 0.2, r * 0.36, h, 9, 3);
   k.add(stem, '#f1e3cf', { y: h / 2 - 0.1, glow: 0 }).add(new THREE.LatheGeometry(pts, 14), cap, { y: h - r * 0.05, glow: glow * 0.2, vary: 0.05 }).cyl(r * 0.97, r * 0.3, r * 0.16, '#ffe9d2', { y: h - r * 0.04, glow: glow * 0.7 }, 14);
@@ -51,7 +51,47 @@ function mushroom(k, x, z, h, r, cap, dots, glow) {
   k.pop();
 }
 
+// The old moon gate: two leaning pillars, a broken arch and a ring of runes. Its light is a separate mesh (see story.js).
+export function moonGate(k, x, z, ry, colliders) {
+  const y = ground(x, z), S = '#8f93a0', D = '#6d7284'; k.push(x, y, z, ry);
+  k.cyl(3.5, 3.9, 0.5, D, { y: 0.05 }, 12).cyl(2.9, 3.1, 0.3, S, { y: 0.36 }, 12);
+  for (const s of [-1, 1]) { k.box(1.1, 0.7, 1.2, D, { x: s * 2.25, y: 0.8, rz: s * 0.04 }).box(0.8, 2.5, 0.9, S, { x: s * 2.3, y: 2.2, rz: s * 0.05, vary: 0.12 }).box(1.05, 0.35, 1.1, D, { x: s * 2.3, y: 3.55 }).ball(0.4, '#6f8f4a', { x: s * 2.5, y: 3.8, sy: 0.4 }).ball(0.55, '#6f8f4a', { x: s * 2.9, y: 0.55, sy: 0.5 });
+    for (let i = 0; i < 3; i++) { const g = { ring: 1, glow: 0.35, vary: 0, x: s * 2.28, z: 0.47 }; k.box(0.07, 0.4, 0.05, '#8fe8ff', { ...g, y: 1.5 + i * 0.62 }).box(0.26, 0.07, 0.05, '#8fe8ff', { ...g, y: 1.5 + i * 0.62 + (i - 1) * 0.12 }); } }
+  for (let i = 0; i < 9; i++) { if (i === 6) continue; const a = 0.16 + i / 8 * 2.82, R = 2.35; k.box(0.92, 0.75, 0.95, i % 2 ? S : D, { x: Math.cos(a) * R, y: 3.6 + Math.sin(a) * R * 0.9, rz: a + 1.571, vary: 0.14 }); if (i % 2) k.box(0.3, 0.3, 0.06, '#8fe8ff', { x: Math.cos(a) * R, y: 3.6 + Math.sin(a) * R * 0.9, z: 0.49, rz: a, ring: 1, glow: 0.35, vary: 0 }); }
+  k.box(0.9, 0.6, 0.8, S, { x: 3.9, y: 0.2, z: 1.5, ry: 0.7, rz: 0.4 }).pop(); shadeSpot(x, z, 6, 0.5);
+  for (const s of [-1, 1]) colliders.push({ x: x + Math.cos(ry) * s * 2.3, z: z - Math.sin(ry) * s * 2.3, r: 0.8 });
+}
+export function campfire(k, x, z, colliders) {
+  const y = ground(x, z); k.push(x, y, z); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; k.ball(0.26, '#8f9290', { x: Math.cos(a) * 0.85, z: Math.sin(a) * 0.85, y: 0.1, sy: 0.75, vary: 0.2 }, 0); }
+  for (let i = 0; i < 4; i++) k.cyl(0.09, 0.11, 1.25, W.dark, { y: 0.32, rx: 0.95, ry: i * 1.571 + 0.4, z: 0 }, 6); k.pop();
+  for (const [a, l] of [[0.6, 1.7], [2.9, 1.5], [4.6, 1.8]]) { const X = x + Math.cos(a) * 2.6, Z = z + Math.sin(a) * 2.6; k.cyl(0.3, 0.32, l, W.wood, { x: X, y: ground(X, Z) + 0.24, z: Z, rx: 1.571, ry: -a, vary: 0.1 }, 9); }
+  colliders.push({ x, z, r: 0.9 }); shadeSpot(x, z, 2, 0.6); glows.push({ x, z, r: 7, c: '#ff8a2c' });
+}
+function propShader(s, ring) {
+  baseUniforms(s); s.uniforms.uPlayer = U.uPlayer; s.uniforms.uRing = ring;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aGlow; varying vec2 vGlow; varying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow; vWP = (modelMatrix * vec4(position, 1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uPlayer; varying vec2 vGlow; varying vec3 vWP; uniform float uRing;\n${NIGHT_GLSL}`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 raw = diffuseColor.rgb; diffuseColor.rgb = nightTone(raw, vec3(.52, .60, .98), .6);')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      { float hd = distance(cameraPosition, uPlayer + vec3(0., 1., 0.)), dn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+        float keep = max(smoothstep(2.2, 4.6, length(vViewPosition.xy)), smoothstep(hd - 2.2, hd - .6, vViewPosition.z)) * smoothstep(1.5, 4., vViewPosition.z); if (dn > keep) discard; } // never hide the hero`)
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += raw * (vGlow.x * uNight * (1.9 + .25 * sin(uTime * 5. + vWP.x * 3. + vWP.z)) + vGlow.y * uRing * (2.6 + .8 * sin(uTime * 3. + vWP.x)));');
+}
+const ringOf = { value: 0 }; let propMat = null; // sibling materials that share the program but not the ring light
+export const propMaterial = ring => {
+  if (!ring && propMat) return propMat; const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); mat.customProgramCacheKey = () => 'prop';
+  mat.onBeforeCompile = s => propShader(s, ring || ringOf); if (!ring) propMat = mat; return mat;
+};
+
+// One big mesh cut into squares of ground, so the parts out of view are skipped.
+function cells(geo, size) {
+  const g = geo.index ? geo.toNonIndexed() : geo, P = g.attributes.position, by = new Map();
+  for (let i = 0; i < P.count; i += 3) { const k = Math.floor((P.getX(i) + size / 2) / size) + ',' + Math.floor((P.getZ(i) + size / 2) / size); (by.get(k) || by.set(k, []).get(k)).push(i); }
+  return [...by.values()].map(l => { const o = new THREE.BufferGeometry(); for (const n in g.attributes) { const A = g.attributes[n], c = A.itemSize, d = new A.array.constructor(l.length * 3 * c); l.forEach((i, j) => d.set(A.array.subarray(i * c, (i + 3) * c), j * 3 * c)); o.setAttribute(n, new THREE.BufferAttribute(d, c, A.normalized)); } o.computeBoundingSphere(); return o; });
+}
+
 export function createProps(scene, colliders) {
+  glows = []; if (REGION.props) return regionProps(scene, colliders);
   const k = new Kit(), r = mulberry(55); let y;
   cottage(k, L.cottages[0], W.red); cottage(k, L.cottages[1], W.teal); cottage(k, L.cottages[2], '#b8693f');
   for (const c of L.cottages) colliders.push({ x: c.x, z: c.z, r: 3.1 });
@@ -86,8 +126,8 @@ export function createProps(scene, colliders) {
   for (const [x, z] of [[3.4, 25], [-3.4, 9], [-8.6, 10], [5.6, -6], [-20, -5], [-33, -15.6], [21, 26.5], [0, -34], [-27, 43], [3.2, 51], [27, 61], [3.6, -57]]) { lantern(k, x, z); colliders.push({ x, z, r: 0.3 }); }
 
   // Mushroom hollow
-  const caps = [['#e8485a', '#fff3e0'], ['#5b7be8', '#b9f3ff'], ['#9a55dd', '#ffd0ff'], ['#27a7a8', '#d5fff2']], h = L.hollow, mush = [];
-  for (let i = 0; i < 13; i++) { const a = i * 2.4 + 0.4, d = 5.5 + 11 * Math.sqrt(i / 13), x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d; if (pathDist(x, z) < 3) continue; const s = 1 + r() * 1.5, c = caps[i & 3]; mushroom(k, x, z, 1.6 + s * 1.5, 1 + s * 0.75, c[0], c[1], 0.75); colliders.push({ x, z, r: 0.55 + s * 0.2 }); shadeSpot(x, z, 3.5, 0.5); glows.push({ x, z, r: 4.5, c: i & 1 ? '#4a7dff' : '#a04dff' }); mush.push([x, z]); }
+  const caps = [['#e8485a', '#fff3e0'], ['#5b7be8', '#b9f3ff'], ['#9a55dd', '#ffd0ff'], ['#27a7a8', '#d5fff2']], h = L.hollow;
+  for (let i = 0; i < 13; i++) { const a = i * 2.4 + 0.4, d = 5.5 + 11 * Math.sqrt(i / 13), x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d; if (pathDist(x, z) < 3) continue; const s = 1 + r() * 1.5, c = caps[i & 3]; mushroom(k, x, z, 1.6 + s * 1.5, 1 + s * 0.75, c[0], c[1], 0.75); colliders.push({ x, z, r: 0.55 + s * 0.2 }); shadeSpot(x, z, 3.5, 0.5); glows.push({ x, z, r: 4.5, c: i & 1 ? '#4a7dff' : '#a04dff' }); }
   for (let i = 0; i < 46; i++) { const a = r() * 6.283, d = 17 * Math.sqrt(r()), x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d; if (pathDist(x, z) > 1.6) { const c = caps[i & 3], s = 0.13 + r() * 0.2; k.cyl(s * 0.3, s * 0.4, s * 2, '#f1e3cf', { x, y: ground(x, z) + s, z }, 5).add(new THREE.SphereGeometry(s, 7, 4, 0, 6.283, 0, 1.6), c[0], { x, y: ground(x, z) + s * 1.7, z, glow: 0.5 }); } }
 
   // Standing stones. The rune face looks at the centre.
@@ -111,27 +151,31 @@ export function createProps(scene, colliders) {
   colliders.pond = { x: P.x, z: P.z, r: P.r - 1.2 }; colliders.push(colliders.pond);
   k.push(4.3, ground(4.3, 9.6), 9.6, -0.3); k.cyl(0.08, 0.1, 2.2, W.dark, { y: 1 }, 6).box(1.25, 0.32, 0.08, W.wood, { x: 0.3, y: 1.8, z: 0.08, ry: 0.35 }).box(1.15, 0.3, 0.08, W.wood, { x: -0.3, y: 1.4, z: 0.08, ry: -0.4 }).pop();
 
-  const ring = { value: 0 }, mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  mat.onBeforeCompile = s => {
-    baseUniforms(s); s.uniforms.uPlayer = U.uPlayer; s.uniforms.uRing = ring;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aGlow; varying vec2 vGlow; varying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow; vWP = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uPlayer; varying vec2 vGlow; varying vec3 vWP; uniform float uRing;\n${NIGHT_GLSL}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 raw = diffuseColor.rgb; diffuseColor.rgb = nightTone(raw, vec3(.52, .60, .98), .6);')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      { float hd = distance(cameraPosition, uPlayer + vec3(0., 1., 0.)), dn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
-        float keep = max(smoothstep(2.2, 4.6, length(vViewPosition.xy)), smoothstep(hd - 2.2, hd - .6, vViewPosition.z)) * smoothstep(1.5, 4., vViewPosition.z); if (dn > keep) discard; } // never hide the hero`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += raw * (vGlow.x * uNight * (1.9 + .25 * sin(uTime * 5. + vWP.x * 3. + vWP.z)) + vGlow.y * uRing * (2.6 + .8 * sin(uTime * 3. + vWP.x)));');
-  };
-  const m = new THREE.Mesh(k.build(), mat); m.castShadow = m.receiveShadow = true; scene.add(m);
+  if (MORE_LANDS) moonGate(k, L.gate.x, L.gate.z, 0.06, colliders);
+  const mat = propMaterial();
+  for (const g of cells(k.build(), 58)) { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m); }
   const s = new THREE.Mesh(sail.geo, mat); s.position.set(sail.x, sail.y, sail.z); s.rotation.y = sail.ry; s.castShadow = true; scene.add(s);
 
-  // Light pools: one draped additive mesh, cheaper than real point lights
+  const pools = lightPools(scene);
+  return { ring: ringOf, update(dt) { s.rotation.z += dt * 0.45 * U.uWind.value; pools.visible = U.uNight.value > 0.02; } };
+}
+
+// Light pools: one draped additive mesh, cheaper than real point lights
+let poolMat = null;
+function lightPools(scene) {
   const gp = [], gc = [], gu = [], n = 6;
   for (const g of glows) { const c = lin(g.c); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) { const u = (i + a) / n * 2 - 1, v = (j + b) / n * 2 - 1, X = g.x + u * g.r, Z = g.z + v * g.r; gp.push(X, ground(X, Z) + 0.1, Z); gc.push(c.r, c.g, c.b); gu.push(u, v); } }
   const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(gc, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(gu, 2));
-  const pools = new THREE.Mesh(gg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uNight: U.uNight }, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+  const pools = new THREE.Mesh(gg, poolMat ||= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uNight: U.uNight }, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     vertexShader: 'varying vec3 vC; varying vec2 vU; void main(){ vC = color; vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: 'uniform float uNight; varying vec3 vC; varying vec2 vU; void main(){ float d = max(0., 1. - length(vU)); gl_FragColor = vec4(vC * d * d * .5 * uNight, 1.);\n#include <colorspace_fragment>\n}' }));
-  pools.renderOrder = 2; scene.add(pools);
-  return { ring, mush, update(dt) { s.rotation.z += dt * 0.45 * U.uWind.value; pools.visible = U.uNight.value > 0.02; } };
+  pools.renderOrder = 2; scene.add(pools); return pools;
+}
+
+// Later regions fill named kits, one mesh each, so whatever is behind the camera is never drawn.
+function regionProps(scene, colliders) {
+  const kits = new Map(), kit = n => kits.get(n) || kits.set(n, new Kit()).get(n), r = mulberry(55);
+  REGION.props({ kit, r, colliders, ground, glow: (x, z, R, c) => glows.push({ x, z, r: R, c }), shade: shadeSpot, QUALITY });
+  for (const k of kits.values()) { const g = k.build(); g.computeBoundingSphere(); const m = new THREE.Mesh(g, propMaterial()); m.castShadow = m.receiveShadow = true; scene.add(m); }
+  const pools = lightPools(scene); return { ring: ringOf, update() { pools.visible = U.uNight.value > 0.02; } };
 }

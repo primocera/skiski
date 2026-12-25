@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { heightAt, WORLD_R, QUALITY, U, env, mulberry, lerp, clamp, smooth, LAYOUT, dist2d } from '../shared.js';
+import { heightAt, REGION, WORLD_R, QUALITY, U, env, mulberry, lerp, clamp, smooth, LAYOUT, dist2d } from '../shared.js';
 import { canvas, detailTexture, fbm, noise, lin } from './util.js';
 
 function cloudTexture() { // 360 degrees wide, horizon to 60 degrees up; puffs painted back to front
@@ -12,20 +12,22 @@ function cloudTexture() { // 360 degrees wide, horizon to 60 degrees up; puffs p
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t;
 }
 const key = (d, s, n) => ({ d: lin(d), s: lin(s), n: lin(n) });
-const K = {
+const BASE = {
   zen: key('#1169dc', '#4866b8', '#0c1640'), mid: key('#4a9fee', '#d88ab0', '#182a62'), haze: key('#a4dcf2', '#ffc088', '#2e5088'), fog: key('#7cc0c9', '#f2b494', '#1f3464'),
   sun: key('#ffe9bd', '#ffb46e', '#b4ccff'), hs: key('#b9d8ff', '#f0c4d0', '#8597e0'), hg: key('#b4c48c', '#c08a5c', '#54509a'), cl: key('#ffffff', '#ffb9a0', '#33488f'),
 };
+const K = { ...BASE };
 const col = (out, k, dusk, night) => out.copy(k.d).lerp(k.s, dusk).lerp(k.n, night);
 export const MOON = new THREE.Vector3(-0.34, 0.36, -1).normalize();
 
 export function createSky(scene, renderer) {
+  const uAurora = { value: 0 }, uPeak = { value: 0 };
   const u = { uZen: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() }, uCl: { value: new THREE.Color() }, uLight: { value: new THREE.Vector3(0, 1, 0) }, uLightCol: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uMoon: { value: MOON } };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: false,
-    uniforms: { ...u, uClouds: { value: cloudTexture() }, uDetail: { value: detailTexture() }, uNight: U.uNight, uDusk: U.uDusk, uTime: U.uTime, uEclipse: U.uEclipse },
+    uniforms: { ...u, uClouds: { value: cloudTexture() }, uDetail: { value: detailTexture() }, uNight: U.uNight, uDusk: U.uDusk, uTime: U.uTime, uEclipse: U.uEclipse, uAurora },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); }',
-    fragmentShader: /* glsl */`uniform sampler2D uClouds, uDetail; uniform vec3 uZen, uMid, uHaze, uCl, uSun, uMoon; uniform float uNight, uDusk, uTime, uEclipse; varying vec3 vD;
+    fragmentShader: /* glsl */`uniform sampler2D uClouds, uDetail; uniform vec3 uZen, uMid, uHaze, uCl, uSun, uMoon; uniform float uNight, uDusk, uTime, uEclipse, uAurora; varying vec3 vD;
     #include <common>
     float h21(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
     void main(){
@@ -37,6 +39,11 @@ export function createSky(scene, renderer) {
       float tw = .6 + .4 * sin(uTime * (1. + r * 3.) + r * 50.); vec2 off = vec2(h21(id + 3.), h21(id + 7.)) * .7 - .35;
       float st = step(.72, r) * smoothstep(.09 + .05 * step(.96, r), .0, length(f - off)) * tw * smoothstep(3., 22., e); c += vec3(.75, .9, 1.2) * st * uNight * 1.3;
       float mw = smoothstep(.55, .85, texture2D(uDetail, vec2(az * .5 + e * .012, e * .012)).r) * smoothstep(12., 40., e); c += vec3(.12, .12, .34) * mw * uNight * .5;
+      if (uAurora * uNight > .01) { // slow curtains of light over the high country
+        for (int i = 0; i < 2; i++) { float k = float(i), b = 13. + k * 13. + 7. * sin(az * (1.7 + k) + uTime * .045 + k * 2.) + 3.5 * sin(az * 4.3 - uTime * .06), q = e - b;
+          float ray = .35 + 1.1 * smoothstep(.3, .75, texture2D(uDetail, vec2(az * (1.1 + k * .5) + uTime * .004, .31 + k * .2)).g), body = smoothstep(-1.2, 1.6, q) * exp(-max(q, 0.) / (9. + k * 5.));
+          c += mix(vec3(.05, .85, .62), vec3(.52, .18, .95), smoothstep(0., 16., q)) * body * ray * (.62 - k * .2) * (.55 + .45 * sin(az * 2.1 + uTime * .08 + k)) * uAurora * uNight; }
+      }
       // crescent moon, becomes a black disc with a corona in the eclipse
       vec3 mx = normalize(cross(uMoon, vec3(0, 1, 0))), my = cross(mx, uMoon); vec2 m = vec2(dot(d, mx), dot(d, my)) / .13; float front = step(0., dot(d, uMoon)), ml = length(m);
       float disc = smoothstep(1., .975, ml), bite = smoothstep(.93, .96, length(m - vec2(.42, .34) * (1. - uEclipse) ) + uEclipse * .02);
@@ -62,19 +69,20 @@ export function createSky(scene, renderer) {
   const P = [], Y = [], I = [], seg = 180, layers = [[330, 23, 9, 3.1], [460, 35, 17, 2.6], [640, 56, 32, 2.2]];
   layers.forEach(([R, hh, amp, fr], l) => { const b = P.length / 3; for (let i = 0; i <= seg; i++) { const a = i / seg * 6.283185, nx = Math.cos(a) * fr + l * 9 + 20, ny = Math.sin(a) * fr + 20, n = fbm(nx, ny), rid = 1 - Math.abs(noise(nx * 2.4, ny * 2.4) * 2 - 1), H = hh - amp + amp * 2.1 * n * n * 1.6 + amp * 0.42 * rid; P.push(Math.cos(a) * R, -30, Math.sin(a) * R, Math.cos(a) * R, H, Math.sin(a) * R); Y.push(l, 0, l, 1); if (i < seg) { const k = b + i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } });
   const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); mg.setAttribute('aL', new THREE.Float32BufferAttribute(Y, 2)); mg.setIndex(I);
-  const mount = new THREE.Mesh(mg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uHaze: u.uHaze, uNight: U.uNight, uDusk: U.uDusk, uDetail: { value: detailTexture() } },
+  const mount = new THREE.Mesh(mg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uHaze: u.uHaze, uNight: U.uNight, uDusk: U.uDusk, uPeak, uDetail: { value: detailTexture() } },
     vertexShader: 'attribute vec2 aL; varying vec2 vL; varying vec3 vP; void main(){ vL = aL; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: /* glsl */`uniform vec3 uHaze; uniform float uNight, uDusk; uniform sampler2D uDetail; varying vec2 vL; varying vec3 vP;
+    fragmentShader: /* glsl */`uniform vec3 uHaze; uniform float uNight, uDusk, uPeak; uniform sampler2D uDetail; varying vec2 vL; varying vec3 vP;
     void main(){ float l = vL.x; vec3 a = l < .5 ? vec3(.05,.20,.25) : l < 1.5 ? vec3(.085,.25,.42) : vec3(.17,.38,.62); vec3 n = l < .5 ? vec3(.022,.045,.15) : l < 1.5 ? vec3(.03,.065,.21) : vec3(.045,.10,.29);
       a = mix(a, a * vec3(1.5,.8,.85), uDusk); vec3 c = mix(a, n, uNight); float ang = atan(vP.z, vP.x); float t = texture2D(uDetail, vec2(ang * 5., vP.y * .012)).r; c *= .88 + .24 * t;
+      if (uPeak > 0. && l > .5) { float sn = smoothstep(l < 1.5 ? 27. : 36., l < 1.5 ? 36. : 50., vP.y + (texture2D(uDetail, vec2(ang * 9., vP.y * .03)).g - .5) * 22.); c = mix(c, mix(vec3(.74,.84,.98), vec3(.12,.2,.48), uNight), sn * uPeak * .85); }
       float hz = smoothstep(l < .5 ? 24. : l < 1.5 ? 36. : 58., 4., vP.y); c = mix(c, uHaze * mix(1., .55, uNight), hz * .62); gl_FragColor = vec4(c, 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` })); mount.frustumCulled = false; scene.add(mount);
 
   // Fireflies at night, pollen by day
-  const N = QUALITY ? 4200 : 1900, r = mulberry(8), fp = new Float32Array(N * 3), fs = new Float32Array(N * 4);
-  for (let i = 0; i < N; i++) { const a = r() * 6.283, d = (WORLD_R + 4) * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d; fp.set([x, Math.max(heightAt(x, z), -1.1) + 0.3 + r() * r() * 3.2, z], i * 3); const big = r(); fs.set([r(), big > 0.93 ? 2.3 : 0.6 + big * 0.8, r() < 0.42 ? 1 : 0, r()], i * 4); }
+  const N = QUALITY ? 4200 : 1900, fp = new Float32Array(N * 3), fs = new Float32Array(N * 4);
+  const scatter = () => { const r = mulberry(8); for (let i = 0; i < N; i++) { const a = r() * 6.283, d = (WORLD_R + 4) * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d; fp.set([x, Math.max(heightAt(x, z), REGION.water ?? -1.1) + 0.3 + r() * r() * 3.2, z], i * 3); const big = r(); fs.set([r(), big > 0.93 ? 2.3 : 0.6 + big * 0.8, r() < 0.42 ? 1 : 0, r()], i * 4); } }; scatter();
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3)); fg.setAttribute('aS', new THREE.BufferAttribute(fs, 4)); const uPx = { value: 700 };
   const flies = new THREE.Points(fg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: U.uTime, uNight: U.uNight, uPx },
     vertexShader: /* glsl */`attribute vec4 aS; uniform float uTime, uNight, uPx; varying vec3 vC; varying float vA;
@@ -88,7 +96,11 @@ export function createSky(scene, renderer) {
   sun.shadow.mapSize.set(sm, sm); Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 1, far: 170 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; sun.shadow.radius = 3;
   const hemi = new THREE.HemisphereLight('#fff', '#888', 1); scene.add(sun, sun.target, hemi); scene.fog = new THREE.Fog('#9cf', 34, 300);
   const dir = new THREE.Vector3(), snap = 2 * ext / sm * 8, size = new THREE.Vector2();
-  return { ...u, sun, update(player, camera) {
+  const setRegion = () => {
+    const o = REGION.sky || {}; for (const k in BASE) K[k] = o[k] ? key(...o[k]) : BASE[k]; uAurora.value = o.aurora || 0; uPeak.value = o.peaks || 0; mount.scale.y = o.tall || 1;
+    scene.fog.near = o.fogNear || 34; scene.fog.far = o.fogFar || 300; scatter(); fg.attributes.position.needsUpdate = fg.attributes.aS.needsUpdate = true;
+  };
+  return { ...u, sun, setRegion, update(player, camera) {
     const n = U.uNight.value, ds = U.uDusk.value, a = (env.clock - 0.25) * 6.283185;
     u.uSun.value.set(Math.cos(a) * 0.85, Math.sin(a) * 0.95, -0.42).normalize();
     col(u.uZen.value, K.zen, ds * 0.8, n); col(u.uMid.value, K.mid, ds, n); col(u.uHaze.value, K.haze, ds, n); col(u.uCl.value, K.cl, ds, n); col(scene.fog.color, K.fog, ds, n);

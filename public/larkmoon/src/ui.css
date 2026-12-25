@@ -157,6 +157,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#17233f;overscroll-beh
 @media (orientation:portrait){.touch .toasts{top:calc(256px + var(--st))}.touch .prompt{bottom:calc(272px + var(--sb))}.touch .bossbar{top:calc(204px + var(--st));width:74vw}.touch .banner{top:36%}
 .touch .tray{right:calc(10px + var(--sr));top:calc(116px + var(--st))}}
 
+/* three more skills: a wider reach, and the prompt steps aside */
+@media (orientation:landscape){.pad .s.far{left:var(--lx);top:var(--ly)}}
+@media (orientation:portrait){.touch.more .prompt{left:calc(12px + var(--sl));bottom:calc(206px + var(--sb));transform:none;width:max-content;max-width:180px;height:auto;min-height:50px;padding:7px 18px;white-space:normal;line-height:1.15;animation:fade .2s}
+.touch.bossing .qcard{display:none}.touch.bossing .bossbar{top:calc(130px + var(--st))}}
+.touch .qcard{pointer-events:auto}
+@media(max-width:1400px){.more .log{width:220px}.more:not(.touch) .skills{gap:4px;padding:8px}.more:not(.touch) .s{width:43px;height:43px}.more:not(.touch) .s[data-id=slash]{width:52px;height:52px}.more .skills .gap{margin:0 1px 6px}.more:not(.touch) .tray{padding:4px}.more:not(.touch) .tray button{width:37px}}
+@media(max-width:1150px){.more .log{display:none}.more:not(.touch) .tray{bottom:calc(122px + var(--sb))}}
+
+/* curtain between regions */
+.curtain{position:absolute;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:12px;background:#17233f;color:#fbf5ea;text-align:center;padding:20px;pointer-events:auto;animation:fade .38s;transition:opacity .6s}
+.curtain.off{opacity:0;pointer-events:none}.curtain h2{font:700 clamp(30px,8vw,50px)/1.1 Fredoka;color:#ffe9a6}.curtain p{font-size:16px;opacity:.9}
+.curtain i{width:62px;height:62px;margin-bottom:8px;border-radius:50%;box-shadow:inset -17px -6px 0 0 #dff6ff;animation:sway 2.4s ease-in-out infinite}@keyframes sway{50%{transform:rotate(-28deg) scale(1.08)}}
+
 /* title */
 .title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(9vh + var(--st)) 16px calc(9vh + var(--sb));transition:opacity .6s,transform .6s}
 .title.out{opacity:0;transform:scale(1.06)}
@@ -197,6 +210,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#17233f;overscroll-beh
 .plus{width:44px;height:44px;border-radius:13px;padding:11px;background:var(--gold);color:#5a2d12;box-shadow:0 3px 0 #b9801f;flex:none}.plus:disabled{background:#e6dac8;color:#b5a595;box-shadow:none}
 .row .sw{background:#f0e6d6;padding:3px}.r-rare .ic{box-shadow:0 0 0 2.5px #4c97e8 inset}.r-epic .ic{box-shadow:0 0 0 2.5px #a55be8 inset}.r-legendary .ic{box-shadow:0 0 0 2.5px #f0a22e inset}
 .der{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:7px;margin-top:10px}.der div{background:#f1e7d7;border-radius:10px;padding:8px 12px;display:flex;justify-content:space-between;font-size:14px}
+h4{margin:14px 0 2px;font:600 15px Fredoka;color:var(--teal)}h4:first-child{margin-top:2px}h4+.row{border-top:0}
+.need{display:block;font:800 12.5px/1.45 Nunito;color:#b0503e}.need.ok{color:var(--teal)}.row.jq .need{color:var(--soft)}.row.jq.on{background:#fff0c4;border-radius:12px;padding-left:12px;padding-right:12px;border-top-color:#0000}.row.lockd{opacity:.62}
+.mats{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:8px;margin-top:6px}.mats div{text-align:center}.mats>div{background:#f1e7d7;border-radius:12px;padding:9px 4px 8px;font-size:12.5px;line-height:1.2}.mats .ic{width:38px;height:38px;margin:0 auto 2px}.mats b{display:block;font:600 17px Fredoka}
 .pointsline{background:#fff0c4;border-radius:11px;padding:8px 13px}
 .sw-t{width:64px;height:44px;position:relative;flex:none}.sw-t::before{content:'';position:absolute;inset:7px 0;border-radius:16px;background:#d3c5b2;transition:.15s}.sw-t::after{content:'';position:absolute;left:4px;top:11px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 4px #0003;transition:.15s}
 .sw-t.on::before{background:var(--teal)}.sw-t.on::after{transform:translateX(34px)}

@@ -108,9 +108,9 @@ export function createFx(scene) {
     const u = o.m.uniforms; u.uC.value.set(color); u.uDir.value = dir; u.uFire.value = fire; u.uK.value = 0; return o;
   }
 
-  // ground decals that hug the terrain. type 0 shockwave, 1 danger zone, 2 magic circle, 3 rift
+  // ground decals that hug the terrain. type 0 shockwave, 1 danger zone, 2 magic circle, 3 rift, 4 sound ring that travels outward at a steady speed
   const RS = 40, RR = 6;
-  const decals = pool(18, () => {
+  const decals = pool(26, () => {
     const g = new THREE.BufferGeometry(), pos = new Float32Array((RS + 1) * (RR + 1) * 3), uv = [], ix = [];
     for (let r = 0; r <= RR; r++) for (let s = 0; s <= RS; s++) { const a = s / RS * 6.28318; uv.push(Math.cos(a) * r / RR, Math.sin(a) * r / RR); if (r < RR && s < RS) { const k = r * (RS + 1) + s; ix.push(k, k + 1, k + RS + 1, k + 1, k + RS + 2, k + RS + 1); } }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
@@ -123,6 +123,7 @@ export function createFx(scene) {
         else if(uType<2.5){ float rot=a+uT*.9, rt2=a-uT*1.4; float sp=ring(r,.95,.025)+ring(r,.78,.018)+ring(r,.34,.02);
           sp+=ring(r,.865,.05)*step(.45,fract(rot*3.82))*step(.35,h21(floor(vec2(rot*3.82,3.)))); 
           float st=abs(cos(rt2*2.5)); sp+=ring(r,mix(.34,.78,st),.03)*.8; v=sp*smoothstep(0.,.15,uK)*smoothstep(1.,.75,uK)+ (1.-r)*.16*(1.-uK); }
+        else if(uType>3.5){ v=ring(r,uK,.035)*1.05+smoothstep(uK-.12,uK,r)*step(r,uK)*.16; v*=.75+.35*sin(a*24.+uT*6.); v*=smoothstep(0.,.05,uK)*smoothstep(1.,.93,uK); }
         else { float sw=fbm(vec2(a*2.+r*7.-uT*5.,r*5.)); v=smoothstep(1.,.5,r)*sw*1.7+ring(r,.7+.1*sw,.08); v*=smoothstep(0.,.12,uK)*smoothstep(1.,.6,uK); }
         gl_FragColor=vec4(uC*v*1.5,1.); gl_FragColor.a=min(.78,max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b))*.62); }` });
     return { mesh: new THREE.Mesh(g, m), m, pos };
@@ -131,6 +132,21 @@ export function createFx(scene) {
     const o = decals.get(d); let j = 0;
     for (let i = 0; i <= RR; i++) for (let s = 0; s <= RS; s++) { const a = s / RS * 6.28318, px = x + Math.cos(a) * r * i / RR, pz = z + Math.sin(a) * r * i / RR; o.pos[j++] = px; o.pos[j++] = heightAt(px, pz) + 0.12; o.pos[j++] = pz; }
     o.mesh.geometry.attributes.position.needsUpdate = true; o.m.uniforms.uType.value = type; o.m.uniforms.uC.value.set(color); o.m.uniforms.uK.value = 0; o.mesh.renderOrder = 4; return o;
+  }
+
+  // danger lanes: a strip on the ground that fills from the near end. The hit comes when it is full.
+  const LS = 26, lanes = pool(9, () => {
+    const g = new THREE.BufferGeometry(), pos = new Float32Array((LS + 1) * 9), uv = [], ix = [];
+    for (let i = 0; i <= LS; i++) for (let j = 0; j < 3; j++) { uv.push(j / 2, i / LS); if (i < LS && j < 2) { const k = i * 3 + j; ix.push(k, k + 1, k + 3, k + 1, k + 4, k + 3); } }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
+    const m = new THREE.ShaderMaterial({ ...ADD, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { uK: { value: 0 }, uC: { value: new THREE.Color() }, uR: { value: 1 } }, vertexShader: VERT,
+      fragmentShader: `uniform float uK,uR; uniform vec3 uC; varying vec2 vUv; void main(){ float x=abs(vUv.x*2.-1.), y=vUv.y; float e=max(smoothstep(.86,.97,x),max(smoothstep(.05/uR,0.,y),smoothstep(1.-.05/uR,1.,y))); float ch=smoothstep(.35,.5,abs(fract(y*uR*1.1-x*.5-uK*1.5)-.5)); float v=e*1.1+step(y,uK)*(.26+ch*.24)+.07+smoothstep(.03,0.,abs(y-uK))*.7; v*=smoothstep(0.,.1,uK); gl_FragColor=vec4(uC*v*1.5,1.); gl_FragColor.a=min(.78,max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b))*.62); }` });
+    return { mesh: new THREE.Mesh(g, m), m, pos };
+  }, (o, k) => { o.m.uniforms.uK.value = k; });
+  function lane(x, z, yaw, len, w, color, d) {
+    const o = lanes.get(d), sx = Math.sin(yaw), sz = Math.cos(yaw); let j = 0;
+    for (let i = 0; i <= LS; i++) for (let q = -1; q < 2; q++) { const px = x + sx * len * i / LS + sz * q * w, pz = z + sz * len * i / LS - sx * q * w; o.pos[j++] = px; o.pos[j++] = heightAt(px, pz) + 0.13; o.pos[j++] = pz; }
+    o.mesh.geometry.attributes.position.needsUpdate = true; o.m.uniforms.uC.value.set(color); o.m.uniforms.uK.value = 0; o.m.uniforms.uR.value = len / (w * 2); o.mesh.renderOrder = 4; return o;
   }
 
   // vertical light: heal, level up, quest beacon
@@ -196,8 +212,10 @@ export function createFx(scene) {
   function flashLight(p, color, i = 60) { light.position.set(p.x, p.y + 1.6, p.z); light.color.set(color); lightI = i * lerp(0.16, 0.6, U.uNight.value); lightK = 1; }
 
   return {
-    spark, burst, ribbon, arc, decal, beam, beacon, shard, crescent, orb, cyclone, drop, updateLoot, flashLight, R,
+    spark, burst, ribbon, arc, decal, lane, beam, beacon, shard, crescent, orb, cyclone, drop, updateLoot, flashLight, R,
     setScale(h, fov) { pm.uniforms.uScale.value = h / (2 * Math.tan(fov * Math.PI / 360)); },
-    update(dt) { updateParticles(dt); arcs.update(dt); decals.update(dt); beams.update(dt); crescents.update(dt); orbs.update(dt); cyclones.update(dt); updateIce(dt); lightK = Math.max(0, lightK - dt * 3.2); light.intensity = lightI * lightK * lightK; },
+    /** wipe everything in flight, for a change of region */
+    clear() { P.life.fill(0); for (const p of [arcs, decals, lanes, beams, crescents, orbs, cyclones]) p.clear(); for (const o of loot) o.on = false; for (const o of iceState) o.t = 99; iceLive = 1; },
+    update(dt) { updateParticles(dt); arcs.update(dt); decals.update(dt); lanes.update(dt); beams.update(dt); crescents.update(dt); orbs.update(dt); cyclones.update(dt); updateIce(dt); lightK = Math.max(0, lightK - dt * 3.2); light.intensity = lightI * lightK * lightK; },
   };
 }

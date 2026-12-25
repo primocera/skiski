@@ -15,6 +15,8 @@ export function mulberry(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+// One switch for Mirrormere and Silverpine Heights. Off: the story ends after Mosshorn and nothing in the Fields points there. (Tests turn it on with window.MORE_LANDS.)
+export const MORE_LANDS = globalThis.MORE_LANDS ?? false;
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -22,9 +24,29 @@ export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 export const dist2d = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 export function angleDelta(a, b) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
 
-// Metres. +Y up, north is -Z. Player can walk anywhere inside WORLD_R.
-export const WORLD_R = 118;
-export const LAYOUT = {
+// Metres. +Y up, north is -Z. The game holds one region at a time; these four always describe the loaded one
+// (live bindings, so read them when you use them and never copy them at import time).
+export let REGION = null, WORLD_R = 118, LAYOUT = null, PATHS = null;
+const REGIONS = {};
+/** def: { id, name, R, layout, paths, height(x, z) or shape(x, z), walk(x, z)?, ...what world.js needs to draw it } */
+export function defineRegion(def) { REGIONS[def.id] = def; }
+export const regionOf = id => REGIONS[id];
+export function setRegion(id) {
+  const d = REGION = REGIONS[id] || REGIONS.meadow; WORLD_R = d.R; LAYOUT = d.layout; PATHS = d.paths;
+  if (d.shape && !d.grid) bakeGrid(d); return d;
+}
+// New regions bake their terrain into the very grid the ground mesh is built from, so feet, props and decals sit exactly on it.
+export const GRID_N = 144, GRID_STEP = 1.6, GRID_HALF = GRID_N * GRID_STEP / 2;
+function bakeGrid(d) { const n = GRID_N + 1, g = d.grid = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) g[j * n + i] = d.shape(i * GRID_STEP - GRID_HALF, j * GRID_STEP - GRID_HALF); }
+function gridHeight(d, x, z) {
+  const u = (x + GRID_HALF) / GRID_STEP, v = (z + GRID_HALF) / GRID_STEP, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= GRID_N || j >= GRID_N) return d.shape(x, z);
+  const n = GRID_N + 1, g = d.grid, k = j * n + i, fx = u - i, fz = v - j, b = g[k + 1], c = g[k + n]; // same diagonal as the mesh triangles
+  return fx + fz < 1 ? g[k] + (b - g[k]) * fx + (c - g[k]) * fz : g[k + n + 1] + (c - g[k + n + 1]) * (1 - fx) + (b - g[k + n + 1]) * (1 - fz);
+}
+export const heightAt = (x, z) => REGION.grid ? gridHeight(REGION, x, z) : REGION.height(x, z);
+export const walkable = (x, z) => !REGION.walk || REGION.walk(x, z);
+
+const MEADOW = {
   spawn:    { x: 0, z: 32 },
   rowan:    { x: 5.5, z: 15, r: 1 },     // quest giver, on the path
   tilda:    { x: -13, z: 9, r: 1 },      // merchant, next to her stall
@@ -37,8 +59,11 @@ export const LAYOUT = {
   boarfield:{ x: 58, z: 66, r: 20 },     // tall golden grass
   slimes:   { x: 14, z: -24, r: 18 },
   arena:    { x: 0, z: -84, r: 17 },     // standing stones, boss Mosshorn
+  gate:     { x: 3, z: 96, r: 3 },       // old moon gate on the south road
+  cairn:    { x: 18, z: 81, r: 8 },      // the Great Cairnling, asleep beside the south road
+  bristle:  { x: 76, z: 40, r: 7 },      // Old Bristle's wallow
 };
-export const PATHS = [
+const MEADOW_PATHS = [
   [[4, 122], [2, 70], [-3, 46], [0, 30], [1, 14], [-2, -4], [3, -24], [-3, -46], [0, -68], [0, -84]],
   [[1, 12], [-12, 5], [-24, -6], [-37, -14]],
   [[0, 29], [16, 24], [34, 18], [44, 2], [46, -12]],
@@ -60,17 +85,19 @@ export const PATH_HALF = 1.9; // pathDist below this is bare dirt; grass fades i
 const hills = (x, z) =>
   Math.sin(x * 0.043 + 1.3) * Math.cos(z * 0.037) * 3.1 + Math.sin(x * 0.021 - z * 0.027) * 3.7 +
   Math.sin(x * 0.09 + z * 0.07) * 0.5;
-const flats = [[0, 14, 20, 16, 0.4], [LAYOUT.arena.x, LAYOUT.arena.z, 18, 14, 1.5], [LAYOUT.windmill.x, LAYOUT.windmill.z, 6, 14, 3.4], [19, 5, 5, 10, 0.4], [-22, 10, 12, 10, 0.4]];
+const flats = [[0, 14, 20, 16, 0.4], [MEADOW.arena.x, MEADOW.arena.z, 18, 14, 1.5], [MEADOW.windmill.x, MEADOW.windmill.z, 6, 14, 3.4], [19, 5, 5, 10, 0.4], [-22, 10, 12, 10, 0.4]];
 export const POND_Y = -1.1;
-export function heightAt(x, z) {
+function meadowHeight(x, z) {
   let h = hills(x, z);
   for (const [fx, fz, r, fade, y] of flats) h = lerp(y, h, smooth(r, r + fade, Math.hypot(x - fx, z - fz)));
-  const pd = Math.hypot(x - LAYOUT.pond.x, z - LAYOUT.pond.z);
-  h = lerp(POND_Y - 1.6 + smooth(0, 13, pd) * 1.7, h, smooth(LAYOUT.pond.r - 1, LAYOUT.pond.r + 10, pd));
+  const pd = Math.hypot(x - MEADOW.pond.x, z - MEADOW.pond.z);
+  h = lerp(POND_Y - 1.6 + smooth(0, 13, pd) * 1.7, h, smooth(MEADOW.pond.r - 1, MEADOW.pond.r + 10, pd));
   const r = Math.hypot(x, z);
-  h += smooth(WORLD_R - 6, WORLD_R + 60, r) * 9; // low rim hides the edge but leaves the sky open
+  h += smooth(112, 178, r) * 9; // low rim hides the edge but leaves the sky open
   return h;
 }
+defineRegion({ id: 'meadow', name: 'Larkmoon Fields', R: 118, layout: MEADOW, paths: MEADOW_PATHS, height: meadowHeight });
+setRegion('meadow');
 export function normalAt(x, z, out = new THREE.Vector3()) {
   const e = 0.6;
   return out.set(heightAt(x - e, z) - heightAt(x + e, z), 2 * e, heightAt(x, z - e) - heightAt(x, z + e)).normalize();

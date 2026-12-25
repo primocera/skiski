@@ -1,6 +1,6 @@
 // HUD, panels, dialogue and touch controls. DOM only; the game tells it what to show and gets callbacks in `on`.
-import { MOBILE, LAYOUT, QUALITY, clamp } from './shared.js';
-import { DEFS, skillIcon, glyph, swordIcon, portrait } from './ui-icons.js';
+import { MOBILE, regionOf, QUALITY, clamp, MORE_LANDS } from './shared.js';
+import { DEFS, skillIcon, glyph, swordIcon, charmIcon, matIcon, portrait } from './ui-icons.js';
 
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const pic = (cls, svg) => { const e = make('div', cls); e.innerHTML = svg; return e; };
@@ -8,9 +8,13 @@ const setText = (e, v) => { v = String(v); if (e._t !== v) { e._t = v; e.textCon
 const setScale = (e, v) => { v = Math.round(clamp(v) * 500) / 500; if (e._s !== v) { e._s = v; e.style.transform = `scaleX(${v})`; } };
 const btn = (cls, text, fn) => { const b = make('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
 const iconBtn = (cls, svg, label, fn) => { const b = btn(cls, null, fn); b.innerHTML = svg; b.setAttribute('aria-label', label); return b; };
-const PANELS = { stats: 'Stats', bag: 'Bag', skills: 'Skills', map: 'Map', settings: 'Settings', shop: "Tilda's stall" };
-const TRAY = [['stats', 'C'], ['bag', 'I'], ['skills', 'K'], ['map', 'M'], ['settings', 'Esc']];
-const PLACES = [['Windmill', LAYOUT.windmill], ['Orchard', LAYOUT.orchard], ['Moon Pond', LAYOUT.pond], ['Shroom Hollow', LAYOUT.hollow], ['Boar Field', LAYOUT.boarfield], ['Standing Stones', LAYOUT.arena], ['Village', { x: -8, z: 14 }]];
+const PANELS = { stats: 'Stats', bag: 'Bag', skills: 'Skills', map: 'Map', settings: 'Settings', shop: "Tilda's stall", journal: 'Journal', forge: "Bram's forge" };
+const TRAY = [['journal', 'J'], ['stats', 'C'], ['bag', 'I'], ['skills', 'K'], ['map', 'M'], ['settings', 'Esc']];
+const PLACES = { // names on the big map: [name, layout key or point]
+  meadow: [['Windmill', 'windmill'], ['Orchard', 'orchard'], ['Moon Pond', 'pond'], ['Shroom Hollow', 'hollow'], ['Boar Field', 'boarfield'], ['Standing Stones', 'arena'], ['Village', { x: -8, z: 14 }], ...(MORE_LANDS ? [['Moon gate', 'gate']] : [])],
+  mere: [['Camp', { x: 0, z: 72 }], ['Shell Beach', 'beach'], ['Croaker Pools', 'den'], ['Willow Grove', 'grove'], ['Lotus Bay', 'lotus'], ['Royal Pool', 'king'], ['Moon Well', 'well'], ['Shrine', 'shrine'], ['Moon gate', 'gate']],
+  heights: [['Star Camp', 'camp'], ['Fox Hollow', 'hollow'], ['Star Field', 'starfield'], ['Four Stones', 'choir'], ['Old Court', 'court'], ['Garden', 'garden'], ['Observatory', 'arena'], ['Moon gate', 'gate']],
+};
 const BLIP = { enemy: '#ff5a3c', boss: '#b25cff', npc: '#fff4c4', quest: '#ffc928', loot: '#5ff0e4' };
 const BLIP_SIZE = { boss: 1.7, loot: 0.7, npc: 1.1 };
 
@@ -29,7 +33,7 @@ export function createUI(root, handlers = {}) {
     <div class="pots"><button type="button" class="pot" data-p="hp" aria-label="Health potion">${glyph.hp}<span></span></button><button type="button" class="pot" data-p="mp" aria-label="Mana potion">${glyph.mp}<span></span></button><button type="button" class="twt" aria-label="Twin swords">${glyph.twin}</button></div>
     <div class="mini"><canvas></canvas><div class="n">N</div></div>
     <div class="zone card fr"><span></span><small></small></div>
-    <div class="qcard free"><h3>Free roam</h3><p></p><div class="pgs"></div><div class="keys"><span><b>C</b>Stats</span><span><b>I</b>Bag</span><span><b>M</b>Map</span><span><b>T</b>Sky</span></div><button type="button" class="twin"><kbd>F2</kbd><span></span></button></div>
+    <div class="qcard free"><h3>Free roam</h3><p></p><div class="pgs"></div><div class="keys"><span><b>J</b>Journal</span><span><b>C</b>Stats</span><span><b>I</b>Bag</span><span><b>M</b>Map</span><span><b>K</b>Skills</span><span><b>T</b>Sky</span></div><button type="button" class="twin"><kbd>F2</kbd><span></span></button></div>
     <button type="button" class="menu card" aria-label="Menu">${glyph.menu}</button>
     <div class="tray card">${TRAY.map(([n, k]) => `<button type="button" data-n="${n}" aria-label="${PANELS[n]}">${glyph[n]}<small>${k}</small></button>`).join('')}</div>
     <div class="log"><div class="tabs"><button type="button" class="on" data-t="general">General</button><button type="button" data-t="loot">Loot</button></div><div class="lines"></div></div>
@@ -84,17 +88,18 @@ export function createUI(root, handlers = {}) {
 
   // ---------- skills ----------
   let skills = []; const slots = {};
-  const RING = [[151, 92], [115, 92], [79, 92], [186, 147], [161.5, 147], [137, 147], [112.5, 147], [88, 147]];
+  const RING = [[151, 92], [115, 92], [79, 92], [186, 147], [161.5, 147], [137, 147], [112.5, 147], [88, 147]], FAR = [[88, 202, 186], [104.5, 202, 168.5], [121, 202, 153]]; // the last three: portrait angle, reach, landscape angle
   function setSkills(list) {
     skills = list;
-    const host = touch ? $('.pad') : $('.skills'); host.textContent = '';
+    const host = touch ? $('.pad') : $('.skills'); host.textContent = ''; root.classList.toggle('more', list.length > 9);
     const at = (el, deg, r) => { const a = deg * Math.PI / 180; el.style.setProperty('--x', `${(Math.cos(a) * r).toFixed(1)}px`); el.style.setProperty('--y', `${(-Math.sin(a) * r).toFixed(1)}px`); };
     list.forEach((s, i) => {
       if (!touch && i === 6) host.append(make('span', 'gap'));
       const b = make('button', 's'); b.type = 'button'; b.dataset.id = s.id; b.setAttribute('aria-label', s.name); if (!touch) b.title = s.name;
       b.innerHTML = `<div class="tile">${skillIcon(s.icon || s.id)}</div><div class="cd"></div><div class="num"></div><div class="lk">${glyph.lock}<span></span></div><kbd></kbd>`;
       b.lastElementChild.textContent = s.key; b.querySelector('.lk span').textContent = s.unlockLevel ? `Lv ${s.unlockLevel}` : '';
-      if (s.id === 'slash') { at(b, 0, 0); attack(b); } else { at(b, ...RING[(i - 1) % 8]); press(b, () => on.skill(s.id)); }
+      if (s.id === 'slash') { at(b, 0, 0); attack(b); } else if (touch && i > 8) { const [p, d, l] = FAR[i - 9]; at(b, l, d); b.style.setProperty('--lx', b.style.getPropertyValue('--x')); b.style.setProperty('--ly', b.style.getPropertyValue('--y')); b.classList.add('far'); at(b, p, d); press(b, () => on.skill(s.id)); }
+      else { at(b, ...RING[(i - 1) % 8]); press(b, () => on.skill(s.id)); }
       host.append(b);
       slots[s.id] = { b, cd: b.querySelector('.cd'), num: b.querySelector('.num'), c: -1, locked: null, cool: false, dim: null };
       skillState(s.id, { cdMax: s.cdMax, locked: s.locked });
@@ -149,7 +154,7 @@ export function createUI(root, handlers = {}) {
   const setZone = (n, sub = '') => { setText(zone.firstElementChild, n); setText(zone.lastElementChild, sub); };
   let qKey = '';
   function setQuest(q) {
-    const key = JSON.stringify(q); if (key === qKey) return; qKey = key;
+    let key = q ? q.title + '|' + q.text : ''; for (const p of q?.progress || []) key += '|' + p.n + '/' + p.of + p.label; if (key === qKey) return; qKey = key;
     quest.classList.toggle('free', !q); quest.children[0].textContent = q ? q.title : 'Free roam'; quest.children[1].textContent = q?.text || '';
     const box = quest.children[2]; box.textContent = '';
     for (const p of q?.progress || []) {
@@ -160,7 +165,7 @@ export function createUI(root, handlers = {}) {
   let pText = null;
   function setPrompt(t) { t = t || null; if (pText === t) return; pText = t; prompt.hidden = !t; if (t) prompt.lastElementChild.textContent = t; }
   press(prompt, () => on.interact());
-  function setBoss(b) { if (boss.hidden === !!b) boss.hidden = !b; if (!b) return; setText(boss.firstElementChild, b.name); setScale(bossI, b.hp / b.max); setScale(bossU, b.hp / b.max); }
+  function setBoss(b) { if (boss.hidden === !!b) { boss.hidden = !b; root.classList.toggle('bossing', !!b); } if (!b) return; setText(boss.firstElementChild, b.name); setScale(bossI, b.hp / b.max); setScale(bossU, b.hp / b.max); }
   const logs = { general: [], loot: [] }, lines = $('.lines'), tabs = [...root.querySelectorAll('.tabs button')]; let tab = 'general';
   const drawLog = () => lines.replaceChildren(...logs[tab].slice(-3).map(t => make('div', '', t)));
   function log(t, text) { const l = logs[t] || logs.general; l.push(text); if (l.length > 40) l.shift(); if (l === logs[tab]) drawLog(); }
@@ -168,6 +173,7 @@ export function createUI(root, handlers = {}) {
   const askPanel = n => { tray.classList.remove('on'); if (handlers.panel) handlers.panel(n); else togglePanel(n); };
   tray.querySelectorAll('button').forEach(b => b.onclick = () => { b.blur(); askPanel(b.dataset.n); });
   $('.menu').onclick = () => tray.classList.toggle('on');
+  press(quest, () => { if (touch) askPanel('journal'); });
   if (touch) $('.mini').onclick = () => askPanel('map');
 
   // ---------- toasts, banner, flashes ----------
@@ -243,7 +249,7 @@ export function createUI(root, handlers = {}) {
     g.fillStyle = '#6a9d5c'; g.fillRect(0, 0, S, S); if (d.canvas) g.drawImage(d.canvas, 0, 0, S, S);
     for (const b of d.blips || []) blip(g, X(b.x), X(b.z), b.kind, 10, 0);
     g.font = '600 30px Fredoka,Nunito,sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = '#2b2430d9'; g.fillStyle = '#fff6df';
-    for (const [n, p] of PLACES) { const x = clamp(X(p.x), 125, S - 125), y = X(p.z) - 20; g.strokeText(n, x, y); g.fillText(n, x, y); }
+    for (const [n, at] of PLACES[d.region] || PLACES.meadow) { const p = typeof at === 'string' ? regionOf(d.region || 'meadow').layout[at] : at, x = clamp(X(p.x), 125, S - 125), y = X(p.z) - 20; g.strokeText(n, x, y); g.fillText(n, x, y); }
     if (d.x != null) arrow(g, X(d.x), X(d.z), Math.PI - (d.heroYaw || 0), 22);
   }
 
@@ -264,14 +270,28 @@ export function createUI(root, handlers = {}) {
       const g = make('div', 'der'); for (const [l, v] of d.derived || []) { const c = make('div'); c.append(make('span', '', l), make('b', '', v)); g.append(c); } body.append(g);
     },
     bag(d) {
-      if (!d.items?.length) body.append(make('p', '', 'Nothing here yet.'));
+      if (d.charms?.length) { body.append(make('h4', '', 'Charm, one at a time')); for (const c of d.charms) { const r = row(charmIcon(c.id, c.color), 'sw', c.name, '', c.desc, c.on ? 'r-legendary' : ''), b = btn(`btn${c.on ? ' alt' : ''}`, c.on ? 'Take off' : 'Wear', () => on.charm(c.id)); r.append(b); body.append(r); } }
+      body.append(make('h4', '', 'Swords'));
       for (const i of d.items || []) { const r = row(swordIcon(i.color), 'sw', i.name, i.atk != null ? `+${i.atk} attack` : '', i.desc, rarity(i)), b = btn('btn', i.equipped ? 'In hand' : 'Equip', () => on.equip(i.id)); b.disabled = !!i.equipped; r.append(b); body.append(r); }
+      if (d.mats?.length) { body.append(make('h4', '', 'For the forge')); const g = make('div', 'mats'); for (const m of d.mats) { const c = make('div'); c.append(pic('ic', matIcon(m.id, m.color)), make('b', '', m.n), make('span', '', m.name)); g.append(c); } body.append(g); }
+    },
+    forge(d) {
+      if (d.ups.length) body.append(make('h4', '', 'Make it sharper'));
+      for (const i of d.ups) { const r = row(swordIcon(i.color), 'sw', i.name, `+${i.atk} to +${i.to}`, `${i.coinsNeed} coins and any ${i.low} finds (you have ${i.have})`, rarity(i)), b = btn('btn', 'Sharpen', () => on.upgrade(i.id)); b.disabled = !i.ok; r.append(b); body.append(r); }
+      if (d.make.length) body.append(make('h4', '', 'New swords'));
+      for (const i of d.make) { const r = row(swordIcon(i.color), 'sw', i.name, `+${i.atk} attack`, i.desc, rarity(i)), m = r.querySelector('.mid'), b = btn('btn', 'Forge', () => on.craft(i.id)); for (const c of i.cost) m.append(make('small', c.have >= c.n ? 'need ok' : 'need', `${c.name} ${Math.min(c.have, c.n)}/${c.n}${c.have >= c.n ? '' : ', from ' + c.from.toLowerCase()}`)); m.append(make('small', d.coins >= i.price ? 'need ok' : 'need', `${i.price} coins`)); b.disabled = !i.ok; r.append(b); body.append(r); }
+      if (!d.make.length && !d.ups.length) body.append(make('p', '', 'Nothing left to improve. Bram is almost sad about it.'));
+    },
+    journal(d) {
+      for (const q of d.quests) { const r = row(null, '', q.title, q.kind === 'Main' ? 'Main story' : q.kind, q.text, `jq${q.on ? ' on' : ''}${q.kind === 'Done' ? ' lockd' : ''}`); if (q.of) r.querySelector('.mid').append(make('small', 'need', `${Math.min(q.n || 0, q.of)} of ${q.of}`)); if (q.kind === 'Main' || q.can) { const b = btn(`btn${q.on ? ' alt' : ''}`, q.on ? 'Shown' : 'Show me', () => on.track(q.id)); b.disabled = !!q.on; r.append(b); } body.append(r); }
+      body.append(make('h4', '', 'Found so far')); const g = make('div', 'der'); for (const [l, n, of] of d.counts) { const c = make('div'); c.append(make('span', '', l), make('b', '', `${n}/${of}`)); g.append(c); } body.append(g);
+      body.append(make('h4', '', 'Creatures')); for (const f of d.foes) { const r = row(null, '', f.n ? f.name : '???', f.n ? `met ${f.n}` : '', f.n ? f.note : 'Not met yet', f.n ? '' : 'lockd'); body.append(r); }
     },
     shop(d) {
       for (const i of d.items || []) { const r = row(shopIcon(i), 'sw', i.name, '', i.desc, rarity(i)), b = btn('btn', i.owned ? 'Owned' : `${i.price} coins`, () => on.buy(i.id)); b.disabled = !!i.owned || d.coins < i.price; r.append(b); body.append(r); }
     },
     skills(d) {
-      for (const s of Array.isArray(d) ? d : skills) { const r = row(skillIcon(s.icon || s.id), '', s.name, s.locked ? `Unlocks at Lv ${s.unlockLevel}` : [s.mp ? `${s.mp} mana` : '', s.cdMax > 0.9 ? `${s.cdMax}s` : ''].filter(Boolean).join(' · '), s.desc, s.locked ? 'lockd' : ''); if (!touch) r.append(make('div', 'val', s.key)); body.append(r); }
+      for (const s of Array.isArray(d) ? d : skills) { const r = row(skillIcon(s.icon || s.id), '', s.name, s.locked ? (s.from ? s.from : `Unlocks at Lv ${s.unlockLevel}`) : [s.mp ? `${s.mp} mana` : '', s.cdMax > 0.9 ? `${s.cdMax}s` : ''].filter(Boolean).join(' · '), s.desc, s.locked ? 'lockd' : ''); if (!touch) r.append(make('div', 'val', s.key)); body.append(r); }
     },
     map(d) { const c = make('canvas', 'bigmap'); body.append(c); drawBigMap(c, d); },
     settings(d) {
@@ -313,6 +333,14 @@ export function createUI(root, handlers = {}) {
   }
   const closeDialogue = () => dlg?.finish(undefined);
 
+  // ---------- curtain between regions ----------
+  let cur = null;
+  /** a name draws the curtain, null opens it; resolves when it is fully drawn */
+  function fade(name, sub = '') {
+    if (!name) { const c = cur; cur = null; if (c) { c.classList.add('off'); setTimeout(() => c.remove(), 700); } return Promise.resolve(); }
+    closePanel(true); cur?.remove(); cur = make('div', 'curtain'); cur.append(make('i'), make('h2', '', name), make('p', '', sub)); root.append(cur); return new Promise(res => setTimeout(res, 420));
+  }
+
   // ---------- title and death ----------
   let title = null, dead = null;
   function showTitle() {
@@ -328,7 +356,7 @@ export function createUI(root, handlers = {}) {
 
   return {
     setHero, setSkills, skillState, setZone, setQuest, setPrompt, setBoss, toast, banner, log, tag, untag, damage, dialogue, closeDialogue,
-    advanceDialogue: () => dlg?.next(false), openPanel, togglePanel, closePanel, minimap, showTitle, hideTitle, death, hurt, flash, mobile: touch,
+    advanceDialogue: () => dlg?.next(false), openPanel, togglePanel, closePanel, minimap, showTitle, hideTitle, death, hurt, flash, fade, mobile: touch,
     get panel() { return open; }, get dialogueOpen() { return !!dlg; }, get panelOpen() { return !!(open || dlg); },
   };
 }

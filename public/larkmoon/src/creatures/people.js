@@ -1,10 +1,12 @@
 // Hero and villagers. Right hand is -X because everyone faces +Z.
 import * as THREE from 'three';
 import { U, env, clamp, damp, smooth, angleDelta, normalAt } from '../shared.js';
+import { folk } from './folk.js';
 import { RigBuilder, spawnRig, creatureMat, compile, Animator, NOISE, sph, lathe, cone, torus, taper, limb, rock, part } from './rig.js';
 
-const SKIN = 0xffc391;
-function humanoid(st) {
+export const SKIN = 0xffc391;
+export function humanoid(st) {
+  const skin = st.skin ?? SKIN, ear = st.skin2 ?? 0xf4b48c;
   const b = new RigBuilder();
   b.bone('root', null, 0, 0, 0).bone('hips', 'root', 0, .47, 0).bone('chest', 'hips', 0, .16, 0).bone('head', 'chest', 0, .27, 0)
     .bone('eyes', 'head', 0, .3, .3);
@@ -27,20 +29,20 @@ function humanoid(st) {
     b.add('shin' + s, torus(.105, .02, 6, 14), st.trim, { p: [0, -.045, 0] });
   }
   // head and face
-  b.add('head', sph(.355, 24, 18), SKIN, { p: [0, .34, 0], s: [1.03, .95, .97], grad: [0xf2ad86, .2, 0] });
+  b.add('head', sph(.355, 24, 18), skin, { p: [0, .34, 0], s: [1.03, .95, .97], grad: [st.skin2 ?? 0xf2ad86, .2, 0] });
   for (const x of [-1, 1]) {
-    b.add('head', sph(.06, 10, 8), 0xf4b48c, { p: [x * .362, .29, .0], s: [.6, 1, .9] });
+    b.add('head', sph(.06, 10, 8), ear, { p: [x * .362, .29, .0], s: [.6, 1, .9] });
     b.add('eyes', sph(.062, 12, 10), 0x2b1712, { p: [x * .128, 0, .028], s: [.82, 1.35, .4], r: [-.02, x * .34, 0] });
     b.add('eyes', sph(.038, 10, 8), st.iris, { p: [x * .128, -.028, .046], s: [.85, 1.1, .35], r: [0, x * .34, 0], emit: .25 });
     b.add('eyes', sph(.02, 8, 6), 0xffffff, { p: [x * .128 + .014, .04, .054], s: [1, 1.1, .4], emit: .8 });
-    b.add('head', sph(.045, 10, 6), 0xff9a86, { p: [x * .215, .215, .262], s: [1, .55, .3], r: [0, x * .65, 0] });
+    b.add('head', sph(.045, 10, 6), st.blush ?? 0xff9a86, { p: [x * .215, .215, .262], s: [1, .55, .3], r: [0, x * .65, 0] });
     b.add('head', taper([[x * .07, .408, .335], [x * .13, .43, .322], [x * .195, .412, .29]], t => .017 * (1 - .5 * Math.abs(t - .4)), 6, 6), st.brow ?? st.hair);
   }
-  b.add('head', sph(.02, 8, 6), 0xf2a780, { p: [0, .252, .348] });
+  b.add('head', sph(.02, 8, 6), st.skin2 ?? 0xf2a780, { p: [0, .252, .348] });
   b.add('head', taper([[-.045, .19, .325], [0, .176, .334], [.045, .19, .325]], () => .0095, 6, 5), 0x8a3a2c);
   return b;
 }
-const tuft = (b, pts, r, color, o) => b.add('head', taper(pts, t => r * Math.pow(1 - t, .7) * (t < .15 ? .6 + t * 2.7 : 1), 7, 7), color, o);
+export const tuft = (b, pts, r, color, o) => b.add('head', taper(pts, t => r * Math.pow(1 - t, .7) * (t < .15 ? .6 + t * 2.7 : 1), 7, 7), color, o);
 function sword(b, bone, len, w, tint = 1) {
   // rhombic glowing blade, wide on Z so the edge leads the swing
   const v = [], ring = (y, k) => [[w * k * .32, y, 0], [0, y, w * k], [-w * k * .32, y, 0], [0, y, -w * k]];
@@ -297,7 +299,7 @@ export function createHero() {
     group, dead: false,
     setTwin(b) { if (b !== twin) { twin = b; an.actions = b ? twinActs : bigActs; burst = 1; } },
     setWeapon({ color: c }) { u.uWeapon.value.set(c); color.value.set(c).lerp(new THREE.Color(0x2fd2ff), .35); },
-    setAura(k) { auraT = k; },
+    setAura(k) { auraT = k; }, tint(k) { u.uIce.value = k; },
     play(name, dur) {
       if (hero.dead && name !== 'revive') return;
       if (name === 'die') hero.dead = true; if (name === 'revive') hero.dead = false;
@@ -398,17 +400,19 @@ const bakedNPC = {
   },
 };
 const hashDot = (x, y, z) => Math.sin(x * 23) * Math.sin(y * 23) * Math.sin(z * 23) > .42;
-const npcCache = {};
+const npcCache = {}, SCALE = { rowan: 1.06, bram: 1.16, pip: .7, orsel: 1.02 };
 export function createNPC(kind) {
-  const baked = npcCache[kind] ||= bakedNPC[kind](), group = new THREE.Group(), mat = creatureMat({ rim: 0xffe2b0, rimK: .3, height: 1.7 }), rig = spawnRig(baked, mat, 2, 1);
-  group.add(rig.top); if (kind === 'rowan') rig.top.scale.setScalar(1.06);
-  const an = new Animator(rig, {}), rowan = kind === 'rowan'; let t = Math.random() * 9, talk = false, tk = 0, home = null, look = 0, blink = 2;
+  const baked = npcCache[kind] ||= (bakedNPC[kind] || folk[kind])(), group = new THREE.Group(), mat = creatureMat({ rim: 0xffe2b0, rimK: .3, height: 1.7 }), rig = spawnRig(baked, mat, 2, 1);
+  group.add(rig.top); rig.top.scale.setScalar(SCALE[kind] || 1);
+  const an = new Animator(rig, {}), rowan = kind === 'rowan'; let t = Math.random() * 9, talk = false, tk = 0, home = null, look = 0, blink = 2, run = 0, ph = 0, cheer = 0, sit = 0;
   return {
-    group, talk(b) { talk = b; },
-    update(dt, pp) {
+    group, kind, height: 2.05 * (SCALE[kind] || 1), talk(b) { talk = b; }, cheer(d = 1.2) { cheer = d; }, sit(b) { sit = b ? 1 : 0; }, setHome(y) { home = y; },
+    /** speed > 0 while walking: the caller moves and turns the group itself */
+    update(dt, pp, speed = 0) {
       t += dt; tk = damp(tk, talk ? 1 : 0, 6, dt); if (home === null) home = group.rotation.y;
       let headYaw = 0;
-      if (pp) {
+      run = damp(run, clamp(speed / 2.5), 8, dt); if (run > .01) ph += dt * (3 + speed * 1.7); cheer -= dt;
+      if (pp && speed < .1) {
         const dx = pp.x - group.position.x, dz = pp.z - group.position.z, d = Math.hypot(dx, dz), want = d < 7 ? Math.atan2(dx, dz) : home;
         const df = angleDelta(group.rotation.y, want); group.rotation.y += df * (1 - Math.exp(-3.2 * dt)); headYaw = clamp(df, -.8, .8);
       }
@@ -418,10 +422,18 @@ export function createNPC(kind) {
       an.rot('chest', br * .02 + (rowan ? .06 : -.04), sw * .05, -sw * .03); an.scl('chest', 1 + br * .008, 1 + br * .012, 1 + br * .016);
       an.rot('head', br * .02 + g * .06 * tk - (rowan ? .04 : 0), look + Math.sin(t * .37) * .15 * (1 - tk), sw * .05 + g2 * .06 * tk);
       if (rowan) { an.rot('armR', -.75 + br * .02, 0, -.42); an.rot('foreR', -.5); an.rot('swordR', 1.25 - br * .02, 0, .36); an.rot('armL', .05 - tk * (.7 + g2 * .2), 0, .22 + tk * .3); an.rot('foreL', -.35 - tk * (.9 + g * .35)); }
+      else if (kind === 'maren') { an.rot('armR', -.7 + br * .02, 0, -.3); an.rot('foreR', -.6); an.rot('swordR', 1.3 - br * .02, 0, .25); an.rot('armL', .05 - tk * (.8 + g2 * .2), 0, .22 + tk * .3); an.rot('foreL', -.4 - tk * (.8 + g * .35)); }
+      else if (kind === 'bram') { an.rot('armR', -.15 - tk * (.5 + g * .2), 0, -.38); an.rot('foreR', -.5 - tk * .6); an.rot('swordR', 1.9, 0, 0); an.rot('armL', .1 - tk * .4, 0, .5); an.rot('foreL', -1.7 + tk * .5 * g2); }
+      else if (kind === 'pip') { const k = 1 - run; an.rot('armR', (-.2 - tk * (1.2 + g * .4)) * k + Math.sin(ph) * .9 * run, 0, -.3 - .2 * run); an.rot('foreR', -.5 - run * .6); an.rot('armL', (-.2 - tk * (1 + g2 * .4)) * k - Math.sin(ph) * .9 * run, 0, .3 + .2 * run); an.rot('foreL', -.5 - run * .6); an.pos('root', 0, Math.abs(g) * .04 * tk + Math.abs(Math.cos(ph)) * .06 * run, 0); }
+      else if (kind === 'orsel') { an.rot('armR', -.5 - tk * (.7 + g * .25), 0, -.2); an.rot('foreR', -1.2 + tk * .4 * g2); an.rot('armL', -.45 - tk * .2, 0, .2); an.rot('foreL', -1.25); }
       else { an.rot('armR', -.1 - tk * (.8 + g * .25), 0, -.25 - tk * .3); an.rot('foreR', -1.35 - tk * .2 * g2); an.rot('armL', -.1 - tk * (.4 + g2 * .3), 0, .25); an.rot('foreL', -1.35 + tk * .3 * g); an.pos('root', 0, Math.abs(g) * .03 * tk, 0); }
+      if (run > .01) { an.rot('chest', .16 * run, 0, 0); an.rot('head', -.12 * run, 0, 0); for (const [q, o] of [['R', 0], ['L', Math.PI]]) { const k = Math.sin(ph + o); an.rot('leg' + q, -k * .9 * run); an.rot('shin' + q, Math.max(0, Math.cos(ph + o)) * 1.1 * run); } }
+      if (cheer > 0) { const k = Math.min(1, cheer * 4), j = Math.abs(Math.sin(t * 7)); an.pos('root', 0, j * .22 * k, 0); an.rot('armR', -2.4 * k, 0, -.3 * k); an.rot('armL', -2.4 * k, 0, .3 * k); }
+      if (sit) { an.pos('root', 0, -.24, 0); an.rot('legR', -1.5, 0, -.12); an.rot('legL', -1.5, 0, .12); an.rot('shinR', 1.1); an.rot('shinL', 1.1); an.rot('chest', .2); }
       an.rot('legR', -.03, 0, -.05); an.rot('legL', .03, 0, .05);
       blink -= dt; if (blink < 0) blink = 1.8 + Math.random() * 3; if (blink < .13) an.scl('eyes', 1, .12, 1);
       an.update(dt);
     },
+    dispose() { group.removeFromParent(); mat.dispose(); rig.skeleton.dispose(); },
   };
 }

@@ -5,7 +5,7 @@ import { createFx } from './fx.js';
 import { createPost } from './post.js';
 import { createUI } from './ui.js';
 import { createAudio } from './audio.js';
-import { createGame } from './game.js';
+import { createGame, savedRegion } from './game.js';
 
 await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30))); // let the loading moon paint before the heavy work
 const canvas = document.getElementById('game');
@@ -16,7 +16,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.1
 const params = new URLSearchParams(location.search); if (params.has('c')) env.clock = +params.get('c');
 let game; const on = new Proxy({}, { get: (_, k) => (...a) => game && game.on[k]?.(...a) });
 const ui = createUI(document.getElementById('ui'), on), audio = createAudio();
-const world = createWorld(scene, renderer), fx = createFx(scene), post = createPost(renderer, scene, camera);
+const world = createWorld(scene, renderer, savedRegion()), fx = createFx(scene), post = createPost(renderer, scene, camera);
 game = createGame({ scene, camera, world, fx, audio, ui, post });
 window.__post = post; window.__ui = ui; window.__scene = scene; window.__cam = camera; window.__game = game; window.__renderer = renderer;
 
@@ -46,7 +46,8 @@ game.init();
 let last = performance.now(), avg = 16, n = 0, shown = 0;
 function frame(now) {
   requestAnimationFrame(frame); const ms = now - last; last = now; const dt = Math.min(0.05, Math.max(0.0001, ms / 1000));
-  game.update(dt); renderer.info.autoReset = false; renderer.info.reset(); post.render(dt);
+  if (game.loading) return; // the next region is being built behind the curtain
+  game.update(dt); renderer.info.autoReset = false; renderer.info.reset(); post.render(dt); if (game.fresh && !--game.fresh) { avg = 16; ui.fade(null); }
   if (ms > 1 && ms < 200 && document.visibilityState === 'visible') { avg += (ms - avg) * 0.04; if (!locked && ++n > 90) { n = 0; if (avg > (MOBILE ? 40 : 26) && pr > minPr) { ceil = pr * 0.95; pr = Math.max(minPr, pr * 0.88); resize(); } else if (avg < 14 && pr < ceil) { pr = Math.min(ceil, pr * 1.06); resize(); } } }
   if (++shown === 3) { const l = document.getElementById('load'); l.classList.add('off'); setTimeout(() => l.remove(), 800); }
   game.fps = 1000 / avg; game.pr = pr;

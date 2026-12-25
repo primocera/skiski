@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { heightAt, normalAt, LAYOUT, WORLD_R, QUALITY, U, mulberry, clamp, smooth, dist2d } from '../shared.js';
+import { heightAt, normalAt, LAYOUT, REGION, WORLD_R, QUALITY, U, mulberry, clamp, smooth, dist2d } from '../shared.js';
 import { fbm, noise, NIGHT_GLSL, CLOUD_GLSL, baseUniforms } from './util.js';
 import { goldAt, sample } from './ground.js';
 
-const REACH = QUALITY ? 74 : 48;
-const CELL = 20;
+const REACH = QUALITY ? 74 : 42;
+const THIN = QUALITY ? [12, 0.75, 0.26] : [6, 0.52, 0.16]; // from here to there (of REACH) the grass thins out, to this share
 
 function tuftGeometry() {
   const r = mulberry(5), p = [], idx = [], blades = QUALITY ? 7 : 5;
@@ -18,11 +18,32 @@ function tuftGeometry() {
   }
   return { position: new THREE.Float32BufferAttribute(p, 3), index: idx };
 }
+// Plants of the later regions, in the same few-triangles language.
+const around = (r, n, f) => { for (let i = 0; i < n; i++) { const a = i * 2.4 + r(), d = 0.06 + r() * 0.34; f(Math.cos(a) * d, Math.sin(a) * d, a, i); } };
+const WILD = {
+  reed(r, tri) { // cattails: tall blades, some with a brown velvet head
+    around(r, 6, (x, z, a, i) => { const h = 0.72 + r() * 0.4, l = 0.1 + r() * 0.16, lx = Math.cos(a) * l, lz = Math.sin(a) * l, w = 0.024, g = i & 1 ? '#8aa63a' : '#c9a63f', cx = Math.cos(a + 1.57) * w, cz = Math.sin(a + 1.57) * w;
+      tri([x - cx, 0, z - cz], [x + cx, 0, z + cz], [x + lx * 0.4, h * 0.6, z + lz * 0.4], '#5c8a3c'); tri([x + lx * 0.12 - cx, h * 0.25, z + lz * 0.12 - cz], [x + lx * 0.12 + cx, h * 0.25, z + lz * 0.12 + cz], [x + lx, h, z + lz], g);
+      if (i < 3) for (const k of [0, 1.05, 2.1]) { const qx = Math.cos(k) * 0.032, qz = Math.sin(k) * 0.032, y = h * 0.92; tri([x - qx, y - 0.13, z - qz], [x + qx, y - 0.13, z + qz], [x + qx, y + 0.07, z + qz], '#7a4322'); tri([x - qx, y - 0.13, z - qz], [x + qx, y + 0.07, z + qz], [x - qx, y + 0.07, z - qz], '#96572c'); } });
+  },
+  iris(r, tri, stem) { // blue-violet marsh iris with a gold throat
+    around(r, 5, (x, z) => { const h = 0.44 + r() * 0.36; stem(x, z, h); for (let k = 0; k < 3; k++) { const t = k * 2.094 + r() * 0.4, c = Math.cos(t), s = Math.sin(t), q = 0.115; tri([x, h, z], [x + c * q - s * 0.06, h - 0.06, z + s * q + c * 0.06], [x + c * q + s * 0.06, h - 0.06, z + s * q - c * 0.06], k & 1 ? '#5a6cf0' : '#4a56e0'); tri([x - s * 0.04, h, z + c * 0.04], [x + s * 0.04, h, z - c * 0.04], [x + c * 0.05, h + 0.14, z + s * 0.05], '#8a86ff'); } tri([x - 0.025, h + 0.02, z], [x + 0.025, h + 0.02, z], [x, h + 0.09, z], '#ffd24a'); });
+  },
+  heather(r, tri) { // low mounds of pink and purple bells
+    around(r, 9, (x, z, a, i) => { const h = 0.24 + r() * 0.3, l = 0.1, lx = Math.cos(a) * l, lz = Math.sin(a) * l; tri([x - 0.02, 0, z], [x + 0.02, 0, z], [x + lx, h, z + lz], '#4c6b3a'); for (let k = 0; k < 3; k++) { const y = h * (0.45 + k * 0.24), e = k * 1.2 + a, w = 0.055 * (1.2 - k * 0.22), px = x + lx * (0.45 + k * 0.24), pz = z + lz * (0.45 + k * 0.24); tri([px - Math.cos(e) * w, y, pz - Math.sin(e) * w], [px + Math.cos(e) * w, y, pz + Math.sin(e) * w], [px, y + 0.13, pz], ['#b0409a', '#d05cb4', '#f08ad0'][k]); } if (i % 3 === 0) tri([x - 0.05, h * 0.3, z], [x + 0.05, h * 0.3, z], [x, h * 0.75, z + 0.03], '#8e3a92'); });
+  },
+  fern(r, tri) { for (let f = 0; f < 6; f++) { const a = f * 1.047 + r() * 0.5, c = Math.cos(a), s = Math.sin(a), L = 0.55 + r() * 0.25; for (let k = 0; k < 4; k++) { const t = 0.12 + k * 0.22, y = 0.5 * Math.sin(t * 2.5) * L * 1.3, d = t * L, w = 0.13 * (1.15 - t), n = t + 0.25, y2 = 0.5 * Math.sin(n * 2.5) * L * 1.3, d2 = n * L; tri([c * d - s * w, y, s * d + c * w], [c * d + s * w, y, s * d - c * w], [c * d2, y2, s * d2], k & 1 ? '#3f8a4a' : '#5aa850'); } } },
+  bell(r, tri, stem) { // white mountain bells, three to a stalk
+    around(r, 4, (x, z, a) => { const h = 0.4 + r() * 0.3; stem(x, z, h); for (let k = 0; k < 3; k++) { const y = h - k * 0.1, e = a + k * 2.2, px = x + Math.cos(e) * 0.06, pz = z + Math.sin(e) * 0.06; for (let q = 0; q < 3; q++) { const t = q * 2.094; tri([px, y, pz], [px + Math.cos(t) * 0.052, y - 0.1, pz + Math.sin(t) * 0.052], [px + Math.cos(t + 1.6) * 0.052, y - 0.1, pz + Math.sin(t + 1.6) * 0.052], q ? '#e6ecff' : '#c3d2ff'); } } });
+  },
+  goldrod(r, tri) { around(r, 5, (x, z, a) => { const h = 0.5 + r() * 0.35; tri([x - 0.014, 0, z], [x + 0.014, 0, z], [x, h, z], '#6c8f3a'); for (let k = 0; k < 4; k++) { const y = h * (0.55 + k * 0.14), e = k * 1.4 + a, w = 0.1 * (1.1 - k * 0.2); tri([x - Math.cos(e) * w, y + 0.02, z - Math.sin(e) * w], [x + Math.cos(e) * w, y + 0.02, z + Math.sin(e) * w], [x, y + 0.13, z], ['#e09a1e', '#f0b428', '#ffcb3c', '#ffe06a'][k]); } }); },
+};
 // Flowers: each is a small bouquet so patches look thick for few instances.
 function flowerGeometry(kind) {
   const r = mulberry(kind.length * 31 + 7), p = [], c = [], idx = [];
   const tri = (a, b, d, col) => { const i = p.length / 3; for (const v of [a, b, d]) { p.push(...v); const k = new THREE.Color(col); c.push(k.r, k.g, k.b); } idx.push(i, i + 1, i + 2); };
   const stem = (x, z, h) => tri([x - 0.014, 0, z], [x + 0.014, 0, z], [x, h, z], '#4f8f3a');
+  if (WILD[kind]) { WILD[kind](r, tri, stem); return { position: new THREE.Float32BufferAttribute(p, 3), aCol: new THREE.Float32BufferAttribute(c, 3), index: idx }; }
   const N = { lavender: 5, daisy: 5, poppy: 4, pink: 6 }[kind];
   for (let f = 0; f < N; f++) {
     const a = f * 2.4 + r(), d = 0.08 + r() * 0.36, x = Math.cos(a) * d, z = Math.sin(a) * d;
@@ -42,8 +63,10 @@ function flowerGeometry(kind) {
   return { position: new THREE.Float32BufferAttribute(p, 3), aCol: new THREE.Float32BufferAttribute(c, 3), index: idx };
 }
 
+const blades = {};
 function bladeMaterial(flower) {
-  const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+  if (blades[flower]) return blades[flower];
+  const mat = blades[flower] = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   mat.customProgramCacheKey = () => 'blade' + flower;
   mat.onBeforeCompile = s => {
     baseUniforms(s); s.uniforms.uPlayer = U.uPlayer; s.uniforms.uWind = U.uWind;
@@ -53,9 +76,9 @@ function bladeMaterial(flower) {
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(vec3(iCol.a * 2. - 1., 1.6, iRot.w));')
       .replace('#include <begin_vertex>', /* glsl */`
       float dc = distance(iPos.xz, cameraPosition.xz);
-      float thr = ${flower ? '1.' : `mix(1., .26, smoothstep(12., ${(REACH * 0.75).toFixed(1)}, dc))`} * (1. - smoothstep(${(REACH * 0.8).toFixed(1)}, ${REACH}., dc)) * 1.09;
+      float thr = ${flower ? (QUALITY ? '1.' : 'mix(1., .45, smoothstep(16., 34., dc))') : `mix(1., ${THIN[2]}, smoothstep(${THIN[0]}., ${(REACH * THIN[1]).toFixed(1)}, dc))`} * (1. - smoothstep(${(REACH * 0.8).toFixed(1)}, ${REACH}., dc)) * 1.09;
       float s = smoothstep(0., .09, thr - iPos.w) * smoothstep(1.6, 3.6, distance(iPos.xyz, cameraPosition));
-      vec3 q = position; q.xz *= ${flower ? '1.' : '1. + .9 * smoothstep(12., 50., dc)'};
+      vec3 q = position; q.xz *= ${flower ? '1.' : `1. + ${QUALITY ? '.9' : '1.3'} * smoothstep(${THIN[0]}., ${QUALITY ? '50.' : '34.'}, dc)`};
       vec3 transformed = vec3(q.x * iRot.x - q.z * iRot.y, q.y, q.x * iRot.y + q.z * iRot.x) * iRot.z * s;
       float hh = position.y * position.y;
       float gust = sin(dot(iPos.xz, vec2(.17, .11)) - uTime * 1.5 + sin(iPos.z * .09 + uTime * .3) * 2.);
@@ -78,6 +101,7 @@ function bladeMaterial(flower) {
 }
 
 function field(scene, geo, mat, items, always) {
+  const CELL = QUALITY || always ? 20 : 14; // small squares fit the picture better, big ones need fewer draws
   const cells = new Map(), chunks = [];
   for (const it of items) { const k = Math.floor(it.x / CELL) + ',' + Math.floor(it.z / CELL); (cells.get(k) || cells.set(k, []).get(k)).push(it); }
   const nv = new THREE.Vector3();
@@ -98,15 +122,17 @@ function field(scene, geo, mat, items, always) {
   return cam => {
     for (const c of chunks) {
       const dx = Math.max(0, Math.abs(cam.x - c.cx) - CELL / 2), dz = Math.max(0, Math.abs(cam.z - c.cz) - CELL / 2), d = Math.hypot(dx, dz);
-      c.m.visible = d < REACH; if (!c.m.visible || always) continue;
-      const thr = (1 - 0.74 * smooth(12, REACH * 0.75, d)) * (1 - smooth(REACH * 0.8, REACH, d)) * 1.09;
+      c.m.visible = d < REACH; if (!c.m.visible || (always && QUALITY)) continue;
+      const thr = (always ? 1 - 0.55 * smooth(16, 34, d) : 1 - (1 - THIN[2]) * smooth(THIN[0], REACH * THIN[1], d)) * (1 - smooth(REACH * 0.8, REACH, d)) * 1.09;
       c.g.instanceCount = Math.min(c.n, Math.ceil(c.n * thr) + 1);
+      if (!QUALITY && !always) c.g.setDrawRange(0, d > 22 ? 27 : d > 12 ? 36 : 45); // phones: fewer blades per tuft further out
     }
   };
 }
 
 export function createGrass(scene, colliders) {
-  const r = mulberry(99), s = [0, 0, 0, 0], items = [], step = QUALITY ? 0.37 : 0.47, L = LAYOUT;
+  if (REGION.flora) return createFlora(scene, colliders);
+  const r = mulberry(99), s = [0, 0, 0, 0], items = [], step = QUALITY ? 0.37 : 0.53, L = LAYOUT;
   const solid = colliders.filter(c => c.r > 1.2 && c !== colliders.pond);
   const blocked = (x, z) => { for (const c of solid) if (dist2d(x, z, c.x, c.z) < c.r - 0.2) return true; return dist2d(x, z, L.pond.x, L.pond.z) < L.pond.r - 0.4; };
   for (let z = -WORLD_R - 8; z < WORLD_R + 8; z += step) for (let x = -WORLD_R - 8; x < WORLD_R + 8; x += step) {
@@ -136,5 +162,21 @@ export function createGrass(scene, colliders) {
   patch('lavender', 8, 24, 3, 60); patch('lavender', -9, 17, 3, 45); patch('daisy', 5.5, 29, 2.6, 50); patch('poppy', -7, 21, 2.6, 45); patch('daisy', -5, 33, 2.5, 40); patch('pink', 4.5, 21, 2, 36); patch('lavender', 14, 14, 4, 60); patch('poppy', 10, 32, 3, 40);
   for (let i = 0; i < 1500 * dens; i++) { const a = r() * 6.283, d = 116 * Math.sqrt(r()); put(kinds[i % 6], Math.cos(a) * d, Math.sin(a) * d, 0.6 + r() * 0.45); }
   for (const k in F) updates.push(field(scene, flowerGeometry(k), fm, F[k], true));
+  return cam => { for (const u of updates) u(cam); };
+}
+
+// Later regions describe their plants: flora.grass(x, z, k, s, out) sets out.h and out.c (false = bare), flora.flowers(tools) places the rest.
+function createFlora(scene, colliders) {
+  const r = mulberry(99), s = [0, 0, 0, 0], items = [], step = QUALITY ? 0.38 : 0.56, F = {}, dens = QUALITY ? 1 : 0.6, spec = REGION.flora, out = { h: 0, c: [0, 0, 0] };
+  const solid = colliders.filter(c => c.r > 1.2 && !c.soft), blocked = (x, z) => { for (const c of solid) if (dist2d(x, z, c.x, c.z) < c.r - 0.2) return true; return false; };
+  for (let z = -WORLD_R - 10; z < WORLD_R + 10; z += step) for (let x = -WORLD_R - 10; x < WORLD_R + 10; x += step) {
+    const X = x + (r() - 0.5) * step * 1.5, Z = z + (r() - 0.5) * step * 1.5, w = r(), a = r() * 6.283, k = r(); if (X * X + Z * Z > (WORLD_R + 9) ** 2) continue;
+    sample(X, Z, s); if (s[3] > 0.35 + k * 0.3) continue; out.c[0] = s[0]; out.c[1] = s[1]; out.c[2] = s[2];
+    if (!spec.grass(X, Z, k, s, out) || blocked(X, Z)) continue; items.push({ x: X, z: Z, w, a, h: out.h, c: [out.c[0], out.c[1], out.c[2]] });
+  }
+  const updates = [field(scene, tuftGeometry(), bladeMaterial(false), items)], fm = bladeMaterial(true);
+  const put = (kind, x, z, h, over) => { if (x * x + z * z > (WORLD_R + 6) ** 2) return; sample(x, z, s); if (!over && (s[3] > 0.25 || blocked(x, z))) return; (F[kind] ||= []).push({ x, z, w: r() * 0.98, a: r() * 6.283, h, c: [255, 255, 255] }); };
+  const patch = (kind, cx, cz, R, n, over) => { for (let i = 0; i < n * dens; i++) { const a = r() * 6.283, d = R * Math.sqrt(r()) * (0.7 + 0.5 * noise(a * 2, cx)); put(kind, cx + Math.cos(a) * d * 1.3, cz + Math.sin(a) * d * 0.85, 0.8 + r() * 0.5, over); } };
+  spec.flowers({ put, patch, r, dens }); for (const k in F) updates.push(field(scene, flowerGeometry(k), fm, F[k], true));
   return cam => { for (const u of updates) u(cam); };
 }
