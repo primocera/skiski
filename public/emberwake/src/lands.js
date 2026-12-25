@@ -16,7 +16,7 @@ export const DOORS = [ // used with the action button, both ways. A door without
   { id: 'stair', needs: 'stair', a: { land: 'deeps', x: 12.6, z: -59.6, text: 'Go up' }, b: { land: 'hills', x: -28, z: 5.7, text: 'Go down' }, wait: 'The gate is down. Two wheels must lift it.', shut: 'Loose stones on the stair. Night wind comes down, and the smell of grass.' }, // the way up into the hills
 ];
 const LATE = { deeps: async () => { const [d, l] = await Promise.all([import('./areas/deeps.js'), import('./areas/land.js')]); return { U: null, make: (g, o) => l.createLand(g, d.deeps, o) }; },
-  hills: async () => { const [h, l] = await Promise.all([import('./areas/hills.js'), import('./areas/land.js')]); return { U: null, make: (g, o) => l.createLand(g, h.hills, o) }; },
+  hills: async () => { const [b] = await Promise.all([import('./areas/body.js')]); return { U: null, make: (g, o) => b.createHills(g, o) }; },
   fog: async () => { const [f] = await Promise.all([import('./areas/waking.js')]); return { U: null, make: (g, o) => f.createFog(g, o) }; } };
 export const BESIDE = { hills: 'fog', fog: 'hills' }; // lands one walks between are always built as a pair
 export function createLands(scene, region, opts) {

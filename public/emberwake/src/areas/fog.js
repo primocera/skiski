@@ -1,5 +1,6 @@
 // Below the high beacon the hill goes on, down into the sea of cloud and up again. It is not a hill: an old giant sleeps there, face to the sky, grown over with grass, his beard a slope of roots.
 // He lies on his back with his head to the north, so that the camera, which looks north and down, sees the face upright.
+import { HEAVE, heaveU, heaveAt } from './heave.js';
 import { smooth, noise, fbm, lerp, clamp, mulberry, road, roadAt, segD } from './engine.js';
 import { L } from '../world/tex.js';
 import { Vector3 } from 'three';
@@ -222,7 +223,7 @@ function build(ctx) {
 export const takeTick = () => tickOf(giantTick, STATE === 'standing' ? null : eyes);
 function tickOf(giantTick, eyes) { return (dt, p, u) => { giantTick?.(u); const b = Math.sin(u.uTime.value * .52); u.uSwell.value = -.16 * b + POSE.sea; u.uHigh.value = POSE.high; u.uBreathe.value = smooth(.55, -.5, b); u.uThin.value = Math.max(POSE.high, smooth(-24, -31, p.z)); const e = u.uEye.value; for (const [i, o] of (eyes || []).entries()) { o.set(e); const k = o.wake(e), U0 = o.s * EYE.u, V0 = -.15, X = HEAD.x + U0 * ca + V0 * sa, Z = HEAD.z - (V0 * ca - U0 * sa); { const q = riseAt(X, 13.5, Z + .7, u.uRise.value, u.uLift.value); u.uDyn.value[i + 1].set(q[0], q[1], q[2], 3.4); } u.uDynC.value[i + 1].set('#ff8a2c').multiplyScalar(.6 * k); } };
 }
-export const spots = { sleeper: { x: .9, z: -34.5 }, run: { x: -.9, z: -1.5 }, feet: { x: 1.6, z: -11 }, cheek: { x: onHead(-2.45, -2.3)[0], z: onHead(-2.45, -2.3)[1] }, up: [{ x: -8.5, z: 19 }], chests: [], beacons: [], climbs: [], spawn: { x: -8.4, z: 17 }, bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
+export const spots = { sleeper: { x: .9, z: -34.5 }, run: { x: -8.6, z: 22 }, feet: { x: 1.6, z: -11 }, cheek: { x: onHead(-2.45, -2.3)[0], z: onHead(-2.45, -2.3)[1] }, up: [{ x: -8.5, z: 19 }], chests: [], beacons: [], climbs: [], spawn: { x: -8.4, z: 17 }, bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
 export const camps = [];
 const AREAS = [[3, 'hill', 'The Hill in the Clouds'], [99, 'sill', 'Below the Beacon']];
 const GROUND = /* glsl */`c = mix(vec3(.105, .138, .092), vec3(.150, .188, .122), smoothstep(.3, .7, big + rnd * .1)) * mix(vec3(1.), lay(px, 9.), .5); vec3 g = c;
@@ -247,8 +248,9 @@ export const fog = {
   areaAt: (x, z) => { const a = AREAS.find(o => z < o[0]); return { id: a[1], name: a[2] }; },
   id: 'fog', name: 'The Hill in the Clouds', box: [-40, -88, 80, 128], spots, camps, roomD, dry: 1, tall: 1, seed: 33, night: .62, fire: 1.5, shadow: 23, east: 1, pitch: 46, grain: .8, void: 99, fine: [[-7.5, -55.5, 8, -30, .125, .2], [-16, -28, -3, -11, .16, .32]],
   sun: ['#c4d6f0', 2.9, [11, 9, 1.5]], sky: ['#7596bd', '#2b384e', 1.45], fog: ['#54708f', 40, 78, '#2b3e58'], clouds: [.20, .5, .014, .004], cover: ['#4b5f55', .20, 0], wind: [.12, .08, .3, 0],
-  uniforms: { uLamp: { value: new Vector3() }, uFogA: { value: new Vector3(.055, .090, .150) }, uFogB: { value: new Vector3(.19, .265, .36) }, uWarm: { value: new Vector3(1, .56, .20) }, uSwell: { value: 0 }, uBreathe: { value: 1 }, uThin: { value: 0 }, uEye: { value: 0 }, uRise: { value: 0 }, uWide: { value: 0 }, uCeil: { value: 999 }, uLift: { value: 0 }, uOpen: { value: 1 }, uFall: { value: 1 }, uBody: { value: 0 }, uHigh: { value: 0 }, uMoon: { value: new Vector3(.34, .20, -.92).normalize() } }, mist: MIST, after,
+  uniforms: { ...heaveU(), uLamp: { value: new Vector3() }, uFogA: { value: new Vector3(.055, .090, .150) }, uFogB: { value: new Vector3(.19, .265, .36) }, uWarm: { value: new Vector3(1, .56, .20) }, uSwell: { value: 0 }, uBreathe: { value: 1 }, uThin: { value: 0 }, uEye: { value: 0 }, uRise: { value: 0 }, uWide: { value: 0 }, uCeil: { value: 999 }, uLift: { value: 0 }, uOpen: { value: 1 }, uFall: { value: 1 }, uBody: { value: 0 }, uHigh: { value: 0 }, uMoon: { value: new Vector3(.34, .20, -.92).normalize() } }, mist: MIST, after,
   at: (x, z) => STATE === 'asleep' ? at(x, z) : landUp(x, z), build, leaves: ['#46624a', '#4f6a48'], flowers: [['#eef0ea', '#e0cc80', 2], ['#fff', '#fff', 1], ['#fff', '#fff', 1]],
+  heave: HEAVE, heaveAt: (x, y, z) => heaveAt(x, y, z, fog.uniforms.uHeave.value, fog.uniforms.uTop.value),
   ground: GROUND, // vRest: the place on the body as it lies
   groundGlow: 'totalEmissiveRadiance += eyeL;', onGround: buildGround,
   air: [{ n: 70, size: .045, vert: 'p += vec3(t * .35 + sin(t * .5 + s * 40.) * .6, sin(t * .4 + s * 60.) * .3, cos(t * .43 + s * 90.) * .5); c = vec4(vec3(.42, .52, .62) * .5 * (.4 + s), 1.); b.y = 5.;' }],
