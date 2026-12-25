@@ -17,7 +17,7 @@ export const DOORS = [ // used with the action button, both ways. A door without
 ];
 const LATE = { deeps: async () => { const [d, l] = await Promise.all([import('./areas/deeps.js'), import('./areas/land.js')]); return { U: null, make: (g, o) => l.createLand(g, d.deeps, o) }; },
   hills: async () => { const [h, l] = await Promise.all([import('./areas/hills.js'), import('./areas/land.js')]); return { U: null, make: (g, o) => l.createLand(g, h.hills, o) }; },
-  fog: async () => { const [f, l] = await Promise.all([import('./areas/fog.js'), import('./areas/land.js')]); return { U: null, make: (g, o) => l.createLand(g, f.fog, o) }; } };
+  fog: async () => { const [f] = await Promise.all([import('./areas/waking.js')]); return { U: null, make: (g, o) => f.createFog(g, o) }; } };
 export const BESIDE = { hills: 'fog', fog: 'hills' }; // lands one walks between are always built as a pair
 export function createLands(scene, region, opts) {
   const stage = f => { const g = new THREE.Group(); g.visible = false; scene.add(g); const w = f(g); return { g, w }; }, make = m => ({ ...stage(g => m.createWorld(g, opts)), U: m.U });
@@ -29,7 +29,7 @@ export function createLands(scene, region, opts) {
     fetch: id => files[id] ||= LATE[id]().catch(e => { delete files[id]; throw e; }), // only the files, long before they are needed
     late: id => id in LATE,
     async load(id) { if (BESIDE[id]) await api.build(BESIDE[id]); await api.build(id); },
-    async build(id) { if (all[id]) return; const m = await api.fetch(id), s = stage(g => m.make(g, opts)); all[id] = { ...s, U: s.w.U }; },
+    async build(id) { if (all[id]) return; const m = await api.fetch(id), s = stage(g => m.make(g, opts)); all[id] = { ...s, get U() { return s.w.U; } }; },
     doors: id => DOORS.flatMap(d => [[d, d.a, d.b], [d, d.b, d.a]]).filter(l => l[1]?.land === id).map(([d, here, there]) => ({ ...d, here, there })),
   };
   api.go('');
