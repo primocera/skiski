@@ -1,5 +1,5 @@
 // HUD, panels, dialogue and touch controls. DOM only; the game tells it what to show and gets callbacks in `on`.
-import { MOBILE, regionOf, QUALITY, clamp, MORE_LANDS } from './shared.js';
+import { MOBILE, regionOf, QUALITY, clamp } from './shared.js';
 import { DEFS, skillIcon, glyph, swordIcon, charmIcon, matIcon, portrait } from './ui-icons.js';
 
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -11,12 +11,14 @@ const iconBtn = (cls, svg, label, fn) => { const b = btn(cls, null, fn); b.inner
 const PANELS = { stats: 'Stats', bag: 'Bag', skills: 'Skills', map: 'Map', settings: 'Settings', shop: "Tilda's stall", journal: 'Journal', forge: "Bram's forge" };
 const TRAY = [['journal', 'J'], ['stats', 'C'], ['bag', 'I'], ['skills', 'K'], ['map', 'M'], ['settings', 'Esc']];
 const PLACES = { // names on the big map: [name, layout key or point]
-  meadow: [['Windmill', 'windmill'], ['Orchard', 'orchard'], ['Moon Pond', 'pond'], ['Shroom Hollow', 'hollow'], ['Boar Field', 'boarfield'], ['Standing Stones', 'arena'], ['Village', { x: -8, z: 14 }], ...(MORE_LANDS ? [['Moon gate', 'gate']] : [])],
+  meadow: [['Windmill', 'windmill'], ['Orchard', 'orchard'], ['Moon Pond', 'pond'], ['Shroom Hollow', 'hollow'], ['Boar Field', 'boarfield'], ['Standing Stones', 'arena'], ['Village', { x: -12, z: 0 }], ['Moon gate', 'gate']],
+  toad: [['Village gate', 'gate'], ['The brook', 'brook'], ['Spore Glen', 'glen'], ['Wisp Ring', 'ring'], ['The Pink House', 'pink'], ['Castle gate', 'up']],
+  hang: [['Moon gate', 'gate'], ['West Meadow', 'west'], ['East Meadow', 'east'], ['Courtyard', 'court'], ['The castle, above', 'lake']],
   mere: [['Camp', { x: 0, z: 72 }], ['Shell Beach', 'beach'], ['Croaker Pools', 'den'], ['Willow Grove', 'grove'], ['Lotus Bay', 'lotus'], ['Royal Pool', 'king'], ['Moon Well', 'well'], ['Shrine', 'shrine'], ['Moon gate', 'gate']],
   heights: [['Star Camp', 'camp'], ['Fox Hollow', 'hollow'], ['Star Field', 'starfield'], ['Four Stones', 'choir'], ['Old Court', 'court'], ['Garden', 'garden'], ['Observatory', 'arena'], ['Moon gate', 'gate']],
 };
-const BLIP = { enemy: '#ff5a3c', boss: '#b25cff', npc: '#fff4c4', quest: '#ffc928', loot: '#5ff0e4' };
-const BLIP_SIZE = { boss: 1.7, loot: 0.7, npc: 1.1 };
+const BLIP = { enemy: '#ff5a3c', boss: '#b25cff', npc: '#fff4c4', quest: '#ffc928', loot: '#5ff0e4', gate: '#8fdcff' };
+const BLIP_SIZE = { boss: 1.7, loot: 0.7, npc: 1.1, gate: 1.5 };
 
 export function createUI(root, handlers = {}) {
   const on = new Proxy(handlers, { get: (t, k) => t[k] || (() => {}) });
@@ -238,7 +240,7 @@ export function createUI(root, handlers = {}) {
     const s = D * (touch ? 0.034 : 0.023), rim = c - s * 2.6, now = performance.now();
     for (const b of blips) {
       const dx = (b.x - x) * k, dz = (b.z - z) * k, d = Math.hypot(dx, dz); let px = dx * cr - dz * sr, py = dx * sr + dz * cr;
-      if (d > rim) { if (b.kind !== 'quest' && b.kind !== 'boss') continue; px *= rim / d; py *= rim / d; } // goals stick to the rim
+      if (d > rim) { if (b.kind !== 'quest' && b.kind !== 'boss' && b.kind !== 'gate') continue; px *= rim / d; py *= rim / d; } // goals stick to the rim
       blip(mg, c + px, c + py, b.kind, s, now);
     }
     arrow(mg, c, c, yaw - heroYaw, D * (touch ? 0.08 : 0.056));

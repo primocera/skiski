@@ -10,17 +10,20 @@ const KEY = 'larkmoon-save-1';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const skillOf = Object.fromEntries(SKILLS.map(s => [s.id, s]));
 const TITLE = 'Swordsman';
-export const savedRegion = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return MORE_LANDS && (s.far?.stage ?? s.stage) > 5 ? s.region : 'meadow'; } catch { return 'meadow'; } };
+export const savedRegion = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return ['toad', 'hang'].includes(s.region) || (MORE_LANDS && (s.far?.stage ?? s.stage) > 5) ? s.region : 'meadow'; } catch { return 'meadow'; } };
 const BOSS = { // what the banners say, and the sword each one leaves behind
   mosshorn: { sub: 'Guardian of the stone ring', col: '#5dffb8', done: ['Mosshorn rests', 'The meadow is quiet again'], item: 'mossheart', cry: 'roar' },
   tolla: { sub: 'She rings in her sleep', col: '#8ff3ff', done: ['Tolla remembers', 'The bell is awake again'], item: 'bellmetal', cry: 'bell' },
   vesper: { sub: 'So much light, and no way to sleep', col: '#d9b0ff', done: ['Vesper sleeps', 'The light goes home'], item: 'moonrise', cry: 'gust' },
   cairnboss: { sub: 'It was only resting', col: '#ffb45a', done: ['The Great Cairnling rests', 'A little tree stays behind'], cry: 'clack' },
+  moondragon: { sub: 'It came all the way down for you', col: '#9fc4ff', done: ['The Moon Dragon bows', 'It takes the moon back up'], cry: 'howl' },
   bristle: { sub: 'Older than the fences', col: '#e8f0c0', done: ['Old Bristle bows', 'He respects you now'], cry: 'boar' },
   king: { sub: 'BRROOOP', col: '#ffd86a', done: ['The King gives up', 'He even gives back the hammer'], cry: 'croak' },
 };
 const ZONES = {
   meadow: [['arena', 'Stone Ring', 'Lv 7'], ['hollow', 'Mushroom Hollow', 'Lv 3'], ['boarfield', 'Golden Rise', 'Lv 5'], ['pond', 'Moonwater', 'Lv 2'], ['orchard', 'Apple Orchard', 'Safe'], ['slimes', 'Dewfields', 'Lv 1'], ['bristle', "Bristle's Wallow", 'Lv 8'], ['cairn', 'The Old Cairn', 'Lv 8']],
+  toad: [['camp', 'Village Gate', 'Safe'], ['square', 'Toadstool Village', 'Safe'], ['brook', 'The Brook', 'Lv 6'], ['glen', 'Spore Glen', 'Lv 6'], ['ring', 'Wisp Ring', 'Lv 7'], ['pink', 'The Pink House', 'Quiet']],
+  hang: [['camp', 'Quiet Camp', 'Safe'], ['west', 'West Meadow', 'Lv 7'], ['east', 'East Meadow', 'Lv 8'], ['court', 'The Courtyard', 'Lv 10']],
   mere: [['camp', 'Lakeside Camp', 'Safe'], ['beach', 'Shell Beach', 'Lv 9'], ['den', 'Croaker Pools', 'Lv 8'], ['grove', 'Willow Grove', 'Lv 8'], ['lotus', 'Lotus Bay', 'Lv 9'], ['king', 'Royal Pool', 'Lv 10'], ['shrine', 'Sunken Shrine', 'Lv 11']],
   heights: [['camp', 'Star Camp', 'Safe'], ['hollow', 'Fox Hollow', 'Lv 12'], ['starfield', 'Star Field', 'Lv 12'], ['choir', 'Four Stones', 'Quiet'], ['court', 'Old Court', 'Lv 13'], ['garden', 'Hidden Garden', 'Lv 14'], ['arena', 'Observatory', 'Lv 15']],
 };
@@ -37,7 +40,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
      localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem(KEY + '-cfg', JSON.stringify(cfg)); } catch {} };
   const D = {
     get maxHp() { return 120 + S.level * 16 + S.vit * 14; }, get maxMp() { return 70 + S.level * 6 + S.spi * 7; },
-    get atk() { return ITEMS[S.weapon].atk * (1 + (S.up[S.weapon] || 0) / 7) + S.level * 2.2 + S.str * 2 + (S.weapon === 'mooncut' ? U.uNight.value * 6 : 0); },
+    get atk() { return (S.charm === 'scale' ? 1 + U.uNight.value * 0.2 : 1) * (ITEMS[S.weapon].atk * (1 + (S.up[S.weapon] || 0) / 7) + S.level * 2.2 + S.str * 2 + (S.weapon === 'mooncut' ? U.uNight.value * 6 : 0)); },
     get power() { return (1 + S.spi * 0.03) * (S.charm === 'crown' ? 1.2 : 1); }, get crit() { return 0.08 + S.agi * 0.012 + (S.twin ? 0.08 : 0) + (S.charm === 'coin' ? 0.1 : 0) + (ITEMS[S.weapon].perk === 'fang' ? 0.09 : 0); },
     get speed() { return (S.twin ? 7 : 6.4) * (1 + S.agi * 0.008) * (S.charm === 'feather' ? 1.12 : 1); }, get xpNext() { return 40 + S.level * 35 + Math.max(0, S.level - 7) * 140; },
   };
@@ -112,7 +115,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
     save();
   }
   /** wipes what a boss leaves behind: helpers, darkness, rings of sound */
-  function endBoss() { if (boss) { removeFoe(boss); boss = null; } ui.setBoss(null); dark = 0; G.lenses?.(false); brains.clear(); for (const e of [...foes]) if (e.add) { fx.burst(e.p, 14, '#b58cff', { speed: 4 }); removeFoe(e); } }
+  function endBoss() { if (boss) { if (boss.body.fly && !boss.dead) { boss.dead = true; boss.t = 0; boss.fade = 3; boss.body.play('die', 3.4); } else removeFoe(boss); boss = null; } ui.setBoss(null); dark = 0; G.lenses?.(false); brains.clear(); for (const e of [...foes]) if (e.add) { fx.burst(e.p, 14, '#b58cff', { speed: 4 }); removeFoe(e); } }
   function getItem(id, wait = 0) { if (S.items.includes(id)) return; S.items.push(id); after(wait, () => { ui.toast('New sword: ' + ITEMS[id].name, 'loot'); ui.log('loot', ITEMS[id].name); audio.sfx('levelup', { pitch: 1.2 }); }); save(); }
   function gainMat(k, n = 1) { const first = S.mats[k] === undefined; S.mats[k] = (S.mats[k] || 0) + n; ui.log('loot', (n > 1 ? n + ' x ' : '') + MATS[k].name); if (first && MORE_LANDS) ui.toast(`${MATS[k].name}. A smith could use this`, 'loot'); }
   const slowmo = (k, t) => { slow = k; slowT = t; };
@@ -310,7 +313,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   // ---------- quests, talking, shop ----------
   const OLD = { x: 0, z: 0, title: '', text: '', progress: [] };
   function goal() { // compass, map and quest box all read this one answer
-    if (S.stage >= 5) return story.view(); const q = QUESTS[S.stage], p = S.turnin ? LAYOUT.rowan : LAYOUT[q.at]; OLD.x = p.x; OLD.z = p.z; OLD.title = q.title; OLD.text = S.turnin ? 'Return to Rowan' : q.text; OLD.progress = S.turnin ? [{ label: 'Done', n: q.of, of: q.of }] : q.of ? [{ label: q.label, n: S.count, of: q.of }] : []; return OLD;
+    if (S.stage >= 5) return story.view(); if (REGION.id !== 'meadow') return story.homeward(QUESTS[S.stage]); const q = QUESTS[S.stage], p = S.turnin ? LAYOUT.rowan : LAYOUT[q.at]; OLD.x = p.x; OLD.z = p.z; OLD.title = q.title; OLD.text = S.turnin ? 'Return to Rowan' : q.text; OLD.progress = S.turnin ? [{ label: 'Done', n: q.of, of: q.of }] : q.of ? [{ label: q.label, n: S.count, of: q.of }] : []; return OLD;
   }
   function refreshQuest() { const g = goal(); ui.setQuest({ title: g.title, text: g.text, progress: g.progress }); }
   function questReady() { S.turnin = true; audio.sfx('quest'); ui.banner('Done', 'Return to Rowan'); save(); }
@@ -426,7 +429,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
       if (!e.at) { const show = d < 16 && (e.aggro || d < 8), s = show && project(e.p.x, e.p.y + e.body.height + 0.35, e.p.z); if (show && s.ok) { ui.tag(e.id, { x: s.x, y: s.y, visible: true, text: e.name, sub: 'Lv ' + e.lv, hp: e.hp, max: e.max, kind: 'enemy' }); e.tagged = true; } else if (e.tagged) { ui.untag(e.id); e.tagged = false; } }
     }
     for (const c of camps) if (!c.foe && (c.wait -= dt) < 0 && !(c.behind && S.stage < Q.seals) && dist2d(c.x, c.z, pos.x, pos.z) > 14) spawn(c.kind, c.x, c.z, c.lv, c);
-    if (boss) { ui.setBoss({ name: boss.name, hp: Math.max(0, boss.hp), max: boss.max }); const a = boss.at; if (dist2d(pos.x, pos.z, a.x, a.z) > a.r + 14) { const n = boss.name.split(',')[0]; endBoss(); bossLock = 3; ui.toast(n + (n === 'Vesper' || n === 'Tolla' ? ' drifts off again' : ' went back to sleep'), 'info'); } }
+    if (boss) { ui.setBoss({ name: boss.name, hp: Math.max(0, boss.hp), max: boss.max }); const a = boss.at; if (dist2d(pos.x, pos.z, a.x, a.z) > a.r + 14) { const n = boss.name.split(',')[0]; endBoss(); bossLock = 3; ui.toast(n + (n === 'The Moon Dragon' ? ' flies back up' : n === 'Vesper' || n === 'Tolla' ? ' drifts off again' : ' went back to sleep'), 'info'); } }
     const l = story.lair(); if (S.stage === l.stage && !S.turnin && !boss && bossLock <= 0 && !H.dead && !talking && dist2d(pos.x, pos.z, l.at.x, l.at.z) < 9) callMoon();
   }
 
@@ -464,16 +467,18 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   }
 
   let zone = '';
-  function blips() { const b = []; for (const e of foes) if (!e.dead && dist2d(e.p.x, e.p.z, pos.x, pos.z) < 60) b.push({ x: e.p.x, z: e.p.z, kind: e.at ? 'boss' : 'enemy' }); for (const n of npcs) b.push({ x: n.group.position.x, z: n.group.position.z, kind: 'npc' }); for (const n of story.npcs) b.push({ x: n.group.position.x, z: n.group.position.z, kind: 'npc' }); story.blips(b); for (const p of petals) if (p.g.visible) b.push({ x: p.x, z: p.z, kind: 'loot' }); const g = goal(); b.push({ x: g.x, z: g.z, kind: 'quest' }); return b; }
+  function blips() { const b = []; for (const e of foes) if (!e.dead && dist2d(e.p.x, e.p.z, pos.x, pos.z) < 60) b.push({ x: e.p.x, z: e.p.z, kind: e.at ? 'boss' : 'enemy' }); for (const n of npcs) b.push({ x: n.group.position.x, z: n.group.position.z, kind: 'npc' }); for (const n of story.npcs) b.push({ x: n.group.position.x, z: n.group.position.z, kind: 'npc' }); for (const g of story.signs) b.push({ x: g.x, z: g.z, kind: 'gate' }); story.blips(b); for (const p of petals) if (p.g.visible) b.push({ x: p.x, z: p.z, kind: 'loot' }); const g = goal(); b.push({ x: g.x, z: g.z, kind: 'quest' }); return b; }
   let slowTick = 0, bl = [];
   function updateUi(raw) {
     ui.setHero({ name: TITLE, level: S.level, hp: Math.round(H.hp), maxHp: D.maxHp, mp: Math.floor(H.mp), maxMp: D.maxMp, xp: S.xp, xpNext: D.xpNext, points: S.points, coins: S.coins, hpPots: S.hpPots, mpPots: S.mpPots, twin: S.twin });
     for (const s of SKILLS) if (ready(s)) ui.skillState(s.id, { cdLeft: cds[s.id], cdMax: s.cd, locked: S.level < s.lv, usable: H.mp >= s.mp });
     if ((slowTick -= raw) < 0) { slowTick = 0.12; bl = blips(); refreshQuest(); const me = REGION_INFO[REGION.id]; let z = REGION.id === 'meadow' && Math.hypot(pos.x, pos.z - 12) <= 38 ? ['Larkmoon Village', 'Safe'] : [me.name, me.lv]; for (const [k, n, l] of ZONES[REGION.id]) if (dist2d(pos.x, pos.z, LAYOUT[k].x, LAYOUT[k].z) < (LAYOUT[k].r || 12) + 4) { z = [n, l]; break; } if (z[0] !== zone) { zone = z[0]; ui.setZone(z[0], z[1]); } const h = talking || H.dead || ui.panelOpen ? null : findHot(); const pt = h ? h.text : null; if (pt !== promptOn) { promptOn = pt; ui.setPrompt(pt); } hot = h; }
     ui.minimap(world.minimap, { x: pos.x, z: pos.z, yaw: cam.yaw + Math.PI, heroYaw: H.yaw, blips: bl, night: U.uNight.value });
-    for (const n of npcs) tagNpc(n); for (const n of story.npcs) tagNpc(n);
+    for (const n of npcs) tagNpc(n); for (const n of story.npcs) tagNpc(n); for (const g of story.signs) tagSign(g);
     const g = goal(), gd = dist2d(g.x, g.z, pos.x, pos.z), lens = boss && dark > 0; fx.beacon.visible = lens ? gd > 2.6 : gd > 13 && !boss; if (fx.beacon.visible) fx.beacon.position.set(g.x, heightAt(g.x, g.z), g.z);
   }
+  /** a name that floats over a gate, like the ones over people */
+  function tagSign(g) { const d = dist2d(g.x, g.z, pos.x, pos.z), s = started && d < 44 && d > 3 && !talking && !boss && project(g.x, g.y, g.z); if (s && s.ok) ui.tag(g.id, { x: clamp(s.x, 110, size.w - 110), y: Math.max(s.y, size.w < 700 ? 205 : 60), visible: true, text: g.text, sub: g.sub, kind: 'npc' }); else ui.untag(g.id); }
   function tagNpc(n) { const p = n.group.position, d = dist2d(p.x, p.z, pos.x, pos.z), s = d < 34 && d > 2 && project(p.x, p.y + (n.height || 1.75) + 0.75, p.z), q = QUESTS[S.stage]; if (s && s.ok && !talking) { const m = S.stage >= 5 ? story.mark(n.id) : n.id === 'rowan' && q && (S.turnin || q.type === 'talk') ? '◆' : ''; ui.tag(n.id, { x: s.x, y: s.y, visible: true, text: n.name, sub: m ? n.role + '  ' + m : n.role, kind: 'npc' }); } else ui.untag(n.id); }
 
   // ---------- actions exposed to UI and keys ----------
@@ -492,12 +497,12 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   function applyCfg() { audio.setSound(cfg.sound); audio.setMusic(cfg.music); game.onQuality?.(cfg.quality); }
 
   // ---------- regions ----------
-  function enter(back) { S.region = REGION.id; people(); camps = REGION_CAMPS[REGION.id].map(c => ({ ...c, foe: null, wait: 0 })); story.load(); camps.forEach(c => { if (!(c.behind && S.stage < Q.seals)) spawn(c.kind, c.x, c.z, c.lv, c, false); }); const p = back ? LAYOUT.gate : LAYOUT.spawn; place(p.x, p.z - (back ? 4.5 : 0)); }
-  function place(x, z) { pos.set(x, heightAt(x, z), z); H.vel.set(0, 0, 0); H.yaw = Math.PI; cam.yaw = 0; cam.pitch = 0.21; cam.look.set(pos.x, pos.y + 1.4, pos.z); U.uPlayer.value.copy(pos); hero.group.rotation.y = H.yaw; }
+  function enter(from) { S.region = REGION.id; people(); camps = REGION_CAMPS[REGION.id].map(c => ({ ...c, foe: null, wait: 0 })); story.load(); camps.forEach(c => { if (!(c.behind && S.stage < Q.seals)) spawn(c.kind, c.x, c.z, c.lv, c, false); }); const g = LAYOUT.gates?.[from]?.out, p = g || (from ? LAYOUT.gate : LAYOUT.spawn); place(p.x, p.z - (from && !g ? 4.5 : 0), p.yaw); }
+  function place(x, z, yaw = 0) { pos.set(x, heightAt(x, z), z); H.vel.set(0, 0, 0); H.yaw = Math.PI + yaw; cam.yaw = yaw; cam.pitch = REGION.pitch ?? 0.21; cam.look.set(pos.x, pos.y + 1.4, pos.z); U.uPlayer.value.copy(pos); hero.group.rotation.y = H.yaw; }
   async function travel(id) {
     if (loading || id === REGION.id) return; loading = true; audio.sfx('rift'); ui.setPrompt(null); promptOn = null; hot = null; inp.held = false; H.vel.set(0, 0, 0); H.inv = 2; await ui.fade(REGION_INFO[id].name, REGION_INFO[id].desc);
     for (const t of timers) if (t.keep) t.f(); timers.length = 0; endBoss(); while (foes.length) removeFoe(foes[0]); fx.clear(); story.clear(); H.shield = 0; if (H.echo > 0) { H.echo = 0; ghost.group.visible = false; } fx.beacon.visible = false; bossLock = 2;
-    S.region = id; await world.load(id); enter(true); save(); refreshQuest(); zone = ''; slow = 1; loading = false; game.fresh = 4;
+    const from = REGION.id; S.region = id; await world.load(id); enter(from); save(); refreshQuest(); zone = ''; slow = 1; loading = false; game.fresh = 4;
   }
   const G = { goal, pos, H, D, fx, ui, audio, after, foes, scene, camera, world, pan, hurt, hostile, strikeZone, face, shake, spawn, removeFoe, step, reachable, settle, confine, gainMat, getItem, gainXp, save, refreshQuest, startBoss, travel, get S() { return S; }, get boss() { return boss; }, get time() { return time; },
     skipTo(t) { if (Math.abs(((t - env.clock) % 1 + 1.5) % 1 - 0.5) < 0.02) return; skipTo = t; audio.sfx('skip'); }, dim(k) { dark = k; }, refreshSkills() { ui.setSkills(SKILLS.filter(ready).map(skillView)); }, lenses: null, lensesLit: () => 0, rays() {}, place, endBoss, get dark() { return dark; }, cds };

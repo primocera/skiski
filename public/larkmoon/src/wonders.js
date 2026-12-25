@@ -1,4 +1,4 @@
-// The great ones of Larkmoon Fields that belong to no quest: the Old Cairn by the south road.
+// The great ones of Larkmoon Fields that belong to no quest: the Old Cairn by the south road, and the Moon Dragon in the courtyard of the upside-down castle.
 import * as THREE from 'three';
 import { heightAt, dist2d, U } from './shared.js';
 import { createEnemy } from './creatures.js';
@@ -28,8 +28,26 @@ export function createWonders({ G, piece, spot, ticks, bin, give }) {
       if (armed && d < 6 && !won('cairnboss') && !G.boss && !H.dead && !ui.dialogueOpen) wake();
     });
   }
+  /** A stone with a sleeping moon in it. Asked nicely, it calls the Moon Dragon down; nothing comes by itself. */
+  function moonstone(at) {
+    const x = at.x + at.sx, z = at.z + at.sz, y = heightAt(x, z), ry = Math.atan2(at.px - at.sx, at.pz - at.sz), lift = (px, pz) => heightAt(x + px * Math.cos(ry) + pz * Math.sin(ry), z - px * Math.sin(ry) + pz * Math.cos(ry)) - y; G.world.colliders.push({ x, z, r: 0.95 }); let calling = 0;
+    piece(x, z, k => {
+      k.ball(1.25, '#6f7696', { y: 0.15, sy: 0.42, vary: 0.12 }).ball(0.95, '#8d93ac', { x: 0.25, y: 0.42, sy: 0.4, vary: 0.12 }); k.ball(0.8, '#7d84a4', { y: 1.35, sy: 1.5, sz: 0.62, vary: 0.08 }).ball(0.66, '#9aa1bd', { x: 0.08, y: 2.15, sy: 0.85, sz: 0.6, vary: 0.08 });
+      for (let i = 0; i < 7; i++) { const a = i / 7 * T + 0.4, d = 2.1 + (i % 2) * 0.3, px = Math.cos(a) * d, pz = Math.sin(a) * d; k.ball(0.26 + (i % 3) * 0.06, i & 1 ? '#8d93ac' : '#b9c0dc', { x: px, z: pz, y: lift(px, pz) + 0.08, sy: 0.6, vary: 0.12 }); }
+      for (const [px, pz, s] of [[-0.9, 0.55, 1], [1.05, 0.35, 0.8], [0.75, -0.75, 1.1]]) for (let i = 0; i < 4; i++) k.cyl(0.005, 0.09 * s, 0.75 * s, '#7fa04a', { x: px + Math.cos(i * 1.7) * 0.12, z: pz + Math.sin(i * 1.7) * 0.12, y: 0.5 * s, rz: Math.cos(i * 1.7) * 0.35, rx: Math.sin(i * 1.7) * 0.35 }, 5);
+    }, { ry });
+    const face = piece(x, z, k => { k.ball(0.5, '#ffe2a0', { y: 1.72, z: 0.32, sz: 0.5, glow: 0.75, vary: 0 }, 3); k.ball(0.11, '#f0b978', { x: -0.16, y: 1.86, z: 0.545, sz: 0.3, glow: 0.4, vary: 0 }).ball(0.08, '#f0b978', { x: 0.17, y: 1.62, z: 0.55, sz: 0.3, glow: 0.4, vary: 0 }).ball(0.06, '#f0b978', { x: -0.05, y: 1.5, z: 0.545, sz: 0.3, glow: 0.4, vary: 0 }); for (let i = 0; i < 9; i++) { const a = i / 9 * T; k.ball(0.055, '#cfe0ff', { x: Math.cos(a) * 0.66, y: 1.72 + Math.sin(a) * 0.72, z: 0.4, glow: 0.6, vary: 0 }); } }, { ry, lit: 0.4 }); face.castShadow = false;
+    async function call() {
+      const c = await ui.dialogue({ who: 'Moonstone', role: 'Level 10', lines: [won('moondragon') ? 'The stone is warm. High up, something turns its head and listens.' : 'The stone hums. If you call the moon, the Moon Dragon comes down with it. It is the strongest creature in these lands.'], choices: [{ label: 'Call the moon', id: 'go' }, { label: 'Not yet', id: 'no' }] });
+      if (c !== 'go' || G.boss || H.dead || calling > 0) return; calling = 4; G.skipTo(0.97); audio.sfx('chime', { pitch: 0.6 }); fx.beam(V(x, y, z), 1.1, 22, '#bfd8ff', 3); ui.toast('The moon listens', 'quest');
+      after(2.6, () => { if (!H.dead && !G.boss && dist2d(pos.x, pos.z, at.x, at.z) < 34) G.startBoss('moondragon', { x: at.x, z: at.z, r: 16, still: true, yaw: Math.atan2(pos.x - at.x, pos.z - at.z) }); });
+    }
+    spot({ x, z, r: 3.6, text: 'Call the moon', when: () => !G.boss && calling <= 0, blip: () => !won('moondragon') && !G.boss, act: call });
+    ticks.push(dt => { calling -= dt; const d = dist2d(pos.x, pos.z, x, z); if (d > 60) return; const up = G.boss && G.boss.kind === 'moondragon'; face.lit.value += ((up ? 0.05 : calling > 0 ? 2.2 : 0.45 + U.uNight.value * 0.75 + Math.sin(G.time * 1.6) * 0.12) - face.lit.value) * Math.min(1, dt * 3); if (!up && d < 26 && Math.random() < dt * (calling > 0 ? 40 : 4)) { const a = R(0, T); fx.spark(x + Math.cos(a) * 1.1, y + R(0.4, 2.4), z + Math.sin(a) * 1.1, 0, R(0.4, 1), 0, Math.random() < 0.5 ? '#ffe9b0' : '#a9ccff', 1.5, 1.4, 0.22); } });
+  }
   return {
     meadow(L) { gone = 0; cairn(L.cairn); },
-    killed(e, first) { if (e.kind !== 'cairnboss') return; gone = 75; if (first) after(2.8, () => { give({ charm: 'stone', coins: 120, hp: 2 }); G.save(); }, true); },
+    castle(L) { moonstone(L.moonstone); },
+    killed(e, first) { if (e.kind === 'moondragon') { if (first) after(4.2, () => { give({ charm: 'scale', coins: 200, hp: 2, mp: 2 }); G.save(); }, true); return; } if (e.kind !== 'cairnboss') return; gone = 75; if (first) after(2.8, () => { give({ charm: 'stone', coins: 120, hp: 2 }); G.save(); }, true); },
   };
 }

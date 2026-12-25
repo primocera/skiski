@@ -128,7 +128,7 @@ export function creatureMat(o = {}) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vFx=aFx; vObj=position; ${o.vertex || ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vFx; varying vec3 vObj; uniform float uFlash,uIce,uMoon,uDis,uGlow,uRimK,uH,uNight,uTime; uniform vec3 uWeapon,uRim; float cEdge; ${NOISE}`)
+      varying vec2 vFx; varying vec3 vObj; uniform float uFlash,uIce,uMoon,uDis,uGlow,uRimK,uH,uNight,uTime; uniform vec3 uWeapon,uRim; float cEdge; ${o.fhead || ''} ${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       cEdge=0.;
       if(uDis>.001){float n=cNoise(vObj*7./uH)*.7+cNoise(vObj*19./uH)*.3; float k=n-uDis*1.05+.02; if(k<0.)discard; cEdge=1.-smoothstep(0.,.09,k);}

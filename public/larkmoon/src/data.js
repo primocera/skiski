@@ -38,6 +38,7 @@ export const CHARMS = {
   core:    { name: 'Golden core', desc: 'Heals you slowly, even in a fight.', color: '#ffcf4a', where: "Tilda's golden apples" },
   tusk:    { name: 'Tusk ring', desc: 'Your sword hits 12% harder.', color: '#f1e6cf', where: 'Old Bristle' },
   stone:   { name: 'Balanced stone', desc: 'The first hit of every fight does nothing.', color: '#c6b8e8', where: 'The Great Cairnling' },
+  scale:   { name: 'Moon scale', desc: 'Your sword hits 20% harder at night.', color: '#8fb8ff', where: 'The Moon Dragon' },
   crown:   { name: 'Reed crown', desc: 'Skills are 20% stronger.', color: '#7dd8a0', where: 'The Reed King' },
   feather: { name: 'Lark feather', desc: 'You run 12% faster.', color: '#8fd8ff', where: "Win Pip's race" },
   coin:    { name: 'Old moon coin', desc: '10% more critical hits.', color: '#c9b8ff', where: 'Find all six tablets' },
@@ -56,6 +57,7 @@ export const FOES = {
   sentinel: { name: 'Sentinel',    hp: 300, atk: 27, speed: 1.9, aggro: 11, reach: 4.2, wind: 1.1, rest: 1.9, xp: 110, coins: 14, mat: 'rune', die: '#d0b0ff', armor: 1, note: 'Nothing makes it flinch. Hit it after the big slam.' },
   mothling: { name: 'Mothling',    hp: 76,  atk: 13, speed: 3.8, aggro: 15, reach: 7,   wind: 0.85, rest: 1.5, xp: 44, coins: 6, mat: 'dust', die: '#ffc8f0', note: 'It dives in a line and leaves sleepy dust behind.' },
   cairnling: { name: 'Cairnling',  hp: 120, atk: 14, speed: 2.4, aggro: 12, reach: 2.6, wind: 0.85, rest: 1.6, xp: 30, coins: 4, die: '#cfc6e0', note: 'It falls on you on purpose. Step aside, then hit it.' },
+  moondragon: { name: 'The Moon Dragon', hp: 7400, tough: 0.7, atk: 48, speed: 2.6, aggro: 60, reach: 7, wind: 1, rest: 1.2, xp: 640, coins: 70, big: 2, lv: 10, die: '#bcd4ff', note: 'After a chain it needs to breathe, and the moon goes dim. Then.' },
   cairnboss: { name: 'The Great Cairnling', hp: 3300, tough: 0.6, atk: 35, speed: 2.5, aggro: 60, reach: 6, wind: 1, rest: 1.2, xp: 380, coins: 45, big: 2, lv: 8, die: '#ffb45a', note: 'When it has fallen over, the stones lie still. Hit them.' },
   bristle:  { name: 'Old Bristle', hp: 3400, atk: 34, speed: 3.6, aggro: 60, reach: 9, wind: 0.9, rest: 1.4, xp: 420, coins: 40, big: 1, lv: 8, scale: 1.9, die: '#e8f0c0', note: 'Let him run into something hard.' },
   king:     { name: 'The Reed King', hp: 5200, atk: 38, speed: 3, aggro: 60, reach: 12, wind: 0.9, rest: 1.2, xp: 520, coins: 50, big: 1, lv: 10, scale: 2.3, die: '#ffd86a', note: 'Three jumps, then he is out of breath.' },
@@ -69,6 +71,16 @@ export const CAMPS = [
   ...[[50, 60], [60, 58], [66, 68], [56, 74], [46, 72]].map(([x, z]) => ({ kind: 'boar', x, z, lv: 5 })),
 ];
 export const REGION_CAMPS = { meadow: CAMPS,
+  toad: [
+    ...[[-36, -10], [-44, -8], [-40, -20], [-48, -18], [-34, -20]].map(([x, z]) => ({ kind: 'shroom', x, z, lv: 6 })),
+    ...[[28, 36], [36, 28], [42, 36], [-34, 38]].map(([x, z]) => ({ kind: 'croaker', x, z, lv: 6 })),
+    ...[[30, -22], [38, -28], [36, -16]].map(([x, z]) => ({ kind: 'wisp', x, z, lv: 7 })),
+  ],
+  hang: [
+    ...[[-30, 12], [-38, 18], [-34, 6]].map(([x, z]) => ({ kind: 'fox', x, z, lv: 7 })),
+    ...[[30, 12], [36, 4], [40, 14]].map(([x, z]) => ({ kind: 'mothling', x, z, lv: 8 })),
+    ...[[-13, 2], [14, -2]].map(([x, z]) => ({ kind: 'sentinel', x, z, lv: 8 })),
+  ],
   mere: [
     ...[[-56, 42], [-70, 28], [-78, 12], [-70, -4], [-84, -14], [-52, 34]].map(([x, z]) => ({ kind: 'croaker', x, z, lv: 8 })),
     ...[[64, 18], [74, 4], [78, 18], [66, -4], [84, 10]].map(([x, z]) => ({ kind: 'pincer', x, z, lv: 9 })),

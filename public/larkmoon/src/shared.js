@@ -15,7 +15,7 @@ export function mulberry(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-// One switch for Mirrormere and Silverpine Heights. Off: the story ends after Mosshorn and nothing in the Fields points there. (Tests turn it on with window.MORE_LANDS.)
+// One switch for Mirrormere and Silverpine Heights. Off: the moon gate leads to the Toadstool Wood and the upside-down castle instead. (Tests turn it on with window.MORE_LANDS.)
 export const MORE_LANDS = globalThis.MORE_LANDS ?? false;
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -63,6 +63,7 @@ const MEADOW = {
   cairn:    { x: 18, z: 81, r: 8 },      // the Great Cairnling, asleep beside the south road
   bristle:  { x: 76, z: 40, r: 7 },      // Old Bristle's wallow
 };
+if (!MORE_LANDS) { MEADOW.gate = { x: -4.8, z: 17, r: 3, ry: 0.35 }; MEADOW.gates = { toad: { ...MEADOW.gate, out: { x: -3, z: 21.8 } } }; } // the moon gate stands in the village, in sight of the starting place
 const MEADOW_PATHS = [
   [[4, 122], [2, 70], [-3, 46], [0, 30], [1, 14], [-2, -4], [3, -24], [-3, -46], [0, -68], [0, -84]],
   [[1, 12], [-12, 5], [-24, -6], [-37, -14]],

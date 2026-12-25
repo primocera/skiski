@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { heightAt, pathDist, LAYOUT as L, REGION, QUALITY, U, mulberry, dist2d, POND_Y, MORE_LANDS } from '../shared.js';
+import { heightAt, pathDist, LAYOUT as L, REGION, QUALITY, U, mulberry, dist2d, POND_Y } from '../shared.js';
 import { Kit, NIGHT_GLSL, baseUniforms, lin } from './util.js';
 import { shadeSpot } from './ground.js';
 
@@ -151,7 +151,7 @@ export function createProps(scene, colliders) {
   colliders.pond = { x: P.x, z: P.z, r: P.r - 1.2 }; colliders.push(colliders.pond);
   k.push(4.3, ground(4.3, 9.6), 9.6, -0.3); k.cyl(0.08, 0.1, 2.2, W.dark, { y: 1 }, 6).box(1.25, 0.32, 0.08, W.wood, { x: 0.3, y: 1.8, z: 0.08, ry: 0.35 }).box(1.15, 0.3, 0.08, W.wood, { x: -0.3, y: 1.4, z: 0.08, ry: -0.4 }).pop();
 
-  if (MORE_LANDS) moonGate(k, L.gate.x, L.gate.z, 0.06, colliders);
+  moonGate(k, L.gate.x, L.gate.z, L.gate.ry ?? 0.06, colliders);
   const mat = propMaterial();
   for (const g of cells(k.build(), 58)) { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m); }
   const s = new THREE.Mesh(sail.geo, mat); s.position.set(sail.x, sail.y, sail.z); s.rotation.y = sail.ry; s.castShadow = true; scene.add(s);

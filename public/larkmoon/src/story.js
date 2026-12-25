@@ -109,9 +109,22 @@ export function createStory(G) {
     ticks.push(dt => { const o = S().stage >= Q.maren ? 1 : S().stage === 5 ? 0.25 : 0; p.k.value = damp(p.k.value, G.camera.position.z > g.z - 1.5 ? 0 : o * (0.55 + 0.25 * U.uNight.value), 4, dt); /* never between the eye and the hero */ p.visible = p.k.value > 0.01; lit.lit.value = p.k.value * 1.4; if (o && dist2d(g.x, g.z, pos.x, pos.z) < 40 && Math.random() < dt * 8 * o) { const a = R(0, T); fx.spark(g.x + Math.cos(a) * 2, y + 3.1 + Math.sin(a) * 2.4, g.z + R(0.4), -Math.cos(a) * 1.2, -Math.sin(a) * 1.2, R(0.4), '#8fe8ff', 1.5, 1.2, 0.26); } });
   }
 
+  /** the gates that are always open: one step in, and you are on the other side */
+  const signs = [];
+  function moonGates() { for (const to in L.gates) {
+    const g = L.gates[to], ry = g.ry || 0, y = heightAt(g.x, g.z), nx = Math.sin(ry), nz = Math.cos(ry), info = REGION_INFO[to], p = glow('portal', new THREE.CircleGeometry(2.05, 40), g.x, y + 3.1, g.z, '#6fd8ff', 0); p.scale.y = 1.25; p.rotation.y = ry; p.material.side = THREE.DoubleSide;
+    signs.push({ id: 'gate-' + to, x: g.x, y: y + 7.1, z: g.z, text: info.name, sub: info.lv }); spot({ x: g.x, z: g.z, r: 3.6, text: 'Go to ' + info.name.replace(/^The/, 'the'), when: () => !G.boss, act() { G.travel(to); } });
+    const side = v => (v.x - g.x) * nx + (v.z - g.z) * nz > 0; ticks.push(dt => { const d = dist2d(g.x, g.z, pos.x, pos.z), hide = d < 9 && side(G.camera.position) !== side(pos); p.k.value = damp(p.k.value, hide ? 0 : 0.75 + 0.2 * U.uNight.value, 5, dt); p.visible = p.k.value > 0.01; if (d < 40 && Math.random() < dt * 10) { const a = R(0, T), q = Math.cos(a) * 2; fx.spark(g.x + q * nz, y + 3.1 + Math.sin(a) * 2.4, g.z - q * nx, 0, R(0.3, 1), 0, '#8fe8ff', 1.5, 1.2, 0.26); } });
+  } }
+  const WAY = { meadow: ['toad', 'hang'], toad: ['meadow', 'hang'], hang: ['toad'] }, nextGate = r => L.gates ? L.gates[r] || L.gates[id === 'meadow' ? 'toad' : WAY[id][0]] : L.gate;
+  /** the first chapter, seen from another land */
+  function homeward(w) { out.title = w.title; out.progress = []; out.region = 'meadow'; return set(nextGate('meadow'), 'Take the moon gate back to Larkmoon Fields'); }
+
   const wonders = createWonders({ G, piece, spot, ticks, bin: mats, give });
   // ---------- the regions ----------
   const build = {
+    toad() { fire(L.fire.x, L.fire.z); },
+    hang() { fire(L.fire.x, L.fire.z); wonders.castle(L); },
     meadow() {
       for (const c of MEADOW_CHESTS) chest(c); if (MORE_LANDS) for (const t of ['t1', 't2']) tablet({ id: t, ...TABLETS[t] });
       wonders.meadow(L); challenge('bristle', L.bristle, 'Challenge Old Bristle', 11); // his wallow
@@ -289,7 +302,7 @@ export function createStory(G) {
       if (tr === 'tablets') { const t = near(id === 'meadow' ? [{ id: 't1', ...TABLETS.t1 }, { id: 't2', ...TABLETS.t2 }] : L.tablets, o => !s.tablets.includes(o.id)); if (t) return set(t, 'Read the blue stone. Two stand in each land'); const w = !s.tablets.includes('t1') || !s.tablets.includes('t2') ? 'meadow' : !s.tablets.includes('t3') || !s.tablets.includes('t4') ? 'mere' : 'heights'; return travelOr(w); }
       return set(L[d.at], d.text);
     }
-    const w = q(); if (!w) { out.title = 'Free roam'; if (!MORE_LANDS) { const k = Object.keys(SIDE).find(k => !side(k).done), n = k && SIDE[k].who; return !k ? set(L.arena, 'Mosshorn waits in the stone ring') : set(L[n], side(k).on ? 'Someone still needs a hand. Open the journal' : PEOPLE[n].name + ' has something for you'); } const open = Object.keys(SIDE).find(k => side(k).on || !side(k).done); return id === 'meadow' ? set(L.arena, open ? 'Someone still needs a hand. Open the journal' : 'Everything is done. Wake Mosshorn, Tolla or Vesper for a rematch') : set(id === 'mere' ? L.shrine : L.arena, id === 'mere' ? 'Tolla dozes on the shrine island' : 'Vesper dances over the observatory'); }
+    const w = q(); if (!w) { out.title = 'Free roam'; if (!MORE_LANDS) { if (id === 'toad') return set(L.up, 'The gate behind the pink house leads to the upside-down castle'); if (id === 'hang') return set({ x: L.moonstone.x + L.moonstone.sx, z: L.moonstone.z + L.moonstone.sz }, s.kills.moondragon ? 'The Moon Dragon will come again if you call' : 'Call the moon in the courtyard'); if (!s.kills.moondragon) return set(L.gate, 'The moon gate in the village is open. Step in'); const k = Object.keys(SIDE).find(k => !side(k).done), n = k && SIDE[k].who; return !k ? set(L.arena, 'Mosshorn waits in the stone ring') : set(L[n], side(k).on ? 'Someone still needs a hand. Open the journal' : PEOPLE[n].name + ' has something for you'); } const open = Object.keys(SIDE).find(k => side(k).on || !side(k).done); return id === 'meadow' ? set(L.arena, open ? 'Someone still needs a hand. Open the journal' : 'Everything is done. Wake Mosshorn, Tolla or Vesper for a rematch') : set(id === 'mere' ? L.shrine : L.arena, id === 'mere' ? 'Tolla dozes on the shrine island' : 'Vesper dances over the observatory'); }
     out.title = w.title; if (w.of) out.progress = [{ label: w.label, n: s.turnin ? w.of : s.count, of: w.of }];
     if (w.region !== id) return travelOr(w.region); if (s.turnin) return set(LN(w.to, id), 'Go back to ' + PEOPLE[w.to].name);
     if (w.night && !night() && w.type !== 'boss') return set(L.fire, NIGHT);
@@ -305,13 +318,13 @@ export function createStory(G) {
       case 'boss': { const l = live.lens && live.lens(); return l ? set(l, 'Stand by the lens until it wakes') : set(L[w.at], w.text); }
     } return set(L[w.at] || L.gate, w.text);
   }
-  function LN(n, r) { if (r !== id) return LAYOUT.gate; for (const o of npcs) if (o.id === n) return o.group.position; return n === 'rowan' || n === 'tilda' ? LAYOUT[n] : L[n] || LAYOUT.gate; }
-  function travelOr(r, p, t) { out.region = r; return r === id ? set(p, t) : set(LAYOUT.gate, `Take the moon gate to ${REGION_INFO[r].name}`); }
+  function LN(n, r) { if (r !== id) return nextGate(r); for (const o of npcs) if (o.id === n) return o.group.position; return n === 'rowan' || n === 'tilda' ? LAYOUT[n] : L[n] || LAYOUT.gate; }
+  function travelOr(r, p, t) { out.region = r; if (r === id) return set(p, t); const g = nextGate(r), h = L.gates && !L.gates[r] ? 'toad' : r; return set(g, `Take the moon gate to ${REGION_INFO[h].name.replace(/^The/, 'the')}`); }
 
   // ---------- life cycle ----------
-  function clear() { for (const n of npcs) { ui.untag(n.id); n.dispose(); } npcs.length = spots.length = ticks.length = 0; for (const m of mats) m.dispose(); mats.length = 0; live = {}; run = null; }
+  function clear() { for (const g of signs) ui.untag(g.id); signs.length = 0; for (const n of npcs) { ui.untag(n.id); n.dispose(); } npcs.length = spots.length = ticks.length = 0; for (const m of mats) m.dispose(); mats.length = 0; live = {}; run = null; }
   function sync() {} // everything reads the save every frame, so there is nothing to push
-  function load() { clear(); id = REGION.id; L = LAYOUT; grp = new THREE.Group(); G.world.root.add(grp); if (MORE_LANDS) gate(); build[id](); for (const t of ticks) t(0.016); }
+  function load() { clear(); id = REGION.id; L = LAYOUT; grp = new THREE.Group(); G.world.root.add(grp); if (L.gates) moonGates(); else if (MORE_LANDS) gate(); build[id](); for (const t of ticks) t(0.016); }
   function blocked(x, z) {
     const s = S().stage; if (id === 'mere') return s < Q.tolla && (dist2d(x, z, L.shrine.x, L.shrine.z) < 23 || (Math.abs(x) < 6 && z < 39.5 && z > 0));
     if (id === 'heights') { if (s < Q.seals && z < L.door.z + 0.6 && Math.abs(x) < 62) return true; return s < Q.vesper && ((Math.abs(x) < 9 && z < L.stair.z + 2) || dist2d(x, z, L.arena.x, L.arena.z) < 20); } return false;
@@ -319,16 +332,17 @@ export function createStory(G) {
   function hot() { let b = null, bd = 1e9; for (const s of spots) { const d = dist2d(pos.x, pos.z, s.x, s.z); if (d < s.r && d < bd && (!s.when || s.when())) { b = s; bd = d; } } return b ? { text: typeof b.text === 'function' ? b.text() : b.text, act: b.act } : null; }
   function blips(b) { for (const s of spots) if (s.blip && (s.blip === 1 ? s.when() : s.blip()) && dist2d(s.x, s.z, pos.x, pos.z) < 45) b.push({ x: s.x, z: s.z, kind: 'loot' }); if (live.fliesOn?.()) for (const o of live.flies) if (o.wait <= 0) b.push({ x: o.x, z: o.z, kind: 'loot' }); }
   /** boss doors: which boss sleeps here and when it wakes by itself */
-  const lair = () => id === 'mere' ? { kind: 'tolla', stage: Q.tolla, at: L.shrine, text: 'Wake Tolla' } : id === 'heights' ? { kind: 'vesper', stage: Q.vesper, at: L.arena, text: 'Call Vesper' } : { kind: 'mosshorn', stage: 4, at: L.arena, text: 'Wake Mosshorn' };
+  const lair = () => id === 'toad' || id === 'hang' ? { stage: 1e9, at: { x: 1e6, z: 0 } } : id === 'mere' ? { kind: 'tolla', stage: Q.tolla, at: L.shrine, text: 'Wake Tolla' } : id === 'heights' ? { kind: 'vesper', stage: Q.vesper, at: L.arena, text: 'Call Vesper' } : { kind: 'mosshorn', stage: 4, at: L.arena, text: 'Wake Mosshorn' };
   function killed(e) {
     const s = S(), w = q(); s.kills[e.kind] = (s.kills[e.kind] || 0) + 1; if (w && w.type === 'plates' && e.kind === 'pincer' && s.region === 'mere' && !s.turnin) count();
-    wonders.killed(e, s.kills[e.kind] === 1); for (const k of ['bristle', 'king']) if (e.kind === k) sideCount(k); const m = e.f.mat; if (m && (e.kind === 'pincer' || Math.random() < 0.62)) G.gainMat(m, e.moon && Math.random() < 0.5 ? 2 : 1); if (e.kind === 'bristle' && MORE_LANDS) G.gainMat('plate', 3); if (e.kind === 'king') G.gainMat('reed', 6);
+    wonders.killed(e, s.kills[e.kind] === 1); for (const k of ['bristle', 'king']) if (e.kind === k) sideCount(k); const m = MORE_LANDS && e.f.mat; if (m && (e.kind === 'pincer' || Math.random() < 0.62)) G.gainMat(m, e.moon && Math.random() < 0.5 ? 2 : 1); if (e.kind === 'bristle' && MORE_LANDS) G.gainMat('plate', 3); if (e.kind === 'king') G.gainMat('reed', 6);
   }
   return {
-    load, clear, npcs, talk, mark, view, blocked, hot, blips, lair, killed, count, side, get id() { return id; }, live: () => live, lands,
+    load, clear, npcs, signs, homeward, talk, mark, view, blocked, hot, blips, lair, killed, count, side, get id() { return id; }, live: () => live, lands,
     update(dt) { time += dt; for (const t of ticks) t(dt); for (const n of npcs) if (n.kind !== 'pip' || id !== 'mere') n.update(dt, pos); },
     journal() {
       const s = S(), v = { ...(s.stage < 5 ? G.goal() : view()) }, w = q(), list = []; list.push({ id: 'main', title: w ? w.title : MORE_LANDS ? 'The moon is whole' : 'Free roam', text: s.track === 'main' || !s.track ? v.text : w ? (w.region && w.region !== id ? 'In ' + REGION_INFO[w.region].name : w.text || w.title) : 'The main story is finished', kind: 'Main', on: !s.track || s.track === 'main', n: s.turnin ? w?.of : s.count, of: w?.of });
+      if (!MORE_LANDS) for (const r of ['toad', 'hang']) list.push({ id: 'way-' + r, title: REGION_INFO[r].name, text: r === 'toad' ? 'Through the moon gate in the village, by the fruit cart' : 'Through the gate behind the pink house in the Toadstool Wood', kind: REGION_INFO[r].lv, on: false, can: false, n: 0, of: 0 });
       for (const k in SIDE) { const d = SIDE[k], x = side(k); if (s.stage < d.from) continue; list.push({ id: k, title: d.title, text: x.done ? 'Finished' : x.ready ? 'Go back to ' + PEOPLE[d.who].name : x.on ? d.text : `${PEOPLE[d.who].name} has something for you`, kind: x.done ? 'Done' : x.on ? 'Side' : 'New', on: s.track === k, can: !!x.on, n: x.n, of: x.on ? d.of : 0 }); }
       const sides = Object.keys(SIDE).filter(k => side(k).done).length, all = (a, b) => new Set([...a, ...b]).size, of = (n, have, list) => [n, have.length, all(have, list)]; // things from elsewhere still count
       const kinds = Object.keys(FOES).filter(k => FIND.foes.includes(k) || s.kills[k]);

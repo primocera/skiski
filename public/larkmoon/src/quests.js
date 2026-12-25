@@ -8,6 +8,8 @@ export const PEOPLE = {
 };
 export const REGION_INFO = {
   meadow: { name: 'Larkmoon Fields', lv: 'Lv 1-7', desc: 'Home. Rowan, Tilda and the stone ring.' },
+  toad: { name: 'The Toadstool Wood', lv: 'Lv 6-8', desc: 'A village in mushrooms as tall as mills.' },
+  hang: { name: 'The Upside-down Castle', lv: 'Lv 7-10', desc: 'It hangs head down over a lake. Nobody knows why.' },
   mere: { name: 'Mirrormere', lv: 'Lv 8-11', desc: 'A lake with a sunken shrine in the middle.' },
   heights: { name: 'Silverpine Heights', lv: 'Lv 12-16', desc: 'A high valley, close to the stars.' },
 };
@@ -111,12 +113,12 @@ export const FIND = { items: Object.keys(ITEMS), charms: Object.keys(CHARMS), ch
 if (!MORE_LANDS) {
   for (const k in SIDE) if (SIDE[k].region !== 'meadow') delete SIDE[k];
   delete CHESTS.c2.mats; CHESTS.c2.hp = 2; CHATTER.rowan = () => [ROWAN[4].lines[1], 'And if you pass the old cairn by the south road, walk softly. Or bring potions.'];
-  Object.assign(FIND, { items: FIND.items.filter(k => !ITEMS[k].where), charms: ['core', 'tusk', 'stone'], chests: MEADOW_CHESTS.map(c => c.id), tablets: 0,
-    foes: FIND.foes.filter(k => REGION_CAMPS.meadow.some(c => c.kind === k) || ['mosshorn', 'bristle', 'cairnling', 'cairnboss'].includes(k)) });
+  Object.assign(FIND, { items: FIND.items.filter(k => !ITEMS[k].where), charms: ['core', 'tusk', 'stone', 'scale'], chests: MEADOW_CHESTS.map(c => c.id), tablets: 0,
+    foes: FIND.foes.filter(k => ['meadow', 'toad', 'hang'].some(r => REGION_CAMPS[r].some(c => c.kind === k)) || ['mosshorn', 'bristle', 'cairnling', 'cairnboss', 'moondragon'].includes(k)) });
 }
 /** a save that went on into the other lands comes home; what it had found stays, and its place in the story is kept for later */
 export function settleSave(s) {
   if (MORE_LANDS) { if (s.far) { Object.assign(s, s.far); delete s.far; } return s; }
-  if (s.stage > 5 || (s.region && s.region !== 'meadow')) { s.far ??= { stage: s.stage, quest: s.quest, count: s.count, turnin: s.turnin, qd: s.qd || {} }; s.stage = Math.min(5, s.stage); s.count = 0; s.turnin = false; s.qd = {}; }
-  s.region = 'meadow'; if (!SIDE[s.track]) s.track = 'main'; return s;
+  if (s.stage > 5 || s.region === 'mere' || s.region === 'heights') { s.far ??= { stage: s.stage, quest: s.quest, count: s.count, turnin: s.turnin, qd: s.qd || {} }; s.stage = Math.min(5, s.stage); s.count = 0; s.turnin = false; s.qd = {}; }
+  if (!['toad', 'hang'].includes(s.region)) s.region = 'meadow'; if (!SIDE[s.track]) s.track = 'main'; return s;
 }

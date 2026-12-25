@@ -110,7 +110,7 @@ export function placeTrees(colliders) { // positions first: the ground, grass an
 }
 function shadeTrees(list, colliders) {
   for (const t of list) {
-    if (t.kind === 'far' || t.far) continue; const bush = t.kind === 'bush';
+    if (t.kind === 'far' || t.far || t.y !== undefined) continue; const bush = t.kind === 'bush';
     colliders.push({ x: t.x, z: t.z, r: (bush ? 0.8 : t.kind === 'birch' ? 0.42 : 0.62) * t.s, soft: true }); shadeSpot(t.x, t.z, (bush ? 2 : t.kind === 'pine' ? 3.6 : 5) * t.s, 0.55);
   }
   return list;
@@ -162,7 +162,7 @@ export function createTrees(scene, list) {
     const kind = l[0].kind, src = geos[kind] ||= make[kind](), g = new THREE.BufferGeometry(); for (const a in src.attributes) g.setAttribute(a, src.attributes[a]);
     g.boundingSphere = src.boundingSphere; g.boundingBox = src.boundingBox;
     const D = new Float32Array(l.length * 3), N = new Float32Array(l.length * 3), m = new THREE.InstancedMesh(g, mat, l.length);
-    l.forEach((t, i) => { lin(t.day).toArray(D, i * 3); lin(t.night).toArray(N, i * 3); m.setMatrixAt(i, m4.compose(V(t.x, heightAt(t.x, t.z) - 0.1, t.z), Q.setFromEuler(e.set(0, t.ry, 0)), V(t.s, t.s, t.s))); });
+    l.forEach((t, i) => { lin(t.day).toArray(D, i * 3); lin(t.night).toArray(N, i * 3); m.setMatrixAt(i, m4.compose(V(t.x, t.y ?? heightAt(t.x, t.z) - 0.1, t.z), Q.setFromEuler(e.set(t.flip || 0, t.ry, 0)), V(t.s, t.s, t.s))); });
     g.setAttribute('iDay', new THREE.InstancedBufferAttribute(D, 3)); g.setAttribute('iNight', new THREE.InstancedBufferAttribute(N, 3));
     m.computeBoundingSphere(); const far = kind === 'far' || kind === 'pinefar'; m.castShadow = !far; m.receiveShadow = !far; scene.add(m);
   }

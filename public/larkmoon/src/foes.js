@@ -101,7 +101,55 @@ export function createBrains(G) {
     if (e.dead || (q.back && dist2d(q.x, q.z, e.p.x, e.p.z) < 1.9)) { q.m.visible = false; rolls.splice(i, 1); if (!e.dead) { audio.sfx('clack', { pitch: 0.7, pan: pan(e.p) }); if (!rolls.some(o => o.e === e)) { e.body.play('catch', 0.5); e.state = 'act'; e.t = 0.7; } } } } }
   const dustLine = (x, z, a, from, to, n) => { for (let i = 0; i < n; i++) { const k = from + (to - from) * i / (n - 1), px = x + Math.sin(a) * k, pz = z + Math.cos(a) * k, y = heightAt(px, pz); for (const s of [-1, 1]) fx.burst(V(px + Math.cos(a) * s * 1.3, y + 0.25, pz - Math.sin(a) * s * 1.3), 5, '#d8cdb8', { speed: 5, up: 3, gain: 0.75, size: 0.75, life: 0.9 }); } };
 
+  // ---------- the Moon Dragon: a beam of moonlight from its mouth, and little moons that fall out of the sky ----------
+  let ray = null, moons = null; const falling = [], M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), E4 = new THREE.Euler(), MAXM = 14;
+  function skyLight() { // made the first time the dragon comes, kept afterwards: one beam and one batch of crescents
+    if (ray) return; const g = new THREE.CylinderGeometry(1, 0.4, 1, 20, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
+    ray = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.FrontSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uK: { value: 0 }, uT: U.uTime },
+      vertexShader: 'varying vec2 vUv; varying float vF; void main(){ vUv=uv; vec4 m=modelViewMatrix*vec4(position,1.); vF=abs(dot(normalize(normalMatrix*vec3(normal.xy,0.)),normalize(-m.xyz))); gl_Position=projectionMatrix*m; }',
+      fragmentShader: 'uniform float uK,uT; varying vec2 vUv; varying float vF; void main(){ float z=1.-vUv.y, w=.75+.25*sin(z*26.-uT*34.+sin(vUv.x*12.5664+uT*5.)*1.4); float core=smoothstep(.5,.95,vF); vec3 c=mix(vec3(.24,.5,1.),vec3(1.,.97,.86),core)*(pow(vF,1.6)*w*2.2+core*1.5)*uK*smoothstep(0.,.05,vUv.y)*smoothstep(1.,.7,vUv.y); gl_FragColor=vec4(c,min(.6,max(c.r,c.b)*.55)); }' }));
+    ray.frustumCulled = false; ray.renderOrder = 5; ray.visible = false; ray.k = 0; G.scene.add(ray);
+    const h = new THREE.Shape(); h.absarc(0, 0, 1, 0.75, T - 0.75, false); h.absarc(0.52, 0, 0.72, T - 1.25, 1.25, true); const cg = new THREE.ExtrudeGeometry(h, { depth: 0.16, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.06, bevelSegments: 1, curveSegments: 10 }).translate(0, 0, -0.08);
+    moons = new THREE.InstancedMesh(cg, new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe6a4').multiplyScalar(1.7) }), MAXM); moons.frustumCulled = false; moons.count = 0; G.scene.add(moons);
+  }
+  function fallMoon(e, x, z, t, r = 2.1) { if (falling.length < MAXM) falling.push({ x, z, t: 0, d: t, r, s: R(0, T) }); strikeZone(x, z, r, t, e.atk * 0.7, '#9fc4ff', e, () => { const y = heightAt(x, z); fx.burst(V(x, y + 0.5, z), 12, '#fff1c0', { speed: 6, up: 4, shape: 1, size: 0.4 }); fx.decal(x, z, r * 1.4, 0, '#fff1c0', 0.4); audio.sfx('chime', { vol: 0.5, pitch: R(0.8, 1.3), pan: pan({ x, z }) }); }); }
+  function breathe(e, yaw, len, d, turn = 0) { ray.e = e; ray.a = yaw; ray.len = len; ray.t = 0; ray.d = d; ray.turn = turn; }
+  function updateSky(dt) {
+    if (!ray) return; const e = ray.e; ray.t += dt; const on = e && !e.dead && ray.t < ray.d; ray.k = damp(ray.k, on ? 1 : 0, on ? 16 : 11, dt); ray.visible = ray.k > 0.02; if (!on) { ray.e = null; ray.t = 9; }
+    if (on) { // from the open mouth to the end of the lane
+      const a = ray.a + ray.turn * (ray.t / ray.d - 0.5), p = ray.position, tip = V(0, -0.1, 1.05); e.body.group.updateMatrixWorld(true); e.body.bones.head.localToWorld(tip); p.copy(tip); const x = e.p.x + Math.sin(a) * ray.len, z = e.p.z + Math.cos(a) * ray.len, y = heightAt(x, z) + 0.3; ray.lookAt(x, y, z); ray.scale.set(1.15, 1.15, p.distanceTo(V(x, y, z)));
+      if (Math.random() < dt * 40) { const k = R(4, ray.len), sx = e.p.x + Math.sin(a) * k, sz = e.p.z + Math.cos(a) * k; fx.spark(sx + R(0.8), heightAt(sx, sz) + R(0.2, 1), sz + R(0.8), R(2), R(1, 4), R(2), Math.random() < 0.5 ? '#bfe0ff' : '#fff1c0', 1.6, 0.6, 0.4, 0.2, { shape: 1 }); }
+    } ray.material.uniforms.uK.value = ray.k;
+    let n = 0; for (let i = falling.length - 1; i >= 0; i--) { const q = falling[i]; q.t += dt; if (q.t >= q.d) { falling.splice(i, 1); continue; } const k = q.t / q.d, s = q.r * 0.5; M4.compose(V(q.x, heightAt(q.x, q.z) + 0.7 + (1 - k * k) * 17, q.z), Q4.setFromEuler(E4.set(0.3, q.s + q.t * 5, 0.5)), V(s, s, s)); moons.setMatrixAt(n++, M4); }
+    moons.count = n; moons.visible = n > 0; if (n) moons.instanceMatrix.needsUpdate = true;
+  }
+
   const boss = {
+    /** Moves come in chains with a warning before each; after a chain it is out of breath and the moon goes dim: that is the moment to hit. */
+    moondragon(e, d, dt) {
+      const f = e.f, rage = e.phase > 0, col = '#9fc4ff', live = () => !e.dead && G.boss === e; skyLight();
+      const act = (n, dur, t) => { e.state = 'act'; e.t = t; e.body.play(n, dur); }; if (e.state === 'intro') { if (e.t < 0) { e.immune = false; e.state = 'chase'; e.t = 0.8; e.chain = 2; } return 0; }
+      if (e.open > 0) { e.open -= dt; if (Math.random() < dt * 14) { const a = G.time * 5; fx.spark(e.p.x + Math.cos(a) * 1.4, e.p.y + 6.6, e.p.z + Math.sin(a) * 1.4, 0, 0, 0, '#ffe27a', 2, 0.5, 0.5, 0.2, { shape: 1 }); } }
+      if (e.state === 'act') { if (e.hop) { const q = e.hop; q.t += dt; const k = clamp(q.t / q.d), s = k * k * (3 - 2 * k); e.p.x = q.x0 + (q.x - q.x0) * s; e.p.z = q.z0 + (q.z - q.z0) * s; e.move = 0; } if (e.dir !== undefined) e.yaw += angleDelta(e.yaw, e.dir) * Math.min(1, dt * 7); if (e.t < 0) { e.dir = undefined;
+        if (!(e.open > 0) && --e.chain <= 0) { e.chain = rage ? 4 : 2; e.open = e.t = rage ? 3.2 : 3.4; act('dizzy', e.t, e.t); audio.sfx('howl', { pitch: 0.6, vol: 0.5 }); if (!e.told) { e.told = 1; say(e, 'The moon goes dim. Now!'); } return 0; }
+        e.state = 'chase'; e.t = rage ? 0.25 : 0.7; } return 0; }
+      if (e.hp < e.max * 0.5 && !e.phase) { phase(e, 1, 'The moon burns brighter'); e.t = 2.2; e.chain = 4; soundRing(e.p.x, e.p.z, 16, 2.4, e.atk * 0.5, '#fff1c0'); for (let i = 0; i < 6; i++) { const a = i * T / 6; after(0.8 + i * 0.12, () => live() && fallMoon(e, e.at.x + Math.cos(a) * 10, e.at.z + Math.sin(a) * 10, 1.2)); } return 0; }
+      e.lost ??= e.hp; if (e.lost - e.hp > e.max * 0.07) { e.lost = e.hp; e.body.play('hit', 0.4); }
+      face(e, pos.x, pos.z, dt, 3); if (e.t < 0) {
+        const m = pick(e, [['breath', d > 5 ? 4 : 2], ['fan', d > 5 ? 2.6 : 1], ['sweep', d < 7 ? 4 : 0], ['rain', 2.6], ['slam', d < 10 ? 2.6 : 1.6]]);
+        if (m === 'breath') { // one straight lane; in the second half two more follow at once
+          const shot = (y, w) => { e.dir = y; strikeLane(e.p.x + Math.sin(y) * 2, e.p.z + Math.cos(y) * 2, y, 15, 1.35, w, e.atk, col, e, () => { if (!live()) return; breathe(e, y, 16.5, 0.62); audio.sfx('gust', { pitch: 1.4 }); audio.sfx('chime', { pitch: 0.5 }); shake(0.45); }); };
+          act('breath', 2, 1.95); audio.sfx('howl', { pitch: 1.5, vol: 0.4 }); shot(toward(e), 0.95); if (rage) { e.t = 3.7; after(1.6, () => { if (!live()) return; e.body.play('breath', 1.8); shot(toward(e), 0.86); }); } }
+        else if (m === 'fan') { // the beam wanders from one side to the other: lanes fill one after the other
+          const y = toward(e), s = Math.random() < 0.5 ? 1 : -1, n = 5; act('fan', 3, 3.1); audio.sfx('howl', { pitch: 1.2, vol: 0.5 }); e.dir = y; for (let i = 0; i < n; i++) { const a = y + (i / (n - 1) - 0.5) * 1.15; strikeLane(e.p.x + Math.sin(a) * 3.4, e.p.z + Math.cos(a) * 3.4, a, 13, 1.05, 0.95 + i * 0.36, e.atk * 0.85, col, e); }
+          after(0.92, () => { if (live()) { breathe(e, y, 16, 1.6, 1.15); audio.sfx('gust', { pitch: 1.1 }); shake(0.4); } }); }
+        else if (m === 'sweep') { act('sweep', 1.7, rage ? 1.75 : 1.9); audio.sfx('dash', { pitch: 0.45 }); strikeZone(e.p.x, e.p.z, 6.8, 0.92, e.atk * 0.95, col, e, () => { if (!live()) return; audio.sfx('gust', { pitch: 0.7 }); shake(0.6); for (let i = 0; i < 26; i++) { const a = i / 26 * T, k = R(4, 6.6), x = e.p.x + Math.cos(a) * k, z = e.p.z + Math.sin(a) * k; fx.spark(x, heightAt(x, z) + R(0.2, 1.2), z, -Math.sin(a) * 7, R(0.5, 2), Math.cos(a) * 7, i % 3 ? '#cfe0ff' : '#fff1c0', 1.3, 0.6, 0.6, 0.4); } if (rage) soundRing(e.p.x, e.p.z, 13, 1.4, e.atk * 0.5, col); }); }
+        else if (m === 'rain') { act('rain', 2, rage ? 2.5 : 2.4); audio.sfx('chime', { pitch: 0.6 }); const n = rage ? 11 : 7; for (let i = 0; i < n; i++) after(0.5 + i * (rage ? 0.15 : 0.2), () => { if (!live()) return; const near = i % 2 === 0, a = R(0, T), k = R(3, 12); fallMoon(e, near ? pos.x + H.vel.x * 0.45 + R(0.8) : e.at.x + Math.cos(a) * k, near ? pos.z + H.vel.z * 0.45 + R(0.8) : e.at.z + Math.sin(a) * k, 1.15); }); }
+        else { // up with the moon, and down on the hero
+          const c = inArena(e, pos.x, pos.z, e.at.r - 5), w = 1.05, x0 = e.p.x, z0 = e.p.z, dd = dist2d(c.x, c.z, x0, z0), k = Math.min(1, 9 / (dd || 1)), x = x0 + (c.x - x0) * k, z = z0 + (c.z - z0) * k; act('slam', 1.9, rage ? 1.95 : 2.2); e.dir = toward(e); e.hop = { t: 0, d: w, x0, z0, x, z }; audio.sfx('dash', { pitch: 0.5 });
+          strikeZone(x, z, 5, w, e.atk * 1.2, '#ffe08a', e, () => { if (!live()) return; e.hop = null; audio.sfx('slam', { pitch: 0.8 }); audio.sfx('bell', { pitch: 0.7, vol: 0.4 }); shake(1); fx.decal(x, z, 7, 0, '#fff1c0', 0.5); fx.flashLight(e.p, '#fff1c0', 160); fx.burst(V(x, heightAt(x, z) + 0.4, z), 40, '#fff1c0', { speed: 9, up: 5, shape: 1, size: 0.5 }); soundRing(x, z, rage ? 14 : 11, 1.5, e.atk * 0.5, '#ffe08a'); if (rage) for (let i = 0; i < 5; i++) { const a = i * T / 5 + R(1); fallMoon(e, x + Math.cos(a) * 8, z + Math.sin(a) * 8, 1.1); } }); }
+      } return d > 6 ? f.speed * (rage ? 1.3 : 1) : 0;
+    },
     cairnboss(e, d, dt) {
       const f = e.f, rage = e.phase > 0, act = (n, t) => { e.state = 'act'; e.t = t; e.body.play(n, t); }; if (e.state === 'intro') { if (e.t < 0) { e.immune = false; e.state = 'chase'; e.t = 0.7; } return 0; }
       if (e.solid !== undefined && !e.down) { e.solid += dt * 2; if (e.solid >= e.body.radius) e.solid = undefined; }
@@ -203,6 +251,6 @@ export function createBrains(G) {
     has: k => !!brains[k], think: (e, d, dt) => brains[e.kind](e, d, dt, e.f), boss: (e, d, dt) => boss[e.kind](e, d, dt), isBoss: k => !!boss[k], soundRing,
     /** wisps slip away when they are hit */
     wasHit(e) { if (e.kind === 'wisp' && !(e.blink > G.time) && !e.dead && e.frozen <= 0) { e.blink = G.time + 4.2; e.body.play('blink', 0.25); after(0.26, () => { if (e.dead || e.frozen > 0) return; const a = Math.atan2(e.p.x - pos.x, e.p.z - pos.z) + R(1.4), c = G.reachable(e.p.x, e.p.z, pos.x + Math.sin(a) * 6.5, pos.z + Math.cos(a) * 6.5); fx.burst(V(e.p.x, e.p.y + 1.2, e.p.z), 14, '#a99bff', { speed: 3, g: 0 }); e.p.x = c.x; e.p.z = c.z; e.stag = 0; e.body.play('appear', 0.3); fx.decal(c.x, c.z, 1.6, 3, '#a99bff', 0.5); }); } },
-    clear() { rings.length = dust.length = rolls.length = 0; for (const m of balls) m.visible = false; H.slow = 1; }, update(dt) { updateRings(dt); updateDust(dt); updateRolls(dt); },
+    clear() { rings.length = dust.length = rolls.length = falling.length = 0; if (ray) ray.e = null; for (const m of balls) m.visible = false; H.slow = 1; }, update(dt) { updateRings(dt); updateDust(dt); updateRolls(dt); updateSky(dt); },
   };
 }
