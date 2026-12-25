@@ -12,8 +12,8 @@ export const heaveAt = (x, y, z, [Z, k, t, up], top) => { const s = Z - z + sin(
 export const heaveU = () => ({ uHeave: { value: [0, 0, 0, 0] }, uTop: { value: 1.35 } });
 // The edge that runs after her. It comes close and stays close, but it never overtakes: whoever stops only feels it shake
 export function createEdge(uniforms, land) {
-  const e = { on: false, z: 0, start(z) { e.on = true; e.z = z; land().heave(true); uniforms.uTop.value = 1.2; e.put(); }, stop() { if (e.on) land().heave(false); e.on = false; uniforms.uHeave.value = [0, 0, 0, 0]; },
-    put(k = .05, t = 1, w = 0) { uniforms.uHeave.value = [e.z, k, t, w]; },
-    update(dt, p) { if (!e.on) return; const gap = p.z - e.z; e.z += dt * (gap > 11 ? 11 : gap > 4.6 ? 6.4 * Math.min(1, (gap - 4.6) / 1.6 + .15) : 0); e.put(); },
+  const e = { on: false, z: 0, grown: 1, start(z, grown = 1) { e.on = true; e.z = z; e.grown = grown; land().heave(true); uniforms.uTop.value = 1.2; e.put(); }, stop() { if (e.on) land().heave(false); e.on = false; uniforms.uHeave.value = [0, 0, 0, 0]; },
+    put(k = .05, t = 1, w = 0) { uniforms.uHeave.value = [e.z, k * e.grown, t, w]; },
+    update(dt, p) { if (!e.on) return; e.grown = Math.min(1, e.grown + dt / 1.4); const gap = p.z - e.z; e.z += dt * (gap > 11 ? 11 : gap > 4.6 ? 6.4 * Math.min(1, (gap - 4.6) / 1.6 + .15) : 0); e.put(); },
     hold(p) { if (e.on && p.z < e.z + 2.6) p.z = e.z + 2.6; return p; }, at: (x, y, z) => heaveAt(x, y, z, uniforms.uHeave.value, uniforms.uTop.value) }; return e;
 }

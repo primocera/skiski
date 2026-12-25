@@ -81,7 +81,10 @@ export const hills = {
   ground: /* glsl */`c = mix(vec3(.110, .135, .070), vec3(.150, .178, .085), smoothstep(.3, .7, big + rnd * .1)) * mix(vec3(1.), lay(px, 9.), .5); vec3 g = c;
     float pt = smoothstep(.40, .62, m.g + rnd * .16); c = mix(c, mix(vec3(.255, .225, .195), vec3(.32, .285, .245), nB.r) * mix(vec3(1.), lay(px, 10.), .4), floor(pt * 3. + .5) / 3.);
     float cl = step(wn.y, .78); vec3 rk = mix(vec3(.27, .265, .26), vec3(.50, .49, .48), nA.b * .5 + nB.r * .5) * mix(vec3(1.), lay(side * .8, 3.), .8); c = mix(c, rk, cl); c = mix(c, g, cl * step(.64, wn.y + rnd * .25));`,
-  after: ctx => { hills.ctx = ctx; }, heave: HEAVE, uniforms: { ...heaveU(), uFall: { value: 0 }, uHaze: { value: new Vector4(.1, .16, .26, 0) }, uSpan: { value: new Vector2(24, 52) } }, heaveAt: (x, y, z) => { const u = hills.uniforms, p = heaveAt(x, y, z, u.uHeave.value, u.uTop.value); p[4] = u.uHeave.value[3] > 100 && z < u.uHeave.value[0] - 14; return p; },
+  after: ctx => { hills.ctx = ctx; }, heave: HEAVE,
+  // the cliffs beyond the crest and, when he stands, the land across the drop: bent upright they would hang there like torn cloth. (place as it lies)
+  gone: 'uniform float uBare; bool gone(vec3 p) { return p.z < -50. && p.y < 6.9 + sin(p.x * 1.7) * .25 || uBare > .5 && (p.x > 12.5 + sin(p.z * .8) * .7 || p.y < -5. + sin(p.x * 1.9) * .8); }',
+  uniforms: { ...heaveU(), uBare: { value: 0 }, uFall: { value: 0 }, uHaze: { value: new Vector4(.1, .16, .26, 0) }, uSpan: { value: new Vector2(24, 52) } }, heaveAt: (x, y, z) => { const u = hills.uniforms, p = heaveAt(x, y, z, u.uHeave.value, u.uTop.value); p[4] = u.uHeave.value[3] > 100 && z < u.uHeave.value[0] - 14; return p; },
   groundGlow: 'if (vNw.y < .8) totalEmissiveRadiance *= .10;',
   air: [{ n: 110, size: .05, vert: 'p += vec3(sin(t * .5 + s * 40.) * 1.2, sin(t * .7 + s * 60.) * .5, cos(t * .43 + s * 90.) * .9); float tw = smoothstep(.2, .9, sin(t * (1. + s * 2.) + s * 50.) * .5 + .5); c = vec4(vec3(1., .85, .32) * 1.3 * tw, 1.); p.y *= .4; b.y = 3.6;' }],
 };
