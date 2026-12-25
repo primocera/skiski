@@ -181,3 +181,4 @@ input[type=checkbox] { appearance: none; width: 15px; height: 15px; margin: 0; f
 }
 @media (max-width: 360px) { #dock button { width: 40px; } .two { grid-template-columns: 1fr; } }
 li:has(> .num) { flex-wrap: wrap; row-gap: 8px; } li:has(> .num) > .grow { flex: 1 1 70%; } li:has(> .num) > .pick { margin-left: auto; }
+.say { flex: 1 1 100%; } .say:empty { display: none; }

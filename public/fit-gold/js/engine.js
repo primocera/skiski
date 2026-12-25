@@ -273,3 +273,21 @@ export function since(s, from, now) {
   const l = s.sessions.filter(x => x.t >= from && x.t <= now);
   return { n: l.length, kg: l.reduce((a, x) => a + volume(x), 0), min: l.reduce((a, x) => a + (x.min || 0), 0), sets: l.reduce((a, x) => a + setsOf(x) + (x.muscles?.length || 0) * 6, 0) };
 }
+
+// ---- what to lift next time, the same steps as in the blue version
+const LEGS = ['quads', 'hams', 'glutes', 'calves', 'adductors'], plain = n => n.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export const HELPED = 'assisted-pullup';   // more weight on this machine makes the exercise easier
+const same = (a, b) => a.name || b.name ? !!a.name && !!b.name && plain(a.name) === plain(b.name) : a.id === b.id;
+export const timed = x => / s$/.test(EX[x.id]?.reps || '');
+export const range = x => { const m = /^(\d+)\D+(\d+)/.exec(EX[x.id]?.reps || ''); return m ? [+m[1], +m[2]] : [8, 12]; };
+// Every time this exercise was written down with a weight or repetitions, newest first.
+export const history = (s, x, before = Infinity) => s.sessions.filter(q => q.t < before)
+  .flatMap(q => (q.ex || []).filter(y => same(x, y) && (y.kg || y.reps)).map(y => ({ t: q.t, feel: q.feel, kg: y.kg, reps: y.reps, sets: y.sets }))).sort((a, b) => b.t - a.t);
+// The next weight up, in steps a gym really has.
+function stepOf(x, kg) {
+  const e = EX[x.id], legs = (x.name ? x.m || [] : e?.main || []).some(m => LEGS.includes(m));
+  if (e?.kit === 'db' || x.id === 'incline-db') return kg < 10 ? 1 : 2;
+  return kg < 10 && x.name ? 1 : kg < 20 ? 1.25 : legs && kg >= 60 ? 5 : 2.5;
+}
+const quarter = n => Math.round(n * 4) / 4;
+export const more = (x, kg) => quarter(kg + (x.id === HELPED ? -1 : 1) * stepOf(x, kg));
