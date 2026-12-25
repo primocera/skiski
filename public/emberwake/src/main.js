@@ -17,10 +17,10 @@ if (new URLSearchParams(location.search).has('east')) { // a link straight into 
   try { const s = JSON.parse(localStorage.getItem('emberwake1')) || { v: 1 }; if (s.region !== 'east') localStorage.setItem('emberwake1', JSON.stringify({ ...s, region: 'east', pos: null, rest: null })); } catch { /* no storage */ } history.replaceState(null, '', location.pathname);
 }
 let region = ''; try { region = JSON.parse(localStorage.getItem('emberwake1'))?.region || ''; } catch { /* no save yet */ }
-const t0 = performance.now(); const lands = createLands(scene, region, { mobile, renderer }), world = lands.world; window.__t = { modules: t0 | 0, lands: performance.now() - t0 | 0 };
+const t0 = performance.now(); const lands = createLands(scene, region, { mobile, renderer }), world = lands.world; if (lands.late(region)) await lands.load(region); window.__t = { modules: t0 | 0, lands: performance.now() - t0 | 0 };
 const sprites = createSprites(scene, world, { mobile, renderer }), fx = createFx(scene, { mobile, world, camera }), post = createPost(renderer, scene, camera, { mobile, U: lands.U }), audio = createAudio(), ui = createUI(document.getElementById('ui'), on, { mobile, sprites });
 game = createGame({ scene, camera, world, sprites, fx, audio, ui, post, mobile, lands }); ui.project = game.project;
-Object.assign(window, { __game: game, __renderer: renderer, __scene: scene });
+Object.assign(window, { __game: game, __renderer: renderer, __scene: scene, __sprites: sprites });
 
 // Sharpness follows the frame rate, but 33 ms is simply what low power mode allows, so it never lowers anything on a phone.
 const dpr = devicePixelRatio || 1, maxPr = Math.min(dpr, mobile ? 2 : 1.5), minPr = Math.min(dpr, mobile ? 1.75 : .75); let pr = maxPr, ceil = maxPr;

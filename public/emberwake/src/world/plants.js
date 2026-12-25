@@ -4,7 +4,7 @@ import { U, lit } from './light.js';
 import { leafTexture } from './tex.js';
 
 const WIND = `float gust = sin(dot(P.xz, vec2(.23, .15)) - uTime * 1.3 + sin(P.z * .13 + uTime * .3) * 1.8);`;
-function tuft(blades, seed, wide, spread) {
+export function tuft(blades, seed, wide, spread) {
   const r = mulberry(seed), p = [], idx = [];
   for (let b = 0; b < blades; b++) {
     const a = b / blades * 6.283 + r(), d = spread * (0.3 + r() * 0.8), ox = Math.cos(a) * d, oz = Math.sin(a) * d, w = wide * (0.7 + r() * 0.6), h = 0.55 + r() * 0.45, l = 0.12 + r() * 0.3, lx = Math.cos(a) * l, lz = Math.sin(a) * l, i = p.length / 3;
@@ -12,7 +12,7 @@ function tuft(blades, seed, wide, spread) {
   }
   return { p, c: null, idx };
 }
-function flower(petal, heart, seed) {
+export function flower(petal, heart, seed) {
   const r = mulberry(seed), p = [], c = [], idx = []; const tri = (a, col) => { const i = p.length / 3, k = new THREE.Color(col); for (const v of a) { p.push(...v); c.push(k.r, k.g, k.b); } idx.push(i, i + 1, i + 2); };
   for (let f = 0; f < 4; f++) {
     const a = f * 1.7 + r(), d = 0.06 + r() * 0.24, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 0.32 + r() * 0.24, R = 0.085; tri([[x - 0.014, 0, z], [x + 0.014, 0, z], [x, h, z]], '#5d7d34');
@@ -36,7 +36,7 @@ const bladeMat = kind => lit('blade' + kind, {
   }`,
   head: 'varying vec3 vC;', color: 'diffuseColor.rgb = vC;', nfrag: 'normal = normalize(vNormal);',
 });
-function field(scene, geo, mat, items, CELL, shadow) {
+export function field(scene, geo, mat, items, CELL, shadow) {
   const cells = new Map(); for (const it of items) { const k = Math.floor(it.x / CELL) + ',' + Math.floor(it.z / CELL); (cells.get(k) || cells.set(k, []).get(k)).push(it); }
   const pos = new THREE.Float32BufferAttribute(geo.p, 3), col = geo.c && new THREE.Float32BufferAttribute(geo.c, 3);
   for (const l of cells.values()) {
@@ -71,7 +71,7 @@ export function createGrass(scene, map, mobile) {
 
 // ---- trees ----------------------------------------------------------------
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-function treeGeo(kind, seed, q) {
+export function treeGeo(kind, seed, q) {
   const r = mulberry(seed), P = [], Nn = [], T = [], C = [], K = [], I = []; let n = 0; // C = shade, K = 1 leaf 0 wood
   const vert = (p, m, u, v, c, k) => { P.push(p.x, p.y, p.z); Nn.push(m.x, m.y, m.z); T.push(u, v); C.push(c); K.push(k); return n++; };
   const tube = (pts, r0, r1, seg) => { const cu = new THREE.CatmullRomCurve3(pts), m = pts.length + 2; let prev; for (let i = 0; i <= m; i++) { const t = i / m, c = cu.getPointAt(t), ring = [], R = lerp(r0, r1, t) + r0 * 0.9 * (r0 > 0.2 ? Math.pow(1 - t, 9) : 0); for (let k = 0; k <= seg; k++) { const a = k / seg * 6.283, d = V(Math.cos(a), 0, Math.sin(a)); ring.push(vert(c.clone().addScaledVector(d, R), d, (k / seg) * 0.2 + 0.77, t, (k & 1 ? 0.8 : 1.1) * (0.7 + t * 0.5), 0)); } if (prev) for (let k = 0; k < seg; k++) I.push(prev[k], ring[k], prev[k + 1], prev[k + 1], ring[k], ring[k + 1]); prev = ring; } };

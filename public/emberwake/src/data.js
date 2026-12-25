@@ -64,6 +64,8 @@ export const CHESTS = [
 export const ECHESTS = [
   { items: { trout: 1, berry: 3 }, text: 'A trout and duskberries' }, { heart: 10, text: 'You feel sturdier' }, { items: { glowcarp: 1, herb: 2 }, text: 'A lantern carp, still warm' }, { flask: 1, text: 'One more flask' }, { heart: 20, embers: 150, text: 'Embers from the old tower' },
 ];
+export const DCHESTS = [{ items: { mushroom: 3, root: 2 }, embers: 90, text: 'Somebody hid their supper here' }, { heart: 20, embers: 120, text: 'You feel sturdier' }];
+export const HCHESTS = [{ items: { berry: 3, herb: 3 }, embers: 100, text: 'A watchman\'s bag' }, { heart: 20, embers: 120, text: 'You feel sturdier' }, { flask: 1, embers: 160, text: 'One more flask' }];
 // The list is read top to bottom; the first one not done is what the player sees.
 export const STORY = [
   { id: 'hobb', text: 'Talk to Hobb by the water', at: 'hobb', done: s => s.f.hobb },
@@ -79,7 +81,12 @@ export const STORY = [
   { id: 'east', text: 'Talk to Hobb by the water', at: 'hobb', done: s => s.f.east },
   { id: 'flames', text: 'Go east and light the four flames', n: 4, count: s => (s.flames || []).length, at: 'gorge', done: s => (s.flames || []).length >= 4 },
   { id: 'smoke', text: 'Tell Hobb about the four flames', at: 'hobb', done: s => s.f.smoke },
+  { id: 'under', text: 'Ask Hobb about the fire in the hills', at: 'hobb', done: s => s.f.under || s.f.stair },
+  { id: 'below', text: 'Climb down the old drain in the ruins', at: 'drain', done: s => s.f.stair },
+  { id: 'hills', text: 'Climb the old stair to the hills', at: 'drain', done: s => s.f.kept },
+  { id: 'brother', text: 'Tell Hobb who lit the fire', at: 'hobb', done: s => s.f.brother },
 ];
+const UNDER = ['The hill road fell into the river. But the old drains run under the town, and one stair comes out up there.', 'A gate shuts it, two wheels lift it. Look for a drain in the ruins, or the hatch in the bell yard.'];
 export const TALK = {
   hobb: ['You are the lamplighter? Good. The whole valley went dark in one night.', 'Three beacons need lighting. Start with ours, but nobody wakes a beacon hungry.', 'Imps came with the dark. When the ground glows amber you can parry. When it glows red, step aside.'],
   imps: ['They are still about, past the far bank.'],
@@ -93,6 +100,13 @@ export const TALK = {
   lamp3: ['Is it done? Then light the last one!'],
   east: ['You did it. Listen, frogs again!', 'But the east is still black. Four flames stood there: by the water, in the forest, in the bell yard and at the old tower.', 'Two of them have something big sleeping next to them. Go through the gorge and light all four.'],
   flames: ['Through the gorge, right side of the lake. By the water, in the forest, in the bell yard, at the tower.', 'The hill in the forest is not a hill. Take soup.'],
-  smoke: ['All four? I saw it from here. The whole sky went gold.', 'And look up there, over the ruins. Smoke, on the hills. Somebody lit a fire back.', 'Nobody has lived in those hills since I was a boy.'],
+  smoke: ['All four? I saw it from here. The whole sky went gold.', 'And look up there, over the ruins. Smoke! Nobody has lived in those hills since I was a boy.', ...UNDER],
+  under: UNDER, below: ['The old drain, in the ruins past the falls. A corner with half a wall, right of the broken tower.', 'Two wheels, one gate.', 'Something long swims down there. It never bit me. I was also very fast.'],
+  hills: ['The gate is open? Then up you go. Down the drain, past the wheels, up the stair.', 'I will watch the hills from here. I have watched them for fifty years.'],
+  brother: ['Tam? My brother Tam? He went up with a lantern the night the road fell. I looked for him until my knees gave out.', 'He says I was never fast? Ha! That is him. That is truly him.', 'Tonight we both have a light to look at. Thank you, lamplighter.'],
+  tam: ['Who is there? Oh. A lamplighter. A real one, with hair and everything.', 'I am Tam. I saw four flames wake below, so I lit my little fire. It was all the wood I could carry.', 'The high beacon stands up there. My brother and I were to keep it together. Then the road fell, and I could not get down, and it went cold.', 'Light it, and every tower along the coast can see us. But the dark will see it too. Stay by the fire until it stands tall.'],
+  tamGo: ['Up the path, to the very top. When it burns, they will come. Three times, my father said. Always three times.'],
+  tamDone: ['Look at it. Look! And there, across the clouds. Somebody answers.', 'You came through the old drains? Then you know a fat little man by a lake. Straw hat. Says he was fast.', 'He was never fast. Tell him Tam still has his lantern.'],
+  tamEnd: ['One light calls the next. That is all a beacon is.', 'Sit down a while. The soup is mostly water, but it is warm water.'],
   end: ['Listen. Frogs again. You did that.'],
 };

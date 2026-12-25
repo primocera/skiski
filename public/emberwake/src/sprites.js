@@ -4,10 +4,10 @@ import { bake, bakeGen, palette } from './sprites/raster.js';
 import { HERO2 as HERO } from './sprites/hero2.js';
 import { imp, husk, archer, brute, boss } from './sprites/foes.js';
 import { gravewarden, rootback } from './sprites/cast.js';
-import { hobb, fish, crow, frog } from './sprites/critters.js';
+import { hobb, keeper, fish, crow, frog } from './sprites/critters.js';
 import { bird } from './sprites/bird.js';
 import { icon, portrait } from './sprites/icons.js';
-const DEFS = { sword: HERO.sword, spear: HERO.spear, bow: HERO.bow, imp, husk, archer, brute, boss, hare: bird, hobb, fish, crow, frog, rootback, gravewarden }, SLOW = ['rootback', 'gravewarden', 'boss'], HOME = { boss: 1, rootback: 2, gravewarden: 3 }, ROW = Object.fromEntries(Object.keys(DEFS).map((k, i) => [k, i]));
+const DEFS = { sword: HERO.sword, spear: HERO.spear, bow: HERO.bow, imp, husk, archer, brute, boss, hare: bird, hobb, keeper, fish, crow, frog, rootback, gravewarden }, SLOW = ['keeper', 'rootback', 'gravewarden', 'boss'], HOME = { keeper: 3, boss: 1, rootback: 2, gravewarden: 3 }, ROW = Object.fromEntries(Object.keys(DEFS).map((k, i) => [k, i]));
 const SIZE = 2048, LAYERS = 4, MAX = 48, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // default length in seconds where the game stretches an animation, and [strike time given by the game, strike time in the drawing]
 const DUR = { atk1: .4, atk2: .4, atk3: .4, bow: .4, dodge: .4, tell: 1, tell2: 1, tell3: 1 }, WARP = { atk1: [.22, .36], atk2: [.2, .34], atk3: [.25, .5], bow: [.48, .72] };
@@ -24,7 +24,8 @@ export function createSprites(scene, world, { mobile = false, renderer = null } 
   const palData = new Uint8Array(256 * 32 * 4), pal = new THREE.DataTexture(palData, 256, 32, THREE.RGBAFormat); pal.colorSpace = THREE.SRGBColorSpace; for (const k in DEFS) palData.set(palette(DEFS[k].mats), ROW[k] * 1024); pal.needsUpdate = true;
   const books = {}, pend = [], used = [{ y: 0, l: 0, r: 0 }, { y: 0 }, { y: 0 }, { y: 0 }];
   function place(k, b) {
-    let x = 0, y, layer = HOME[k] || 0; const u = used[layer]; if (b.W > 1024) { y = u.y; u.y += b.H; if (layer === 0) u.l = u.r = Math.max(u.l, u.r, u.y); } else { if (!u.l) u.l = u.r = u.y; if (u.l <= u.r) { y = u.l; u.l += b.H; } else { x = 1024; y = u.r; u.r += b.H; } }
+    let x = 0, y, layer = HOME[k] || 0; const u = used[layer]; if (b.W > 1024) { y = Math.max(u.y, u.l || 0, u.r || 0); u.y = u.l = u.r = y + b.H; } // a wide one goes below everything already there
+    else { if (!u.l) u.l = u.r = u.y; if (u.l <= u.r) { y = u.l; u.l += b.H; } else { x = 1024; y = u.r; u.r += b.H; } }
     if (y + b.H > SIZE) throw new Error('sprite atlas full: ' + k); books[k] = { x, y, layer, anims: b.anims, W: b.W, H: b.H }; const src = new THREE.DataTexture(b.data, b.W, b.H, THREE.RGFormat); src.unpackAlignment = 1; pend.push({ src, x, y, layer }); return books[k];
   }
   const gens = {}; const book = k => { if (books[k]) return books[k]; if (gens[k]) { let r; do r = gens[k].next(); while (!r.done); delete gens[k]; return place(k, r.value); } return place(k, bake(DEFS[k])); };
