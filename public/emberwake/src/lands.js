@@ -4,8 +4,11 @@ import * as valley from './world.js';
 import * as east from './east.js';
 import { dressDoors } from './doors.js';
 export const PASS = { // the gorge between them: walking past x leads to the spot `to` in the other land
-  '': { over: p => p.x > 28.2 && Math.abs(p.z - 4.6) < 4, dark: p => (p.x - 25.6) / 2.4, to: [-40.4, 11.6] },
-  east: { over: p => p.x < -42.6, dark: p => (-40.2 - p.x) / 2.2, to: [26, 4.6] },
+  '': { over: p => p.x > 28.2 && Math.abs(p.z - 4.6) < 4, dark: p => (p.x - 25.6) / 2.4, to: [-40.4, 11.6], id: 'east' },
+  east: { over: p => p.x < -42.6, dark: p => (-40.2 - p.x) / 2.2, to: [26, 4.6], id: '' },
+  // the bank of fog behind the high beacon: white closes in while she walks, and opens again on the other side. veil: fog instead of darkness
+  hills: { over: p => p.z < -67.6, dark: p => (-62.2 - p.z) / 5, to: [-8.7, 20.4], id: 'fog', veil: 1 },
+  fog: { over: p => p.z > 21.6, dark: p => (p.z - 16.4) / 4.8, to: [2.2, -66.4], id: 'hills', veil: 1 },
 };
 export const DOORS = [ // used with the action button, both ways. A door without a far side only answers with `shut`
   { id: 'hatch', needs: 'under', shut: 'It goes down a long way. Hobb may know where to.', a: { land: 'east', x: 2.9, z: -57.6, text: 'Climb down' }, b: { land: 'deeps', x: 5.9, z: -7.35, text: 'Climb up' } },
@@ -13,7 +16,9 @@ export const DOORS = [ // used with the action button, both ways. A door without
   { id: 'stair', needs: 'stair', a: { land: 'deeps', x: 12.6, z: -59.6, text: 'Go up' }, b: { land: 'hills', x: -28, z: 5.7, text: 'Go down' }, wait: 'The gate is down. Two wheels must lift it.', shut: 'Loose stones on the stair. Night wind comes down, and the smell of grass.' }, // the way up into the hills
 ];
 const LATE = { deeps: async () => { const [d, l] = await Promise.all([import('./areas/deeps.js'), import('./areas/land.js')]); return { U: null, make: (g, o) => l.createLand(g, d.deeps, o) }; },
-  hills: async () => { const [h, l] = await Promise.all([import('./areas/hills.js'), import('./areas/land.js')]); return { U: null, make: (g, o) => l.createLand(g, h.hills, o) }; } };
+  hills: async () => { const [h, l] = await Promise.all([import('./areas/hills.js'), import('./areas/land.js')]); return { U: null, make: (g, o) => l.createLand(g, h.hills, o) }; },
+  fog: async () => { const [f, l] = await Promise.all([import('./areas/fog.js'), import('./areas/land.js')]); return { U: null, make: (g, o) => l.createLand(g, f.fog, o) }; } };
+export const BESIDE = { hills: 'fog', fog: 'hills' }; // lands one walks between are always built as a pair
 export function createLands(scene, region, opts) {
   const stage = f => { const g = new THREE.Group(); g.visible = false; scene.add(g); const w = f(g); return { g, w }; }, make = m => ({ ...stage(g => m.createWorld(g, opts)), U: m.U });
   const all = { '': make(valley), east: make(east) }, files = {}; let cur; dressDoors(DOORS, all);
@@ -23,7 +28,8 @@ export function createLands(scene, region, opts) {
     get U() { return cur.U; }, get stage() { return cur.g; }, stageOf: id => all[id].g, of: id => all[id]?.w,
     fetch: id => files[id] ||= LATE[id]().catch(e => { delete files[id]; throw e; }), // only the files, long before they are needed
     late: id => id in LATE,
-    async load(id) { if (all[id]) return; const m = await api.fetch(id), s = stage(g => m.make(g, opts)); all[id] = { ...s, U: s.w.U }; },
+    async load(id) { if (BESIDE[id]) await api.build(BESIDE[id]); await api.build(id); },
+    async build(id) { if (all[id]) return; const m = await api.fetch(id), s = stage(g => m.make(g, opts)); all[id] = { ...s, U: s.w.U }; },
     doors: id => DOORS.flatMap(d => [[d, d.a, d.b], [d, d.b, d.a]]).filter(l => l[1]?.land === id).map(([d, here, there]) => ({ ...d, here, there })),
   };
   api.go('');
