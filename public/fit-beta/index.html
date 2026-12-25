@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="utf-8">
+  <title>Lačne mišice: beta</title>
+  <meta name="description" content="Trening, okrevanje, hrana in tehnika na enem mestu. Prijavi se na beto in povezavo dobiš po e-pošti.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f26">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Lačne mišice: beta">
+  <meta property="og:description" content="Trening, okrevanje, hrana in tehnika na enem mestu.">
+  <meta property="og:url" content="https://skiski-self.vercel.app/fit-beta/">
+  <meta property="og:image" content="https://skiski-self.vercel.app/fit-beta/img/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://skiski-self.vercel.app/fit-beta/">
+  <link rel="icon" href="/fit-beta/icon-192.png">
+  <link rel="apple-touch-icon" href="/fit-beta/icon-192.png">
+  <link rel="preload" href="/fit-beta/fonts/marcellus-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fit-beta/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/fit-beta/style.css">
+</head>
+<body>
+  <div class="gn"><nav aria-label="Glavno"><a class="gn-logo" href="#vrh" aria-label="Lačne mišice"><img src="/fit-beta/icon-192.png" width="26" height="26" alt=""></a><a href="#prijava">Prijava</a></nav></div>
+  <p class="ribbon">Beta: vpiši e-naslov in povezavo dobiš po pošti. <a href="#prijava">Prijavi se ›</a></p>
+  <header class="nav"><div><a class="brand" href="#vrh">Lačne mišice</a><a class="pill small" href="#prijava">Želim beto</a></div></header>
+
+  <main id="vrh">
+    <section class="hero night">
+      <div class="inner">
+        <p class="new">Novo: 30-dnevni vzpon in teža za naslednjič</p>
+        <h1>Lačne mišice</h1>
+        <p class="sub">Trening, okrevanje, hrana in tehnika na enem mestu.</p>
+        <p class="lead">Po treningu so mišice lačne. Aplikacija pokaže, katere so delale, kdaj bodo predvidoma spočite in kaj jim lahko skuhaš.</p>
+        <div id="prijava">
+          <form class="signup" data-beta novalidate>
+            <div class="row">
+              <label class="sr" for="e1">Tvoj e-naslov</label>
+              <input id="e1" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="Tvoj e-naslov" required aria-describedby="e1-note e1-msg">
+              <button type="submit">Pošlji mi povezavo</button>
+            </div>
+            <div class="trap" aria-hidden="true"><label>Tega polja ne izpolni <input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+            <p class="msg" id="e1-msg" role="status" aria-live="polite"></p>
+            <p class="consent" id="e1-note">S prijavo se strinjaš, da ti na ta naslov pošljemo povezavo do bete in občasna sporočila o njej. Nič drugega. <a href="#zasebnost">Zasebnost</a></p>
+            <noscript><p class="consent">Za prijavo mora biti v brskalniku vklopljen JavaScript.</p></noscript>
+          </form>
+        </div>
+        <div class="trio">
+          <div class="phone side left"><img src="/fit-beta/img/log.webp" width="640" height="1385" alt="Vpis treninga s kilogrami in nasvetom za naslednjič." decoding="async"></div>
+          <div class="phone "><img src="/fit-beta/img/climb.webp" width="640" height="1385" alt="Začetni zaslon aplikacije: gora s potjo, 13 od 16 treningov, še 3 do vrha." decoding="async"></div>
+          <div class="phone side right"><img src="/fit-beta/img/body.webp" width="640" height="1385" alt="Zemljevid mišic za zadnjih 28 dni." decoding="async"></div>
+        </div>
+        <p class="fine">Zasloni so iz prave aplikacije, podatki na njih so izmišljeni.</p>
+      </div>
+    </section>
+
+    <section class="band ivory highlights" aria-labelledby="h-kratko">
+      <div class="wrap"><h2 id="h-kratko" class="headline">Na <span class="gold-dark">kratko.</span></h2></div>
+      <div class="track" tabindex="0" role="region" aria-roledescription="vrtiljak" aria-label="Kaj zna aplikacija. Med slikami se premikaš s puščicama.">
+        <div class="slide" role="group" aria-label="1 od 5"><div class="scene"><div class="phone "><img src="/fit-beta/img/climb.webp" width="640" height="1385" alt="Nočna gora s svetlečo potjo: 13 od 16 treningov, še 3 do vrha." loading="lazy" decoding="async"></div><p class="caption"><strong>Cilj je vrh gore.</strong> Izbereš število treningov v 30 dneh. Vsak vpisan trening te dvigne višje.</p></div></div>
+        <div class="slide" role="group" aria-label="2 od 5"><div class="scene"><div class="phone "><img src="/fit-beta/img/log.webp" width="640" height="1385" alt="Vpis treninga: potisk s palico leže, 72,5 kg, tri serije. Nasvet: naslednjič 75 kg." loading="lazy" decoding="async"></div><p class="caption"><strong>Vpiši kilograme.</strong> Pod vajo z utežjo se izpiše ena vrstica: koliko vzeti naslednjič.</p></div></div>
+        <div class="slide" role="group" aria-label="3 od 5"><div class="scene"><div class="phone "><img src="/fit-beta/img/body.webp" width="640" height="1385" alt="Zemljevid mišic, spredaj in zadaj, obarvan po številu serij." loading="lazy" decoding="async"></div><p class="caption"><strong>Poglej, kaj je delalo.</strong> Zemljevid telesa pokaže serije po mišicah v zadnjih 28 dneh.</p></div></div>
+        <div class="slide" role="group" aria-label="4 od 5"><div class="scene"><div class="phone "><img src="/fit-beta/img/form.webp" width="640" height="1385" alt="Pregled ponovitev: počep s palico, ocena 88 od 100." loading="lazy" decoding="async"></div><p class="caption"><strong>Vsaka ponovitev dobi oceno.</strong> Posnemi serijo od strani. Telefon izračuna globino, hitrost in nagib.</p></div></div>
+        <div class="slide" role="group" aria-label="5 od 5"><div class="scene"><div class="phone "><img src="/fit-beta/img/food.webp" width="640" height="1385" alt="Hrana: danes 1,5 od 5 dlani beljakovin." loading="lazy" decoding="async"></div><p class="caption"><strong>Potem jih nahrani.</strong> Beljakovine šteješ v dlaneh, brez tehtanja in brez kalorij.</p></div></div>
+      </div>
+      <div class="controls"><div class="dots"><button type="button" aria-label="Slika 1: Cilj je vrh gore." aria-current="true"><i></i></button><button type="button" aria-label="Slika 2: Vpiši kilograme."><i></i></button><button type="button" aria-label="Slika 3: Poglej, kaj je delalo."><i></i></button><button type="button" aria-label="Slika 4: Vsaka ponovitev dobi oceno."><i></i></button><button type="button" aria-label="Slika 5: Potem jih nahrani."><i></i></button></div>
+        <button type="button" class="play" hidden aria-label="Ustavi slike"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M7 6h3.400v12H7zM13.600 6H17v12h-3.400z"/><path class="go" d="M8.500 5.500v13l10.200-6.500z"/></svg></button></div>
+    </section>
+
+    <section class="band night" aria-labelledby="h-dela">
+      <div class="wrap">
+        <div class="center"><p class="eyebrow">Kaj dela</p><h2 id="h-dela" class="headline">Trening jih izprazni. <span class="gold">Hrana jih nasiti.</span></h2>
+          <p class="lead">Vpišeš, kaj je bilo na vrsti. Aplikacija iz tega izračuna, katere mišice so lačne, katere še počivajo in kaj je smiselno trenirati naslednjič.</p></div>
+        <div class="cards">
+          <article class="card"><div class="shot"><div class="phone "><img src="/fit-beta/img/fed.webp" width="640" height="1385" alt="Zemljevid mišic: prsa, ramena, triceps in trebuh so lačni, ostale mišice so spočite." loading="lazy" decoding="async"></div></div><div class="text"><h3>Vidiš, katere so lačne.</h3><p>Po treningu se mišice na telesu izpraznijo. Ko vpišeš beljakovine, se spet polnijo. Tapneš mišico in dobiš vaje zanjo.</p></div></article>
+          <article class="card"><div class="shot"><div class="phone "><img src="/fit-beta/img/train.webp" width="640" height="1385" alt="Današnji trening za hrbet in roke s petimi vajami." loading="lazy" decoding="async"></div></div><div class="text"><h3>Naslednji trening je že sestavljen.</h3><p>Iz mišic, ki so po oceni spočite. Vajo zamenjaš z enim dotikom, na primer če je naprava zasedena.</p></div></article>
+          <article class="card wide"><div class="shot"><div class="phone "><img src="/fit-beta/img/form.webp" width="640" height="1385" alt="Pregled ponovitev: ocena 88 od 100, globina, hitrost in nagib." loading="lazy" decoding="async"></div><div class="phone second"><img src="/fit-beta/img/coach.webp" width="640" height="1385" alt="Začetek pregleda: izbira vaje in snemanje serije." loading="lazy" decoding="async"></div></div><div class="text"><h3>Telefon pogleda tvojo tehniko.</h3><p>Posnameš eno serijo od strani. Dobiš oceno za vsako ponovitev in eno stvar, ki jo popravi najprej. Video ostane na telefonu.</p></div></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="intro night" aria-label="Kaj so Lačne mišice"><div class="wrap"><p data-light>Lačne mišice so <strong>dnevnik treninga, ki ti nekaj vrne</strong>. Vpišeš <strong>vaje, serije in kilograme</strong>. Nazaj dobiš <strong>zemljevid mišic</strong>, <strong>oceno okrevanja</strong>, <strong>idejo za obrok</strong> in <strong>predlog za naslednjič</strong>. Brez računa in brez vodenja kalorij.</p></div></section>
+
+    <section class="numbers night" aria-labelledby="h-stevilke">
+      <p class="eyebrow">V številkah</p><h2 id="h-stevilke" class="headline">Veliko dela.<br><span class="gold">Malo tipkanja.</span></h2>
+      <div class="stats"><div><span>V knjižnici je</span><b>78 vaj</b><em>in pet lestvic do veščin</em></div><div><span>Zemljevid pozna</span><b>15 mišic</b><em>oziroma mišičnih skupin</em></div><div><span>Potrebuješ</span><b>0 računov</b><em>v aplikaciji ni prijave</em></div></div>
+    </section>
+
+    <section class="list ivory" id="funkcije" aria-labelledby="h-funkcije"><div class="wide-wrap"><h2 id="h-funkcije" class="title">Vse, kar je v beti.</h2>
+      <ul class="grid">
+        <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400"/></svg><h3>Pripravljenost</h3><p>Jutranji vnos spanja in počutja postane ocena od 0 do 100. Pulz in HRV sta neobvezna.</p></li>
+        <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12h8M8 7.500v9M16 7.500v9M4.500 9.500v5M19.500 9.500v5"/></svg><h3>Predlog treninga</h3><p>Sestavljen iz spočitih mišic, tvoje opreme in časa: 20, 40 ali 60 minut.</p></li>
+        <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.500-6 4.500 12 2.500-6H21"/></svg><h3>Dnevnik in rekordi</h3><p>Vaje, serije in kilogrami. Osebni rekordi in ocenjen največji dvig se izpišejo sami.</p></li>
+        <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5M7.500 10.500h1.300l1.200-2.300 1.400 4 1-1.700h1.100"/></svg><h3>Pregled ponovitev</h3><p>Za 16 vaj, od počepa do zgiba. Dobiš tudi video z izrisano tehniko.</p></li>
+        <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20S4 15.200 4 9.500A4.300 4.300 0 0 1 12 7.300a4.300 4.300 0 0 1 8 2.200C20 15.200 12 20 12 20Z"/></svg><h3>Okrevanje</h3><p>Ocena, kdaj bo katera mišica spočita, dnevnik spanja in raztezanje za najbolj utrujene.</p></li>
+        <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.500v17M5.500 3.500V8a2.500 2.500 0 0 0 5 0V3.500M16.500 20.500v-7M16.500 13.500c-2 0-2.500-2-2.500-4.500s1-5.500 2.500-5.500Z"/></svg><h3>Ideje za obrok</h3><p>Tapneš, kaj imaš doma, in predlogi se prilagodijo. Tudi vegetarijansko in vegansko.</p></li>
+        <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4M6 5h11.500l-2.200 3.500 2.200 3.500H6"/></svg><h3>Cilji in sezona</h3><p>Tekma, dvig ali datum. Čas do takrat se razdeli na predlagane faze.</p></li>
+        <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="2.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/></svg><h3>Koledar</h3><p>Sestaviš običajen teden in plan se zapiše štiri tedne naprej.</p></li>
+        <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.500" y="4.500" width="6" height="6" rx="1.300"/><rect x="13.500" y="4.500" width="6" height="6" rx="1.300"/><rect x="4.500" y="13.500" width="6" height="6" rx="1.300"/><rect x="13.500" y="13.500" width="6" height="6" rx="1.300"/></svg><h3>Vaje in lestvice</h3><p>Pet poti po korakih: muscle-up, stoja na rokah, počep na eni nogi, L-sit in lokostrelska skleca.</p></li>
+        <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18.500" r="2"/><circle cx="18" cy="5.500" r="2"/><path d="M8 18.500h7a3.250 3.250 0 0 0 0-6.500H9a3.250 3.250 0 0 1 0-6.500h7"/></svg><h3>Tek in kolo</h3><p>Uvoziš datoteko GPX ali TCX iz ure ali aplikacije za tek, ali pa vpišeš na roko.</p></li>
+        <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.500 3.500 10 14M20.500 3.500 14 20.500l-4-6.500-6.500-4 17-6.500Z"/></svg><h3>Pošlji trening</h3><p>Trening pošlješ kot povezavo. Kdor jo odpre, dobi iste vaje.</p></li>
+        <li><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9.500" r="1.500"/><path d="m4.500 17 4.500-4 3 2.500 3.500-4 4 4"/></svg><h3>Slike za objavo</h3><p>Story, objava ali plakat s kodo QR, z mišicami, ki so delale.</p></li>
+      </ul></div></section>
+
+    <section class="closer cream" aria-labelledby="h-blizu"><div class="wide-wrap"><h2 id="h-blizu" class="title">Poglej <span class="gold-dark">od blizu.</span></h2>
+      <div class="layout"><ul class="pills">
+        <li><button type="button" data-look="ready" data-alt="Pripravljenost 85 od 100, pod njo HRV, pulz, spanje in obremenitev." aria-pressed="true"><i aria-hidden="true"></i><span>Pripravljenost</span></button></li>
+        <li><button type="button" data-look="train" data-alt="Predlagan trening: pet vaj za hrbet in roke." aria-pressed="false"><i aria-hidden="true"></i><span>Današnji trening</span></button></li>
+        <li><button type="button" data-look="rest" data-alt="Spočitih je 11 od 15 mišičnih skupin, za ostale teče odštevanje." aria-pressed="false"><i aria-hidden="true"></i><span>Okrevanje mišic</span></button></li>
+        <li><button type="button" data-look="season" data-alt="Časovnica sezone in cilj na polmaratonu." aria-pressed="false"><i aria-hidden="true"></i><span>Cilji</span></button></li>
+        <li><button type="button" data-look="calendar" data-alt="Mesec z opravljenimi in načrtovanimi treningi." aria-pressed="false"><i aria-hidden="true"></i><span>Koledar</span></button></li>
+        <li><button type="button" data-look="work" data-alt="Graf kondicije, utrujenosti in forme." aria-pressed="false"><i aria-hidden="true"></i><span>Kondicija</span></button></li>
+        <li><button type="button" data-look="moves" data-alt="Koraki do muscle-upa, opravljeni štirje od sedmih." aria-pressed="false"><i aria-hidden="true"></i><span>Lestvice</span></button></li>
+        <li><button type="button" data-look="coach" data-alt="Začetek pregleda ponovitev: izbira vaje, snemanje ali izbira videa." aria-pressed="false"><i aria-hidden="true"></i><span>Snemanje serije</span></button></li>
+      </ul><div class="picture scene"><div class="phone look"><img src="/fit-beta/img/ready.webp" width="640" height="1385" alt="Pripravljenost 85 od 100, pod njo HRV, pulz, spanje in obremenitev." loading="lazy" decoding="async"></div></div></div></div></section>
+
+    <section class="band night" id="kako" aria-labelledby="h-kako"><div class="wrap"><div class="center"><p class="eyebrow">Kako deluje</p><h2 id="h-kako" class="headline">Do prvega vpisa <span class="gold">v treh korakih.</span></h2></div>
+      <ol class="points"><li><span class="n">1</span><h3>Vpiši e-naslov.</h3><p>Povezavo do bete dobiš po pošti. Če je ni, poglej še med neželeno.</p></li>
+        <li><span class="n">2</span><h3>Dodaj na začetni zaslon.</h3><p>Povezavo odpri v Safariju ali Chromu in v meniju izberi »Dodaj na začetni zaslon«. Naredi to pred prvim vpisom, ker ima ikona na iPhonu svojo shrambo.</p></li>
+        <li><span class="n">3</span><h3>Vpiši trening.</h3><p>Izbereš cilj za 30 dni in začneš. Če želiš najprej samo pogledati, odpreš primer z izmišljenimi podatki.</p></li></ol></div></section>
+
+    <section class="band ivory" id="novosti" aria-labelledby="h-novo"><div class="wrap"><h2 id="h-novo" class="headline center">Kaj je <span class="gold-dark">novega.</span></h2><p class="date center">Beta, 25. december 2026</p>
+      <dl class="table">
+        <div><dt>Kilogrami ob serijah</dt><dd>Pri vpisu opravljenega treninga težo vtipkaš kar ob serijah. Zadnja teža je že izpisana bledo v polju.</dd></div>
+        <div><dt>Teža za naslednjič</dt><dd>Pod vsako vajo z utežjo je ena vrstica: koliko naslednjič in pri koliko ponovitvah začeti.</dd></div>
+        <div><dt>30-dnevni vzpon</dt><dd>Ob odprtju vidiš goro in kje na poti si. Po treningu se luč premakne višje.</dd></div>
+        <div><dt>Nočni videz</dt><dd>Gora ponoči, zlata pot in čez aplikacijo fotografija jezera v modri uri.</dd></div>
+      </dl></div></section>
+
+    <section class="band cream" aria-labelledby="h-zasebnost"><div class="wrap center">
+      <svg class="lock" viewBox="0 0 64 64" aria-hidden="true"><path d="M20 28v-7a12 12 0 0 1 24 0v7" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><rect x="12" y="27" width="40" height="30" rx="8" fill="currentColor"/><circle cx="32" cy="39.500" r="4" fill="#efe9dc"/><rect x="30.250" y="41" width="3.500" height="8" rx="1.750" fill="#efe9dc"/></svg>
+      <h2 id="h-zasebnost" class="headline">Brez računa. <span class="gold-dark">Vpisi ostanejo pri tebi.</span></h2>
+      <ul class="privacy">
+        <li><h3>V aplikaciji</h3><p>Treningi, obroki, spanec in teža se shranijo samo v tvojem brskalniku. Nikamor jih ne pošiljamo. Zato jih tudi ne moremo obnoviti: občasno shrani kopijo.</p></li>
+        <li><h3>Video</h3><p>Pregled ponovitev teče na telefonu. Posnetek se ne naloži na splet.</p></li>
+        <li id="zasebnost"><h3>Prijava na beto</h3><p>Shranimo tvoj e-naslov in čas prijave, da ti pošljemo povezavo do bete in občasna sporočila o njej. Podlaga je tvoja privolitev. Naslov hrani in sporočila pošilja ameriško podjetje Resend, prijava pa gre čez strežnik podjetja Vercel, kjer gostuje ta stran. Naslova ne prodajamo in ga ne damo nikomur drugemu. Shranjen je, dokler ga ne izbrišemo.</p>
+          <p>Za izbris, popravek ali kopijo podatkov piši upravljavcu: <mark>[IME UPRAVLJAVCA]</mark>, <mark>[KONTAKTNI E-NASLOV]</mark>. Privolitev lahko umakneš kadar koli. Pritožiš se lahko Informacijskemu pooblaščencu.</p></li>
+        <li><h3>Ta stran</h3><p>Nima piškotkov, sledilcev ali zunanjih pisav.</p></li>
+      </ul></div></section>
+
+    <section class="faq ivory" aria-labelledby="vprasanja"><div class="wrap"><h2 id="vprasanja">Vprašanja</h2>
+      <details><summary>Kako pridem do bete?</summary><p>Vpiši e-naslov. Po pošti dobiš povezavo, ki jo odpreš v brskalniku na telefonu. Trgovine z aplikacijami ne potrebuješ.</p></details>
+      <details><summary>Ali kaj stane?</summary><p>Beta je brezplačna in odprta so vsa orodja.</p></details>
+      <details><summary>Ali rabim račun?</summary><p>Ne. E-naslov je samo za povezavo do bete. V aplikaciji ni prijave.</p></details>
+      <details><summary>Ali dela brez interneta?</summary><p>Da, ko se ob prvem odprtju shrani na telefon. Pregled ponovitev je večji, okoli 20 MB, zato se shranjuje posebej. V nastavitvah vidiš, ali je že pripravljen.</p></details>
+      <details><summary>Kaj, če zamenjam telefon ali počistim brskalnik?</summary><p>Vpisi so samo v brskalniku, v katerem jih narediš, in se med napravami ne prenašajo sami. V nastavitvah shraniš kopijo v datoteko in jo na novem telefonu obnoviš. Med beto to naredi večkrat.</p></details>
+      <details><summary>Ali se poveže z uro?</summary><p>Neposredno ne. Tek ali kolo uvoziš z datoteko GPX ali TCX, pulz in HRV pa po želji vpišeš zjutraj na roko.</p></details>
+      <details><summary>Kako natančen je pregled ponovitev?</summary><p>Je pomoč pri vadbi. Meri iz ene kamere, zato mora telefon mirovati točno od strani, v kadru pa mora biti celo telo. Če ocena ni prava, jo popraviš in aplikacija to upošteva pri tvojih naslednjih pregledih.</p></details>
+      <details><summary>Ali je to zdravniški nasvet?</summary><p>Ne. Pripravljenost, okrevanje in tehnika so ocene iz tvojih vpisov in posnetkov. Ob bolečini, bolezni ali nosečnosti se posvetuj z zdravnikom.</p></details>
+      <details><summary>V katerem jeziku je?</summary><p>V slovenščini in angleščini. Jezik izbereš ob začetku ali v nastavitvah.</p></details>
+    </div></section>
+
+    <section class="end night" aria-labelledby="h-konec"><div class="end-in">
+      <img src="/fit-beta/icon-192.png" width="112" height="112" alt="" loading="lazy">
+      <h2 id="h-konec" class="word">Lačne mišice</h2><p class="tag">Naslednji trening je prvi korak na goro.</p>
+      <form class="signup" data-beta novalidate>
+            <div class="row">
+              <label class="sr" for="e2">Tvoj e-naslov</label>
+              <input id="e2" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="Tvoj e-naslov" required aria-describedby="e2-note e2-msg">
+              <button type="submit">Pošlji mi povezavo</button>
+            </div>
+            <div class="trap" aria-hidden="true"><label>Tega polja ne izpolni <input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+            <p class="msg" id="e2-msg" role="status" aria-live="polite"></p>
+            <p class="consent" id="e2-note">S prijavo se strinjaš, da ti na ta naslov pošljemo povezavo do bete in občasna sporočila o njej. Nič drugega. <a href="#zasebnost">Zasebnost</a></p>
+            <noscript><p class="consent">Za prijavo mora biti v brskalniku vklopljen JavaScript.</p></noscript>
+          </form>
+      <p class="fine">Beta je brezplačna. Brez računa, v slovenščini in angleščini.</p>
+    </div></section>
+  </main>
+
+  <footer><nav aria-label="Noga"><a href="#funkcije">Funkcije</a><a href="#novosti">Novosti</a><a href="#vprasanja">Vprašanja</a><a href="#zasebnost">Zasebnost</a></nav>
+    <p>Lačne mišice. Splošne informacije o vadbi in prehrani, ne zdravniški nasvet.</p>
+    <p>Fotografija na zaslonih: <a href="https://commons.wikimedia.org/wiki/File:043_Matterhorn_reflecting_in_Stellisee_at_sunset_Photo_by_Giles_Laurent.jpg" rel="noopener">Matterhorn, Stellisee, Giles Laurent</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener">CC BY-SA 4.0</a>, barve prilagojene. Pisavi: <a href="/fit-beta/fonts/GEIST-OFL.txt">Geist</a> in <a href="/fit-beta/fonts/MARCELLUS-OFL.txt">Marcellus</a>.</p></footer>
+  <script src="/fit-beta/page.js" defer></script>
+</body>
+</html>
