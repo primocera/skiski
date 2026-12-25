@@ -30,7 +30,7 @@ export const RAISED = [ // masonry blocks one can stand on
 ];
 const EDGE = [[34, 25], [12, 27], [-12, 26], [-24, 17], [-33, 7.5], [-52, 7.5], [-60, 17], [-72, 27], [-112, 28], [-122, 14], [-131, 7.5], [-155, 7.5], [-158, 16], [-206, 16]];
 function halfWidth(z) { for (let i = 0; i < EDGE.length - 1; i++) { const a = EDGE[i], b = EDGE[i + 1]; if (z <= a[0] && z >= b[0]) return lerp(a[1], b[1], smooth(a[0], b[0], z)); } return EDGE[0][1]; }
-export const edgeD = (x, z) => Math.min(halfWidth(z) - Math.abs(x) + (z < -150 ? 0 : (fbm(x * 0.13 + 3, z * 0.16) - 0.5) * 5), z + 191.4, 24.5 - z);
+const edge0 = (x, z) => Math.min(halfWidth(z) - Math.abs(x) + (z < -150 ? 0 : (fbm(x * 0.13 + 3, z * 0.16) - 0.5) * 5), z + 191.4, 24.5 - z);
 
 export function waterD(x, z, raw) { // below 0 = in water
   let d = (Math.hypot((x - 2) / 17, (z + 2) / 11.5) - 1) * 12 + (fbm(x * 0.22, z * 0.22) - 0.5) * 3.4;
@@ -42,7 +42,9 @@ export function waterD(x, z, raw) { // below 0 = in water
   return d;
 }
 const cliffNW = (x, z) => smooth(0, 1.5, Math.min(-113.2 - z, -5.5 - x + (z + 113) * 0.1 + (noise(x, z * 0.5) - 0.5) * 2));
-export const pathD = (x, z) => { let d = 1e9; for (const p of PATHS) d = Math.min(d, polyD(x, z, p)); return d; };
+const path0 = (x, z) => { let d = 1e9; for (const p of PATHS) d = Math.min(d, polyD(x, z, p)); return d; };
+const GORGE = [[21.6, 4.4], [25, 4.2], [29, 4.6], [36, 4.6]], gorge = (x, z) => x < 20 ? -9 : 2.9 + (noise(x * 0.6, z * 0.6) - 0.5) * 1.2 - Math.abs(z - 4.5); // the way into the east
+export const edgeD = (x, z) => Math.max(edge0(x, z), Math.min(gorge(x, z), 36.5 - x)), pathD = (x, z) => Math.min(path0(x, z), polyD(x, z, GORGE));
 export function groundY(x, z, pd = pathD(x, z), e = edgeD(x, z), wd = waterD(x, z, true)) {
   const south = smooth(16, 24, z), c = cliffNW(x, z);
   let h = (fbm(x * 0.11, z * 0.11) - 0.5) * 1.1 * smooth(0.5, 6, pd) + 0.02;
@@ -91,7 +93,7 @@ export const trees = [], bushes = [], rocks = [], solids = [];
   put(props.willow.x, props.willow.z, 1, 'willow'); put(-14.2, -9.2, 0.9, 'willow'); put(-25, -86, 1, 'willow');
   for (const [x, z, s] of [[-12.5, 19, 1], [6.5, 20.5, 0.95], [22.5, 18, 1.1], [-23, 17, 1.1], [24, -4, 1], [-24.5, -5, 1.05], [13.6, -21, 1], [2.6, -15.8, 0.8], [-13, -23, 1.05], [5, -26, 0.9], [-9, -62.5, 1], [13, -60.5, 1], [22, -70, 1.05], [-25, -68, 1], [-24, -90, 0.9], [27, -104, 1], [21.6, -117, 0.95], [-6, -96.4, 0.75], [12.5, -115.6, 0.85], [22, -76.5, 0.9]]) put(x, z, s);
   const okSpot = (x, z) => waterD(x, z) > 1.2 && z > -156;
-  for (let i = 0; i < 5200; i++) { const x = X0 + 2 + r() * (W - 4), z = 28 - r() * 186, e = edgeD(x, z); if (e < -2.1 && e > -9 && okSpot(x, z) && cliffNW(x, z) < 0.01 && far(x, z, 3.5)) put(x, z, 0.8 + r() * 0.45, r() < 0.22 ? 'pine' : 'oak'); }
+  for (let i = 0; i < 5200; i++) { const x = X0 + 2 + r() * (W - 4), z = 28 - r() * 186, e = edge0(x, z); if (e < -2.1 && e > -9 && okSpot(x, z) && cliffNW(x, z) < 0.01 && far(x, z, 3.5)) put(x, z, 0.8 + r() * 0.45, r() < 0.22 ? 'pine' : 'oak'); }
   for (let i = 0; i < 240; i++) { const x = -27 + r() * 21, z = -117 - r() * 8; if (Math.abs(x + 17) > 4.8 && far(x, z, 3.2)) put(x, z, 0.8 + r() * 0.3, r() < 0.5 ? 'pine' : 'oak'); }
   for (let x = -33; x < 34; x += 3.3) put(x + r(), 26.6 + r() * 1.4, 0.75 + r() * 0.2);
   const key = [...spots.chests, ...spots.beacons, ...spots.climbs.map(c => c.from), spots.spawn, spots.hobb, spots.dock, spots.campfire, spots.spear, spots.mount, spots.well, ...fires, ...camps];
@@ -102,16 +104,17 @@ export const trees = [], bushes = [], rocks = [], solids = [];
     return true;
   };
   for (let i = 0; i < 1500; i++) {
-    const x = X0 + 4 + r() * (W - 8), z = 25 - r() * 170, e = edgeD(x, z);
-    if (e < 0.3 || waterD(x, z) < 1 || pathD(x, z) < 2.6 || !free(x, z, 2.4) || !far(x, z, 2.2) || bushes.some(b => Math.hypot(b.x - x, b.z - z) < 2.3)) continue;
+    const x = X0 + 4 + r() * (W - 8), z = 25 - r() * 170, e = edge0(x, z);
+    if (e < 0.3 || waterD(x, z) < 1 || path0(x, z) < 2.6 || !free(x, z, 2.4) || !far(x, z, 2.2) || bushes.some(b => Math.hypot(b.x - x, b.z - z) < 2.3)) continue;
     if (e < 2.4 || r() < 0.16) bushes.push({ x, z, s: 0.7 + r() * 0.5, ry: r() * 6.3, tone: r() });
   }
   for (let i = 0; i < 900; i++) {
-    const x = X0 + 4 + r() * (W - 8), z = 24 - r() * 172, e = edgeD(x, z), w = waterD(x, z), wet = w < -0.9 && w > -4 && r() < 0.5;
-    if (!wet && (w < 0.8 || pathD(x, z) < 2.4 || e < -0.6 || !(e < 1.2 || r() < 0.12))) continue;
+    const x = X0 + 4 + r() * (W - 8), z = 24 - r() * 172, e = edge0(x, z), w = waterD(x, z), wet = w < -0.9 && w > -4 && r() < 0.5;
+    if (!wet && (w < 0.8 || path0(x, z) < 2.4 || e < -0.6 || !(e < 1.2 || r() < 0.12))) continue;
     if (!free(x, z, 2.4) || rocks.some(b => Math.hypot(b.x - x, b.z - z) < (wet ? 4.5 : 3)) || STONES.some(b => Math.hypot(b.x - x, b.z - z) < 2.2) || DECKS.some(b => x > b.x0 - 1.8 && x < b.x1 + 1.8 && z > b.z0 - 3 && z < b.z1 + 1.5)) continue;
     rocks.push({ x, z, s: 0.5 + r() * 0.6, ry: r() * 6.3, wet });
   }
+  for (const l of [trees, bushes, rocks]) for (let i = l.length; i--;) if (l[i].x > 21 && gorge(l[i].x, l[i].z) > (l === trees ? -1.6 : -0.9)) l.splice(i, 1);
   const C = (x, z, r) => solids.push({ x, z, r }), B = (x, z, hx, hz, ry = 0) => solids.push({ x, z, hx, hz, ry });
   for (const t of trees) C(t.x, t.z, 0.42 * t.s); for (const b of bushes) C(b.x, b.z, 0.55 * b.s); for (const b of rocks) C(b.x, b.z, 0.75 * b.s);
   for (const w of walls) B(w.x, w.z, w.l / 2, w.d / 2, w.ry); for (const c of columns) C(c.x, c.z, 0.5);

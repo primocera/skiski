@@ -5,6 +5,7 @@ import { createGame } from './game.js';
 import { createSprites } from './sprites.js';
 import { createFx } from './fx.js';
 import { createPost } from './post.js';
+import { createLands } from './lands.js';
 
 await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30))); // let the ember paint first
 const mobile = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('m');
@@ -12,14 +13,13 @@ const canvas = document.getElementById('game'), renderer = new THREE.WebGLRender
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 1, 90);
 let game; const on = new Proxy({}, { get: (_, k) => { const v = game && game.on[k]; return typeof v === 'function' || v === undefined ? (...a) => game?.on[k]?.(...a) : v; } });
-// Two worlds, one at a time: the valley, and the land to the east of it. Going from one to the other saves and starts the page again.
 if (new URLSearchParams(location.search).has('east')) { // a link straight into the east; everything else in the save stays
   try { const s = JSON.parse(localStorage.getItem('emberwake1')) || { v: 1 }; if (s.region !== 'east') localStorage.setItem('emberwake1', JSON.stringify({ ...s, region: 'east', pos: null, rest: null })); } catch { /* no storage */ } history.replaceState(null, '', location.pathname);
 }
 let region = ''; try { region = JSON.parse(localStorage.getItem('emberwake1'))?.region || ''; } catch { /* no save yet */ }
-const { createWorld, U } = await (region === 'east' ? import('./east.js') : import('./world.js'));
-const world = createWorld(scene, { mobile, renderer }), sprites = createSprites(scene, world, { mobile, renderer }), fx = createFx(scene, { mobile, world, camera }), post = createPost(renderer, scene, camera, { mobile, U, east: region === 'east' }), audio = createAudio(), ui = createUI(document.getElementById('ui'), on, { mobile, sprites });
-game = createGame({ scene, camera, world, sprites, fx, audio, ui, post, mobile, region }); ui.project = game.project;
+const t0 = performance.now(); const lands = createLands(scene, region, { mobile, renderer }), world = lands.world; window.__t = { modules: t0 | 0, lands: performance.now() - t0 | 0 };
+const sprites = createSprites(scene, world, { mobile, renderer }), fx = createFx(scene, { mobile, world, camera }), post = createPost(renderer, scene, camera, { mobile, U: lands.U }), audio = createAudio(), ui = createUI(document.getElementById('ui'), on, { mobile, sprites });
+game = createGame({ scene, camera, world, sprites, fx, audio, ui, post, mobile, lands }); ui.project = game.project;
 Object.assign(window, { __game: game, __renderer: renderer, __scene: scene });
 
 // Sharpness follows the frame rate, but 33 ms is simply what low power mode allows, so it never lowers anything on a phone.
@@ -37,7 +37,7 @@ addEventListener('pointerup', e => { if (e.pointerType !== 'touch' && e.button =
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (Math.abs(e.deltaY) > 20) game.on.weapon(); }, { passive: false });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-game.init(); let last = performance.now(), avg = 16, n = 0, shown = 0;
+game.init(); game.warm(renderer); console.info('ready', performance.now() | 0); let last = performance.now(), avg = 16, n = 0, shown = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (window.__hold) { last = now; return; } const ms = now - last; last = now; game.update(Math.min(.05, Math.max(.0001, ms / 1000)));
   renderer.info.autoReset = false; renderer.info.reset(); post.render(ms / 1000);

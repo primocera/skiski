@@ -82,5 +82,7 @@ export function createFoes(G) {
     return fight;
   }
   const wrap = f => (f.hurt ||= (a, b, c, o) => hurt(f, a, b, c, o), f);
-  return { list, shots, spawn, update, hurt, stagger, shot, wrap, clearShots() { for (const s of shots) s.pr.remove(); shots.length = 0; }, reset() { for (const f of list) { f.tell?.end(); f.a.remove(); } list.length = 0; world.camps.forEach(fillCamp); }, removeSummons() { for (let i = list.length; i--;) if (!list[i].camp) { list[i].tell?.end(); list[i].a.remove(); list.splice(i, 1); } } };
+  // foes of the land one leaves wait where they are; camps of a new land are filled the first time
+  function swap(bank) { const old = list.splice(0); for (const f of old) { f.tell?.end(); f.tell = null; if (f.st !== 'idle' && f.st !== 'die') { go(f, 'back'); f.seen = 0; } f.a.group.visible = false; } if (bank) list.push(...bank); else { world.camps.forEach(fillCamp); list.forEach(wrap); } return old; }
+  return { swap, list, shots, spawn, update, hurt, stagger, shot, wrap, clearShots() { for (const s of shots) s.pr.remove(); shots.length = 0; }, reset() { for (const f of list) { f.tell?.end(); f.a.remove(); } list.length = 0; world.camps.forEach(fillCamp); }, removeSummons() { for (let i = list.length; i--;) if (!list[i].camp) { list[i].tell?.end(); list[i].a.remove(); list.splice(i, 1); } } };
 }

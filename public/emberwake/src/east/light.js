@@ -55,7 +55,7 @@ void cutaway(float strength) { // things between the camera and the hero melt aw
 const LFB = THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_POINT_LIGHTS > 0 )', '#if 0 && ( NUM_POINT_LIGHTS > 0 )');
 // head: extra declarations, vert: after begin_vertex, color: replaces the colour step, wrap: how soft fire light wraps
 export function lit(key, { head = '', vhead = '', vert = '', normal = '', color = '', nfrag = '', extra = '', wrap = 0.25, cut = 0, ...o }) {
-  const m = new THREE.MeshLambertMaterial(o); m.customProgramCacheKey = () => 'ew-' + key;
+  const m = new THREE.MeshLambertMaterial(o); m.customProgramCacheKey = () => 'ee-' + key;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform float uTime, uNight; uniform vec3 uHero;\n${vhead}`);

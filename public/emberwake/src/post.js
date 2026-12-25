@@ -25,15 +25,15 @@ export function createPost(renderer, scene, camera, { mobile = false, U, east = 
   composer.addPass(bloom); if (!mobile) composer.addPass(new OutputPass());
   const px = new THREE.Vector2(1, 1), un = () => ({ tDiffuse: { value: null }, uFocus: { value: 0.45 }, uBlur: { value: 1 }, uSoft: { value: 0 }, uPx: { value: px } });
   const h = new ShaderPass({ uniforms: un(), vertexShader: VS, fragmentShader: BLUR + 'void main(){ gl_FragColor = vec4(soft(vec2(1., 0.)), 1.); }' });
-  const v = new ShaderPass({ uniforms: { ...un(), uNight: { value: 0 }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) } }, vertexShader: VS, fragmentShader: 'uniform float uNight; uniform vec4 uFlash;' + BLUR + (mobile ? DISC : 'void main(){ vec3 c = max(soft(vec2(0., 1.)), 0.);') + ` vec2 q = vUv - .5; float l = dot(c, vec3(.3, .59, .11));
-    c = mix(vec3(l), c, mix(.95, .94, uNight)); ${east ? 'c.g -= max(c.g - max(c.r, c.b), 0.) * .45 * uNight;' : ''} vec3 s = c * c * (3. - 2. * c); c = mix(c, s, mix(.30, .22, uNight));
-    c += mix(vec3(.030, .012, -.020), vec3(.020, .004, -.012), uNight) * smoothstep(.3, .9, l) + mix(vec3(.004, .010, -.004), ${east ? 'vec3(.006, .020, .046)' : 'vec3(-.004, .012, .026)'}, uNight) * smoothstep(.45, .0, l);
-    ${east ? 'c = mix(c * vec3(.955, .945, .90) + vec3(.012, .036, .118), c, uNight);' : ''} // day: thin warm haze, no pure darks
-    c *= 1. - dot(q, q) * mix(${east ? '.46' : '.40'}, ${east ? '.95' : '.62'}, uNight); c = mix(c, uFlash.rgb, uFlash.a); gl_FragColor = vec4(c, 1.); }` });
+  const v = new ShaderPass({ uniforms: { ...un(), uNight: { value: 0 }, uEast: { value: 0 }, uFade: { value: 1 }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) } }, vertexShader: VS, fragmentShader: 'uniform float uNight, uEast, uFade; uniform vec4 uFlash;' + BLUR + (mobile ? DISC : 'void main(){ vec3 c = max(soft(vec2(0., 1.)), 0.);') + ` vec2 q = vUv - .5; float l = dot(c, vec3(.3, .59, .11));
+    c = mix(vec3(l), c, mix(.95, .94, uNight)); c.g -= max(c.g - max(c.r, c.b), 0.) * .45 * uNight * uEast; vec3 s = c * c * (3. - 2. * c); c = mix(c, s, mix(.30, .22, uNight));
+    c += mix(vec3(.030, .012, -.020), vec3(.020, .004, -.012), uNight) * smoothstep(.3, .9, l) + mix(vec3(.004, .010, -.004), mix(vec3(-.004, .012, .026), vec3(.006, .020, .046), uEast), uNight) * smoothstep(.45, .0, l);
+    c = mix(c * vec3(.955, .945, .90) + vec3(.012, .036, .118), c, max(uNight, 1. - uEast)); // day: thin warm haze, no pure darks
+    c *= 1. - dot(q, q) * mix(mix(.40, .46, uEast), mix(.62, .95, uEast), uNight); c = mix(c, uFlash.rgb, uFlash.a) * uFade; gl_FragColor = vec4(c, 1.); }` });
   for (const p of [h, v]) p.uniforms.uPx = p.material.uniforms.uPx = { value: px }; if (!mobile) composer.addPass(h); composer.addPass(v);
   let fl = 0;
   return {
-    composer, bloom,
+    composer, bloom, land(u, e) { U = u; east = e; v.uniforms.uEast.value = e ? 1 : 0; }, dim(k) { v.uniforms.uFade.value = 1 - k; },
     setSize(w, hh, pr) { composer.setPixelRatio(pr); composer.setSize(w, hh); if (mobile) bloom.setSize(w * pr / 2, hh * pr / 2); const k = hh * pr / 720; px.set(k * 1.25 / (w * pr), k * 1.25 / (hh * pr)); },
     setFocus(y) { h.uniforms.uFocus.value = v.uniforms.uFocus.value = y; },
     flash(hex, a = 0.5) { const c = new THREE.Color(hex).convertLinearToSRGB(); v.uniforms.uFlash.value.set(c.r, c.g, c.b, a); fl = a; },
