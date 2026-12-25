@@ -6,6 +6,7 @@ import { createGrass, createTrees } from './world/plants.js';
 import { createBuildings } from './world/build.js';
 import { createFlames, createFall, createAir, PX } from './world/flames.js';
 
+export { U };
 const C = h => new THREE.Color(h), SKY = [ // golden afternoon, deep night, dawn
   { sun: C('#ffdcae'), si: 3.5, dir: [-15, 17, 7], sky: C('#c4d6c0'), gr: C('#6d6244'), hi: 1.3, fog: C('#8c8a55'), fire: 0.5 },
   { sun: C('#6fa4e6'), si: 1.25, dir: [11, 20, 5], sky: C('#3a7a9c'), gr: C('#12242e'), hi: 0.85, fog: C('#071a26'), fire: 1.1 },

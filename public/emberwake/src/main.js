@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { createUI } from './ui.js';
 import { createAudio } from './audio.js';
 import { createGame } from './game.js';
-import { createWorld } from './world.js';
 import { createSprites } from './sprites.js';
 import { createFx } from './fx.js';
 import { createPost } from './post.js';
@@ -13,8 +12,11 @@ const canvas = document.getElementById('game'), renderer = new THREE.WebGLRender
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 1, 90);
 let game; const on = new Proxy({}, { get: (_, k) => { const v = game && game.on[k]; return typeof v === 'function' || v === undefined ? (...a) => game?.on[k]?.(...a) : v; } });
-const world = createWorld(scene, { mobile, renderer }), sprites = createSprites(scene, world, { mobile, renderer }), fx = createFx(scene, { mobile, world, camera }), post = createPost(renderer, scene, camera, { mobile }), audio = createAudio(), ui = createUI(document.getElementById('ui'), on, { mobile, sprites });
-game = createGame({ scene, camera, world, sprites, fx, audio, ui, post, mobile }); ui.project = game.project;
+// Two worlds, one at a time: the valley, and the land to the east of it. Going from one to the other saves and starts the page again.
+let region = ''; try { region = JSON.parse(localStorage.getItem('emberwake1'))?.region || ''; } catch { /* no save yet */ }
+const { createWorld, U } = await (region === 'east' ? import('./east.js') : import('./world.js'));
+const world = createWorld(scene, { mobile, renderer }), sprites = createSprites(scene, world, { mobile, renderer }), fx = createFx(scene, { mobile, world, camera }), post = createPost(renderer, scene, camera, { mobile, U, east: region === 'east' }), audio = createAudio(), ui = createUI(document.getElementById('ui'), on, { mobile, sprites });
+game = createGame({ scene, camera, world, sprites, fx, audio, ui, post, mobile, region }); ui.project = game.project;
 Object.assign(window, { __game: game, __renderer: renderer, __scene: scene });
 
 // Sharpness follows the frame rate, but 33 ms is simply what low power mode allows, so it never lowers anything on a phone.

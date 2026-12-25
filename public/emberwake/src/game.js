@@ -1,6 +1,6 @@
 // The whole adventure: hero, story, fishing, food, travel. Foes, boss and ground warnings live in game/.
 import * as THREE from 'three';
-import { WEAPONS, SKILLS, PARRY, DODGE, FOES, ITEMS, DISHES, MUSH, BUFFS, CHESTS, STORY, TALK, cook, DEG } from './data.js';
+import { WEAPONS, SKILLS, PARRY, DODGE, FOES, ITEMS, DISHES, MUSH, BUFFS, CHESTS, ECHESTS, STORY, TALK, cook, DEG } from './data.js';
 import { createTells } from './game/tells.js';
 import { createFoes } from './game/foes.js';
 import { createBoss } from './game/boss.js';
@@ -28,7 +28,11 @@ export function createGame(X) {
   const dist = s => Math.hypot(H.p.x - s.x, H.p.z - s.z);
   function save(now) { if (boss.on && !now) return; S.hp = H.hp; if (H.st !== 'dead' && H.st !== 'climb' && !boss.on) S.pos = [H.p.x, H.p.z]; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private mode */ } }
   function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 ? Object.assign(fresh(), s) : null; } catch { return null; } }
-  const story = () => STORY.find(q => !q.done(S));
+  // the land in the east has its own chests, and its own small goal
+  const east = G.region === 'east', opened = east ? (S.east ||= []) : S.chests, GATE = east ? spots.exit : { x: 23.6, z: 3.4 };
+  const EAST = { id: 'east', text: 'Look for the chests of the Millrace', n: spots.chests.length, count: () => opened.length, at: 'echest' }, HOME = { id: 'home', text: 'Explore, or take the western path home', at: 'home' };
+  const story = () => east ? (opened.length < EAST.n ? EAST : HOME) : STORY.find(q => !q.done(S));
+  function travel() { if (G.leaving) return; if (G.fight || boss.on) { ui.toast('Not while they are near'); audio.sfx('deny'); return; } G.leaving = true; G.paused = true; audio.sfx('step'); S.region = east ? '' : 'east'; S.rest = null; S.hp = H.hp; S.pos = east ? [21.6, 4.2] : null; G.noSave = true; localStorage.setItem(KEY, JSON.stringify(S)); try { sessionStorage.setItem('ew-go', '1'); } catch { /* title shows again */ } const v = document.createElement('div'); v.style.cssText = 'position:fixed;inset:0;z-index:30;background:#0c1620;opacity:0;transition:opacity .5s'; document.body.append(v); requestAnimationFrame(() => requestAnimationFrame(() => { v.style.opacity = 1; })); setTimeout(() => location.reload(), 600); }
   function setAnim(n, loop = false, speed = 1) { if (H.an === n && loop) return; H.an = n; hero.setAnim(n, { loop, speed }); }
   const go = (st) => { H.st = st; H.t = 0; };
   function give(id, n = 1) { S.bag[id] = (S.bag[id] || 0) + n; ui.gain(id, ITEMS[id].name, n); audio.sfx('pickup'); }
@@ -40,7 +44,7 @@ export function createGame(X) {
   G.drop = (p, ids, embers) => { const k = Math.min(5, Math.ceil(embers / 4)); for (let i = 0; i < k; i++) addPick('ember', p.x, p.z, { pop: 1, n: Math.ceil(embers / k) }); if (Math.random() < .6) addPick(ids[Math.random() * ids.length | 0], p.x, p.z, { pop: 1 }); };
   (function wild() { // the same herbs in the same places every time
     let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, kinds = ['herb', 'berry', 'mushroom', 'root'], c = new THREE.Vector3(); let n = 0;
-    for (let i = 0; i < 700 && n < 30; i++) { const x = (r() - .5) * 64, z = 24 - r() * 150, id = kinds[r() * 4 | 0]; if (world.waterAt(x, z)) continue; c.set(x, world.heightAt(x, z), z); world.collide(c, .6); if (Math.hypot(c.x - x, c.z - z) > .02 || picks.some(p => Math.hypot(p.x - x, p.z - z) < 7) || Math.hypot(x - spots.campfire.x, z - spots.campfire.z) < 3) continue; addPick(id, x, z); n++; }
+    for (let i = 0; i < 700 && n < 30; i++) { const x = (r() - .5) * 64, z = 24 - r() * 150, id = kinds[r() * 4 | 0]; if (world.waterAt(x, z) || east && z < -47 && z > -76 && x > 0) continue; c.set(x, world.heightAt(x, z), z); world.collide(c, .6); if (Math.hypot(c.x - x, c.z - z) > .02 || picks.some(p => Math.hypot(p.x - x, p.z - z) < 7) || Math.hypot(x - spots.campfire.x, z - spots.campfire.z) < 3) continue; addPick(id, x, z); n++; }
     if (spots.mount) for (const [a, b] of [[2.2, 1], [-2, 1.6]]) addPick('herb', spots.mount.x + a, spots.mount.z + b);
   })();
   function updatePicks(dt) {
@@ -102,7 +106,7 @@ export function createGame(X) {
   function weapon(id) { if (typeof id === 'number') { const l = ['sword', S.spear && 'spear', S.bow && 'bow'].filter(Boolean); id = l[(l.indexOf(S.weapon) + 1) % l.length]; } if (id === S.weapon || (id !== 'sword' && !S[id])) return; S.weapon = id; hero.setWeapon(id); H.step = 0; audio.sfx('draw'); }
 
   // ---------- hare ----------
-  let hare = null; if (spots.mount) { hare = sprites.make('hare'); hare.p = at(spots.mount).clone(); hare.setAnim('idle', { loop: true }); hare.group.position.copy(hare.p); }
+  let hare = null; if (spots.mount || S.hare) { hare = sprites.make('hare'); hare.p = at(spots.mount || spots.spawn).clone(); hare.setAnim('idle', { loop: true }); hare.group.position.copy(hare.p); }
   function mount(on) { if (!hare || !S.hare || on === H.mount) return; if (on && (boss.on || G.area === 'court' && !S.won || !['free'].includes(H.st))) { audio.sfx('deny'); return; } H.mount = on; hare.group.visible = true; if (on) { audio.sfx('hare'); fx.dust(H.p); } else { hare.p.set(H.p.x - H.dx * 1.1 + H.dz * .7, 0, H.p.z - H.dz * 1.1 - H.dx * .7); hare.p.y = world.heightAt(hare.p.x, hare.p.z); H.an = ''; } H.anH = ''; H.hy = 0; }
   function updateHare(dt) {
     if (!hare) return; const set = (n, l = true) => { if (H.anH !== n) { H.anH = n; hare.setAnim(n, { loop: l, speed: 1 }); } };
@@ -149,16 +153,17 @@ export function createGame(X) {
   }
 
   // ---------- things to do with E ----------
-  const chestInfo = i => CHESTS[i % CHESTS.length];
+  const chestInfo = i => (l => l[i % l.length])(east ? ECHESTS : CHESTS);
   function rest(s) { S.flask = S.maxFlask; H.hp = S.maxHp; S.rest = { x: s.x, z: s.z }; save(); }
   function spotNow() {
     if (H.st !== 'free' || boss.on || G.calm) return null; const L = [], q = story(), add = (s, r, text, fn, pr = 0) => { if (!s) return; const d = dist(s); if (d < r) L.push({ d: d - pr, text, fn }); };
     add(spots.hobb, 2.4, 'Talk', talkHobb, .5); add(spots.dock, 1.9, 'Fish', startFish);
     add(spots.campfire, 2.6, 'Cook', openCook);
-    spots.chests.forEach((c, i) => S.chests.includes(i) || add(c, 1.9, 'Open', () => chest(i)));
+    add(GATE, 2.4, east ? 'Go home' : 'Go east', travel);
+    spots.chests.forEach((c, i) => opened.includes(i) || add(c, 1.9, 'Open', () => chest(i)));
     spots.beacons.forEach((b, i) => { if (!S.beacons[i]) { if (i < 2 || S.won) add(b, 3.2, 'Light the beacon', () => beacon(i), 3); } else add(b, 2.6, 'Rest', () => { go('cook'); setAnim('cook', true); H.restT = 1.1; audio.sfx('rest'); rest({ x: H.p.x, z: H.p.z }); fx.heal(H.p); ui.toast('Rested. Flasks are full.'); }); });
     (spots.climbs || []).forEach(c => { if (Math.abs(world.heightAt(c.from.x, c.from.z) - H.p.y) < 1.4) add(c.from, 1.5, 'Climb', () => climb(c.from, c.to), .2); if (Math.abs(world.heightAt(c.to.x, c.to.z) - H.p.y) < 1.4) add(c.to, 1.3, 'Climb down', () => climb(c.to, c.from)); });
-    if (!S.spear) add(spots.spear, 1.9, 'Take the spear', () => { S.spear = true; world.takeSpear?.(); weapon('spear'); hero.setWeapon('spear'); ui.banner('Bridge spear', 'Long reach, narrow thrust'); audio.sfx('treasure'); fx.ember(H.p); if (spearPick) spearPick.visible = false; save(); }, .3);
+    if (!S.spear && spots.spear) add(spots.spear, 1.9, 'Take the spear', () => { S.spear = true; world.takeSpear?.(); weapon('spear'); hero.setWeapon('spear'); ui.banner('Bridge spear', 'Long reach, narrow thrust'); audio.sfx('treasure'); fx.ember(H.p); if (spearPick) spearPick.visible = false; save(); }, .3);
     if (hare && !S.hare) add(spots.mount, 2.6, 'Greet the hare', greet); if (hare && S.hare && !H.mount && dist(hare.p) < 1.6) L.push({ d: 1.5, text: 'Ride', fn: () => mount(true) });
     if (spots.well) add(spots.well, 2.5, S.wishes < 3 ? `Wish  ${40 * (S.wishes + 1)} embers` : 'Listen', wish);
     if (S.beacons[2]) add(spots.bossCentre, 2.4, S.hardWon ? 'Face the Warden again' : 'Wake the Warden, hard', () => startBoss(true));
@@ -167,7 +172,7 @@ export function createGame(X) {
   function talkHobb() { const q = story(); mount(false); G.paused = true; ui.talk('hobb', 'Hobb', TALK[q ? q.id : 'end'], () => { G.paused = false; if (!S.f.hobb) { S.f.hobb = 1; save(); } }); }
   function greet() { if (!(S.bag.herb > 0)) { ui.toast('It sniffs at your bag. It would like bitterleaf.', 'herb'); audio.sfx('hare'); return; } S.bag.herb--; S.hare = true; audio.sfx('treasure'); fx.heal(hare.p); ui.banner('Moss hare', mobile ? 'It follows you now' : 'It follows you now. H to ride'); save(); }
   function wish() { const c = 40 * (S.wishes + 1); if (S.wishes >= 3) { ui.toast('Far below, water hums a tune.'); audio.sfx('wish', { vol: .4 }); return; } if (S.embers < c) { audio.sfx('deny'); ui.toast('The well waits for more embers.', 'ember'); return; } S.embers -= c; S.wishes++; S.maxHp += 15; H.hp = S.maxHp; audio.sfx('wish'); fx.heal(H.p); ui.toast('You feel sturdier', 'heart'); save(); }
-  function chest(i) { S.chests.push(i); world.openChest(i); audio.sfx('chest'); const c = chestInfo(i); fx.ember(at(spots.chests[i], .5)); if (c.bow) { S.bow = true; ui.banner('Willow bow', mobile ? 'Tap the weapon to change' : 'Keys 1 2 3 change weapon'); } if (c.heart) { S.maxHp += c.heart; H.hp = S.maxHp; ui.toast(c.text, 'heart'); } if (c.flask) { S.maxFlask++; S.flask = S.maxFlask; ui.toast(c.text, 'flask'); } if (c.items) for (const k in c.items) give(k, c.items[k]); setTimeoutG(() => audio.sfx('treasure'), .3); save(); }
+  function chest(i) { opened.push(i); world.openChest(i); audio.sfx('chest'); const c = chestInfo(i); fx.ember(at(spots.chests[i], .5)); if (c.bow) { S.bow = true; ui.banner('Willow bow', mobile ? 'Tap the weapon to change' : 'Keys 1 2 3 change weapon'); } if (c.embers) S.embers += c.embers; if (c.heart) { S.maxHp += c.heart; H.hp = S.maxHp; ui.toast(c.text, 'heart'); } if (c.flask) { S.maxFlask++; S.flask = S.maxFlask; ui.toast(c.text, 'flask'); } if (c.items) for (const k in c.items) give(k, c.items[k]); setTimeoutG(() => audio.sfx('treasure'), .3); save(); }
   function beacon(i) {
     const q = story(); if (i === 0 && q && ['hobb', 'imps', 'fish', 'cook'].includes(q.id)) { ui.toast(q.id === 'hobb' ? 'Ask Hobb first' : 'Not on an empty stomach. ' + q.text); audio.sfx('deny'); return; } if (i === 1 && !S.beacons[0]) { ui.toast('The lake beacon first'); return; } if (G.fight) { ui.toast('Not while they are near'); audio.sfx('deny'); return; }
     mount(false); go('cast'); H.sk = null; H.stage = 1; setAnim('cast'); S.beacons[i] = true; const b = spots.beacons[i]; const x = b.x - H.p.x, z = b.z - H.p.z, l = Math.hypot(x, z) || 1; H.dx = x / l; H.dz = z / l; world.lightBeacon(i); audio.sfx('beacon'); post.flash('#ffc060', .7); G.shake(.5); fx.ember(at(b, 2)); G.calm = true; rest({ x: H.p.x, z: H.p.z });
@@ -220,18 +225,18 @@ export function createGame(X) {
   // ---------- camera ----------
   const cam = new THREE.Vector3(), look = new THREE.Vector3(); let zoom = 1, seed = 0;
   function moveCamera(dt) {
-    const asp = G.size.w / G.size.h; let D = asp < .8 ? 38 : G.size.h < 480 ? 25 : 28; V.copy(H.p);
+    const asp = G.size.w / G.size.h; let D = asp < .8 ? 38 : G.size.h < 480 ? 25 : 28; V.copy(H.p); if (G.look0) { V.x += G.look0.x; V.z += G.look0.z; }
     if (H.vx || H.vz) { V.x += H.vx * .2; V.z += H.vz * .16; } if (boss.on) { V.lerp(V2.set(boss.p.x, H.p.y, boss.p.z), .32); D *= asp < .8 ? 1.12 : 1.2; } if (H.mount) D *= 1.12; if (F.on) { V.x += H.dx * 2.5; V.z += H.dz * 2.5; D *= .82; } if (H.st === 'cook') D *= .8;
     let k = 1 - Math.exp(-dt * 6.5); if (scenePan) { scenePan.t += dt; const p = scenePan; if (p.path) { const u = clamp(p.t / (p.d - 1)) * (p.path.length - 1), i = Math.min(p.path.length - 2, u | 0), f = u - i, e = f * f * (3 - 2 * f), a = p.path[i], b = p.path[i + 1]; const x = a.x + (b.x - a.x) * e, z = a.z + (b.z - a.z) * e; V.set(x, world.heightAt(x, z), z); D *= 1.25; k = 1 - Math.exp(-dt * 3); if (p.t > p.d) { scenePan = null; cam.copy(H.p); } } else { V.lerp(at(p.s, 1.5).clone(), .8); D *= 1.12; k = 1 - Math.exp(-dt * 2.6); if (p.t > p.d) scenePan = null; } }
     cam.lerp(V, k); zoom += (D - zoom) * (zoom === 1 ? 1 : 1 - Math.exp(-dt * 2.5)); shake = Math.max(0, shake - dt * 2.2); seed += dt * 34; nudge.multiplyScalar(Math.exp(-dt * 9)); const sh = shake * shake * .45, sx = Math.sin(seed * 1.7) * sh, sy = Math.sin(seed * 2.3 + 1) * sh;
     look.set(cam.x + nudge.x + sx, cam.y + .9, cam.z + nudge.y + sy + (asp < .8 && !F.on ? 1.5 : 0));   // upright phones: the hero stands above the buttons
-     const P = 48 * DEG; camera.position.set(look.x, look.y + Math.sin(P) * zoom, look.z + Math.cos(P) * zoom); camera.lookAt(look); camera.updateMatrixWorld();
+     const P = (east ? 46 : 48) * DEG; camera.position.set(look.x, look.y + Math.sin(P) * zoom, look.z + Math.cos(P) * zoom); camera.lookAt(look); camera.updateMatrixWorld();
   }
   function project(v) { const p = v.clone().project(camera); return { x: (p.x * .5 + .5) * G.size.w, y: (-p.y * .5 + .5) * G.size.h }; }
   G.project = project;
 
   // ---------- what the player reads ----------
-  const AT = { hobb: () => spots.hobb, dock: () => spots.dock, fire: () => spots.campfire, spear: () => spots.spear, gate: () => spots.bossGate, boss: () => spots.bossCentre, beacon0: () => spots.beacons[0], beacon1: () => spots.beacons[1], beacon2: () => spots.beacons[2], imp: () => { let b = null, d = 1e9; for (const f of foes.list) if (f.kind === 'imp' && f.st !== 'die') { const q = dist(f.p); if (q < d) { d = q; b = f.p; } } return b || spots.campfire; } };
+  const AT = { home: () => GATE, echest: () => { let b = null, d = 1e9; spots.chests.forEach((c, i) => { if (!opened.includes(i) && dist(c) < d) { d = dist(c); b = c; } }); return b; }, hobb: () => spots.hobb, dock: () => spots.dock, fire: () => spots.campfire, spear: () => spots.spear, gate: () => spots.bossGate, boss: () => spots.bossCentre, beacon0: () => spots.beacons[0], beacon1: () => spots.beacons[1], beacon2: () => spots.beacons[2], imp: () => { let b = null, d = 1e9; for (const f of foes.list) if (f.kind === 'imp' && f.st !== 'die') { const q = dist(f.p); if (q < d) { d = q; b = f.p; } } return b || spots.campfire; } };
   let spot = null, hint = '', useT = 0;
   function hints() { if (!G.started || G.calm || G.paused || H.st === 'dead') return ''; if (!S.f.moved) return mobile ? 'Left thumb to walk' : 'W A S D to walk'; if (G.fight && !boss.on) { if (!S.f.swung) return mobile ? 'Tap the blade' : 'J or click to strike'; if (!S.f.dodged) return mobile ? 'Dodge with the boot' : 'Space to dodge'; if (!S.f.parried && S.kills.imp > 0) return mobile ? 'Shield just before the blow lands' : 'K just before the blow lands'; } if (H.hp < S.maxHp * .45 && !S.f.ate) return mobile ? 'Tap the flask to drink' : 'F to drink'; return ''; }
   function hud(dt) {
@@ -271,10 +276,15 @@ export function createGame(X) {
     const hp = project(V.set(H.p.x, H.p.y + 1, H.p.z)); post.setFocus(clamp(1 - hp.y / G.size.h, .1, .9)); audio.music({ mood: S.time, area: areaId, fight: G.fight ? 1 : 0, boss: boss.on && boss.st !== 'die' ? boss.phase : 0, quiet: H.st === 'dead' });
   }
   function init() {
-    const p = S.pos || [spots.spawn.x, spots.spawn.z]; place(p[0], p[1]); hero.setWeapon(S.weapon); S.beacons.forEach((b, i) => b && world.lightBeacon(i, true)); S.chests.forEach(i => world.openChest(i, true)); world.setTime(S.time, true); world.setGate(S.beacons[1], true); if (S.spear) world.takeSpear?.(true); audio.setSound(S.sound); audio.setMusic(S.music); ui.title(true, !!S.f.hobb);
+    const p = S.pos || [spots.spawn.x, spots.spawn.z]; place(p[0], p[1]); hero.setWeapon(S.weapon); S.beacons.forEach((b, i) => b && world.lightBeacon(i, true)); opened.forEach(i => world.openChest(i, true)); world.setTime(S.time, true); world.setGate(S.beacons[1], true); if (S.spear) world.takeSpear?.(true); audio.setSound(S.sound); audio.setMusic(S.music); ui.title(true, !!S.f.hobb); try { if (sessionStorage.getItem('ew-go')) { sessionStorage.removeItem('ew-go'); on.start(); } } catch { /* fine */ }
     if (hobb) { hobb.group.position.copy(at(spots.hobb)); hobb.setAnim('idle', { loop: true }); hobb.face(0, 1); } moveCamera(1);
   }
-  const hobb = sprites.make('hobb'); let spearPick = null; if (!world.takeSpear && spots.spear) { spearPick = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex('spear'), alphaTest: .4 })); spearPick.scale.setScalar(1.3); spearPick.position.copy(at(spots.spear, 1)); spearPick.visible = !S.spear; scene.add(spearPick); }
+  const hobb = spots.hobb && sprites.make('hobb'); let spearPick = null; if (!world.takeSpear && spots.spear) { spearPick = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex('spear'), alphaTest: .4 })); spearPick.scale.setScalar(1.3); spearPick.position.copy(at(spots.spear, 1)); spearPick.visible = !S.spear; scene.add(spearPick); }
+  { // a small signpost where the two worlds meet
+    const c = document.createElement('canvas'); c.width = 26; c.height = 30; const g = c.getContext('2d'), R = (x, y, w, h, f) => { g.fillStyle = f; g.fillRect(x, y, w, h); };
+    R(11, 4, 4, 26, '#2a1a14'); R(12, 5, 2, 24, '#7a5236'); const l = east ? -1 : 1; for (let i = 0; i < 5; i++) { const w = 21 + (i < 3 ? i : 4 - i) * 2, x = l > 0 ? 2 : 24 - w; R(x, 7 + i * 2, w - 1, 2, i === 0 || i === 4 ? '#2a1a14' : ['', '#c08a55', '#a87447', '#8c5d38'][i]); } R(6, 11, 13, 1, '#3a241a'); R(l > 0 ? 17 : 7, 10, 1, 3, '#3a241a');
+    const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.73), new THREE.MeshLambertMaterial({ map: t, alphaTest: .5, side: THREE.DoubleSide })), x = GATE.x + (east ? -.9 : .9), z = GATE.z - .7; m.position.set(x, world.heightAt(x, z) + .82, z); m.rotation.x = -.3; m.castShadow = true; scene.add(m);
+  }
   addEventListener('pagehide', () => { if (!G.noSave && G.started) save(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && G.started && !G.noSave) save(); });
   return Object.assign(G, { on, inp, F, init, update, save, place, story, startBoss, hero, fishPress, spotNow });
 }

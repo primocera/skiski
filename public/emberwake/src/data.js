@@ -60,6 +60,9 @@ export const CHESTS = [
   { heart: 20, text: 'You feel sturdier' }, { items: { glowcarp: 1, mushroom: 3 }, text: 'A lantern carp, still warm' }, { flask: 1, text: 'One more flask' }, { heart: 20, text: 'You feel sturdier' },
 ];
 
+export const ECHESTS = [
+  { items: { trout: 1, berry: 3 }, text: 'A trout and duskberries' }, { heart: 10, text: 'You feel sturdier' }, { items: { glowcarp: 1, herb: 2 }, text: 'A lantern carp, still warm' }, { flask: 1, text: 'One more flask' }, { heart: 20, embers: 150, text: 'Embers from the old tower' },
+];
 // The list is read top to bottom; the first one not done is what the player sees.
 export const STORY = [
   { id: 'hobb', text: 'Talk to Hobb by the water', at: 'hobb', done: s => s.f.hobb },
