@@ -17,7 +17,7 @@ export const SPORTS = ['run', 'ride', 'swim', 'hike', 'other'], PLAN = ['rest', 
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 
 export const blank = () => ({ v: 1, sessions: [], meals: [], fridge: [], skip: {}, lvl: {}, kg: null, kit: 'gym', diet: 0, rest: 90, theme: 'green', nights: [], wake: '07:00', fit13: null, fig: 'm', lang: 'sl', minutes: 40, live: null, ready: false,
-  acts: [], checks: [], plan: [], week: null, goals: [], perWeek: null, list: null, ticks: {}, form: [], cm: null, age: null, hrMax: null, improve: false, climb: null, climbAsk: '', peaks: 0 });
+  acts: [], checks: [], plan: [], week: null, goals: [], perWeek: null, list: null, ticks: {}, form: [], cm: null, age: null, hrMax: null, improve: false, climb: null, climbAsk: '', peaks: 0, slow: {} });
 
 // Daily protein portions. About 1.6 g per kg, one palm is about 25 g.
 export const target = s => s.kg ? clamp(Math.round(s.kg * 1.6 / 25), 3, 7) : 4;
@@ -40,7 +40,7 @@ export function impact(ses) {
 export const restMs = (m, sets, feel) =>
   Math.min(72, clamp(20 + sets * 5, 24, 60) * (FEEL[feel] || 1) * MUSCLES[m].rest) * H;
 // Typical range for a muscle: from three easy sets to eight hard ones.
-export const restRange = m => [restMs(m, 3, 'easy'), restMs(m, 8, 'hard')].map(x => Math.round(x / H));
+export const restRange = (m, slow = 1) => [restMs(m, 3, 'easy'), restMs(m, 8, 'hard')].map(x => Math.round(x * slow / H));
 
 // Short nights after training stretch the estimate a little. No sleep logged means no change.
 export function sleepFactor(s, from, to) {
@@ -49,6 +49,9 @@ export function sleepFactor(s, from, to) {
   const h = n.reduce((a, x) => a + x.h, 0) / n.length;
   return h < 6 ? 1.2 : h < 7 ? 1.1 : 1;
 }
+
+// When a muscle is rested after one workout. slow: what the app has learned about this person, 1 to 1.5.
+const restedAt = (s, m, ses, sets, now) => ses.t + restMs(m, sets, ses.feel) * sleepFactor(s, ses.t, now) * (s.slow?.[m] || 1);
 
 export function palmsBetween(s, from, to) {
   return s.meals.reduce((n, x) => x.t >= from && x.t <= to ? n + x.palms : n, 0);
@@ -68,7 +71,7 @@ export function status(s, m, now) {
     if (now - ses.t < 7 * DAY) week += sets;
     if (sets < MIN_SETS) continue;
     if (!last || ses.t > last.t) last = ses;
-    until = Math.max(until, ses.t + restMs(m, sets, ses.feel) * sleepFactor(s, ses.t, now));
+    until = Math.max(until, restedAt(s, m, ses, sets, now));
     if (fuelOf(s, ses, now) >= FED) fed++;
   }
   const days = last ? (now - last.t) / DAY : null;
@@ -160,6 +163,30 @@ export function relax(s, now, n = 6) {
     .sort((a, b) => b.p - a.p).slice(0, n).map(o => o.x);
 }
 
+// ---- tired and sore muscles
+const mainOf = x => EX[x.id]?.main || x.m || [], WEEK = 7 * DAY;
+// Sore right now: what the person said in this workout, otherwise the muscles left out for a week. The time a mark was made is known, so it says nothing about older workouts.
+export const soreNow = (s, now) => s.live?.sore || Object.keys(MUSCLES).filter(m => s.skip[m] > now && s.skip[m] - WEEK <= now);
+export const isSore = (s, x, now) => mainOf(x).some(m => soreNow(s, now).includes(m));
+// 0 rested, 1 a bit tired, 2 tired: more than half of the rest still ahead, or sore.
+export function tired(s, x, now, sore = soreNow(s, now)) {
+  const main = mainOf(x); if (main.some(m => sore.includes(m))) return 2;
+  let share = 0;
+  for (const ses of s.sessions) if (ses.t < now && now - ses.t < WEEK) {
+    const sets = impact(ses);
+    for (const m of main) if (sets[m] >= MIN_SETS) { const until = restedAt(s, m, ses, sets[m], now); share = Math.max(share, (until - now) / (until - ses.t)); }
+  }
+  return share > 0.5 ? 2 : share > 0 ? 1 : 0;
+}
+// During a workout its start decides, so the advice does not change halfway through; soreness counts the moment it is marked.
+export const tiredNow = (s, x, now) => tired(s, x, s.live ? Math.max(s.live.t, now - 10 * H) : now, soreNow(s, now));
+// Still sore although the app called the muscle rested: its rest gets a tenth longer, never more than half longer. Soreness more than five days after training has another cause.
+export function learn(s, live) {
+  const slow = { ...s.slow };
+  for (const m of live.sore || []) { const x = status(s, m, live.t); if (x.last && !x.resting && x.days <= 5) slow[m] = Math.min(1.5, Math.round(((slow[m] || 1) + 0.1) * 10) / 10); }
+  return slow;
+}
+
 // ---- what to lift next: first more repetitions, then more weight ("double progression")
 const LEGS = ['quads', 'hams', 'glutes', 'calves', 'adductors'], plain = n => n.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 export const HELPED = 'assisted-pullup';   // more weight on this machine makes the exercise easier
@@ -168,7 +195,7 @@ export const timed = x => / s$/.test(EX[x.id]?.reps || '');
 export const range = x => { const m = /^(\d+)\D+(\d+)/.exec(EX[x.id]?.reps || ''); return m ? [+m[1], +m[2]] : [8, 12]; };
 // Every time this exercise was written down with a weight or repetitions, newest first.
 export const history = (s, x, before = Infinity) => s.sessions.filter(q => q.t < before)
-  .flatMap(q => (q.ex || []).filter(y => same(x, y) && (y.kg || y.reps)).map(y => ({ t: q.t, feel: q.feel, kg: y.kg, reps: y.reps, sets: y.sets }))).sort((a, b) => b.t - a.t);
+  .flatMap(q => (q.ex || []).filter(y => same(x, y) && (y.kg || y.reps)).map(y => ({ t: q.t, min: q.min, sore: q.sore, feel: q.feel, kg: y.kg, reps: y.reps, sets: y.sets }))).sort((a, b) => b.t - a.t);
 // The next weight up, in steps a gym really has.
 function stepOf(x, kg) {
   const e = EX[x.id], legs = (x.name ? x.m || [] : e?.main || []).some(m => LEGS.includes(m));
@@ -183,10 +210,31 @@ function easier(x, kg) {
   const n = kg * 0.9, step = stepOf(x, n), to = quarter(Math.round(n / step) * step);
   return to >= kg * 0.8 && to < kg ? to : kg;
 }
-// { last, kg, reps, why: up | reps | hold | down | tell | long } or null when nothing is known yet
-export function advice(s, x, now = Date.now()) {
-  const h = history(s, x, now), last = h[0]; if (!last) return null;
-  const [lo, hi] = range(x), { kg, reps, feel } = last, one = timed(x) ? 5 : 1, long = now - last.t > 21 * DAY;
+// The workouts that say how strong the person is, newest first. A weaker one done with tired muscles is left out; the very first one always counts, but not as a miss.
+function solid(s, x, all) {
+  const [lo] = range(x), load = e => (x.id === HELPED ? -1 : 1) * (e.kg || 0), out = [];
+  for (const e of [...all].reverse()) {
+    const b = out[0], poor = e.reps < lo, from = e.t - (e.min || 0) * 6e4;   // how tired the muscles were at the start, just as in the live workout
+    const weak = poor || b && (load(e) < load(b) || load(e) === load(b) && (e.reps || 0) < (b.reps || 0));
+    const light = weak && tired({ ...s, live: null }, x, from, e.sore) === 2;
+    if (!b || !light) out.unshift({ ...e, light });
+  }
+  return out;
+}
+// { last, kg, reps, why: up | reps | hold | down | tell | long | same | light } or null when nothing is known yet.
+// back: the last workout was a lighter one, the advice goes on from the one before it. rested: advice for a later day, with fresh muscles.
+export function advice(s, x, now = Date.now(), { rested = false } = {}) {
+  const all = history(s, x, now), last = all[0]; if (!last) return null;
+  const h = solid(s, x, all), base = h[0], { kg, reps } = base, [lo, hi] = range(x), one = timed(x) ? 5 : 1;
+  const a = { ...step(x, h, now - last.t > 21 * DAY), last, ...(base.t !== last.t ? { back: true } : {}) };
+  const how = rested ? 0 : tiredNow(s, x, now);
+  if (how === 2) return { ...a, why: 'light', sets: 2, sore: isSore(s, x, now),
+    ...(kg ? { kg: easier(x, kg), reps: Math.max(one, Math.min(lo, (reps || hi) - one)) } : { reps: Math.max(one, Math.min(reps - one, Math.round(reps * 0.8 / one) * one)) }) };
+  if (how === 1 && ['up', 'reps', 'hold'].includes(a.why)) return { ...a, kg, reps, why: reps ? 'same' : 'tell' };
+  return a;
+}
+function step(x, h, long) {
+  const last = h[0], [lo, hi] = range(x), { kg, reps, feel } = last, one = timed(x) ? 5 : 1;
   if (!kg) return long ? { last, reps, why: 'long' } : { last, reps: reps + one, why: 'reps' };
   if (long) return { last, kg: easier(x, kg), reps: lo, why: 'long' };
   const up = more(x, kg) > 0 ? { last, kg: more(x, kg), reps: lo, why: 'up' } : { last, kg, reps: (reps || hi) + one, why: 'reps' };
@@ -194,7 +242,7 @@ export function advice(s, x, now = Date.now()) {
   if (reps >= hi && feel !== 'hard' || reps >= hi + 2 * one) return up;
   if (reps < lo) {
     const small = easier(x, kg), less = small !== kg ? small : quarter(kg - stepOf(x, kg));
-    return h[1] && h[1].kg === kg && h[1].reps < lo && less > 0 ? { last, kg: less, reps: lo, why: 'down' } : { last, kg, reps: lo, why: 'hold' };
+    return h[1] && !h[1].light && h[1].kg === kg && h[1].reps < lo && less > 0 ? { last, kg: less, reps: lo, why: 'down' } : { last, kg, reps: lo, why: 'hold' };
   }
   return { last, kg, reps: Math.min(hi, reps + one), why: 'reps' };
 }
@@ -244,13 +292,15 @@ export function clean(raw) {
   const one = (x, list, d) => list.includes(x) ? x : d;
   const own = x => typeof x.name === 'string' && x.name.trim() && Array.isArray(x.m) && x.m.some(m => Object.hasOwn(MUSCLES, m));
   const lift = x => ({ ...(num(x.kg, 0.5, 999) ? { kg: x.kg } : {}), ...(num(x.reps, 1, 999) ? { reps: x.reps } : {}) });
+  const sore = x => Array.isArray(x.sore) ? { sore: [...new Set(x.sore)].filter(m => Object.hasOwn(MUSCLES, m)) } : {};   // an empty list means: asked, nothing hurts
   const exs = list => arr(list).filter(x => (own(x) || Object.hasOwn(EX, x.id)) && num(x.sets, 1, 20))
     .map(x => own(x) ? { name: x.name.trim().slice(0, 60), m: x.m.filter(m => Object.hasOwn(MUSCLES, m)), sets: x.sets, ...lift(x) } : ({ id: x.id, sets: x.sets, ...lift(x) }));
   b.sessions = arr(o.sessions).filter(x => num(x.t, 1, 4e12)).map(x => ({ t: x.t, feel: one(x.feel, ['easy', 'ok', 'hard'], 'ok'), ex: exs(x.ex),
-    muscles: (Array.isArray(x.muscles) ? x.muscles : []).filter(m => Object.hasOwn(MUSCLES, m)), ...(num(x.min, 1, 600) ? { min: x.min } : {}) })).filter(x => x.ex.length || x.muscles.length);
+    muscles: (Array.isArray(x.muscles) ? x.muscles : []).filter(m => Object.hasOwn(MUSCLES, m)), ...(num(x.min, 1, 600) ? { min: x.min } : {}), ...sore(x) })).filter(x => x.ex.length || x.muscles.length);
   b.meals = arr(o.meals).filter(x => num(x.t, 1, 4e12) && num(x.palms, 0.5, 10)).map(x => ({ t: x.t, palms: x.palms, ...(Object.hasOwn(MEAL, x.id) ? { id: x.id } : {}) }));
   b.fridge = (Array.isArray(o.fridge) ? o.fridge : []).filter(f => MEALS.some(m => m.ing.includes(f)));
   for (const m in MUSCLES) if (num(o.skip?.[m], 1, 4e12)) b.skip[m] = o.skip[m];
+  for (const m in MUSCLES) if (num(o.slow?.[m], 1, 1.5)) b.slow[m] = o.slow[m];
   b.nights = arr(o.nights).filter(x => num(x.t, 1, 4e12) && num(x.h, 0.5, 16)).map(x => ({ t: x.t, h: x.h, ...(num(x.deep, 1, 600) ? { deep: x.deep } : {}), ...(num(x.rem, 1, 600) ? { rem: x.rem } : {}) }));
   b.wake = typeof o.wake === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(o.wake) ? o.wake : '07:00'; b.fit13 = typeof o.fit13 === 'boolean' ? o.fit13 : null;
   b.kg = num(o.kg, 30, 250) ? o.kg : null;
@@ -286,7 +336,7 @@ export function clean(raw) {
   if (L && typeof L === 'object' && num(L.t, 1, 4e12)) {
     const ex = arr(L.ex).filter(x => Object.hasOwn(EX, x.id) && Object.hasOwn(MUSCLES, x.m) && num(x.done, 0, 3))
       .map(x => ({ id: x.id, m: x.m, sets: 3, done: x.done, ...(num(x.kg, 0.5, 999) ? { kg: x.kg } : {}), ...(num(x.reps, 1, 999) ? { reps: x.reps } : {}) }));
-    if (ex.length) b.live = { t: L.t, ex };
+    if (ex.length) b.live = { t: L.t, ex, ...sore(L) };
   }
   return b;
 }

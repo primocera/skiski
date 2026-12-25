@@ -80,9 +80,9 @@ function rest(run, sec = S.rest, name = T('Odmor', 'Rest')) {
 }
 
 /* ---------- helpers ---------- */
-function saveSession(ses, live = null, then = null) {
+function saveSession(ses, live = null, then = null, slow = S.slow) {
   close(); ui.force = null; ui.plan = null; rest(false);
-  change(() => { S.sessions.push(ses); S.live = live; }, Date.now() - ses.t < E.FEED_WINDOW ? T('Shranjeno. Mišice so zdaj lačne.', 'Saved. Your muscles are hungry now.') : T('Shranjeno.', 'Saved.')); go('body'); Up.ascend(then);
+  change(() => { S.sessions.push(ses); S.live = live; S.slow = slow; }, Date.now() - ses.t < E.FEED_WINDOW ? T('Shranjeno. Mišice so zdaj lačne.', 'Saved. Your muscles are hungry now.') : T('Shranjeno.', 'Saved.')); go('body'); Up.ascend(then);
 }
 const read = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
 const inside = (v, a, z) => { const n = read(v); return n !== null && n >= a && n <= z ? n : null; };
@@ -177,22 +177,23 @@ const A = {
   busy: d => { const { kg, reps, ...x } = E.swap(S, S.live.ex, +d.i, Date.now()); S.live.ex[+d.i] = x; save(); draw(); },
   start: () => { S.live = { t: Date.now(), ex: ui.plan.ex.map(x => ({ ...x, done: 0 })) }; save(); draw(); arrive(); scrollTo(0, 0); },
   set: d => { const x = S.live.ex[+d.i], n = +d.n, up = x.done < n; x.done = up ? n : n - 1; save(); draw(); if (up) rest(true); },
+  sore: d => { const l = E.soreNow(S, Date.now()); S.live.sore = !d.v ? [] : l.includes(d.v) ? l.filter(m => m !== d.v) : [...l, d.v]; save(); draw(); },
   finish: () => open(H.shFinish), cancel: () => { rest(false); change(() => { S.live = null; }, T('Trening zavržen.', 'Workout discarded.')); },
   done: d => {
     if (!S.live) return close();
-    const now = Date.now(), min = Math.min(600, Math.max(1, Math.round((now - S.live.t) / 6e4)));
-    saveSession({ t: now, feel: d.v, min, muscles: [], ex: S.live.ex.filter(x => x.done).map(x => ({ id: x.id, sets: x.done, ...(x.kg ? { kg: x.kg } : {}), ...(x.reps ? { reps: x.reps } : {}) })) }, null, () => { ui.doneAt = now; open(H.shDone); });
+    const now = Date.now(), min = Math.min(600, Math.max(1, Math.round((now - S.live.t) / 6e4))), sore = S.live.sore || E.soreNow(S, now).filter(m => S.live.ex.some(x => x.done && E.EX[x.id].main.includes(m)));
+    saveSession({ t: now, feel: d.v, min, muscles: [], ...(S.live.sore || sore.length ? { sore } : {}), ex: S.live.ex.filter(x => x.done).map(x => ({ id: x.id, sets: x.done, ...(x.kg ? { kg: x.kg } : {}), ...(x.reps ? { reps: x.reps } : {}) })) }, null, () => { ui.doneAt = now; open(H.shDone); }, E.learn(S, S.live));
     clearTimeout(toastT); toastEl.innerHTML = '';
   },
   ex: d => open(H.shEx(d.id)), post: d => H.postEx(d.id), 'share-body': () => H.postBody(), 'share-ses': d => H.postSession(S.sessions[+d.i]), 'share-set': d => H.postSet(S.form[+d.i]),
   add: d => {
     const x = { id: d.id, m: E.EX[d.id].main[0], sets: 3 };
-    if (S.live) { S.live.ex.push({ ...x, done: 0 }); save(); }
+    if (S.live) { if (S.live.sore) S.live.sore = [...new Set([...S.live.sore, ...E.EX[d.id].main.filter(m => S.skip[m] > Date.now())])]; S.live.ex.push({ ...x, done: 0 }); save(); }
     else { plan(); if (ui.plan.type === 'rest') ui.plan = { type: 'train', id: 'full', star: x.m, days: null, ex: [], at: Date.now() }; if (!ui.plan.ex.some(y => y.id === x.id)) ui.plan.ex.unshift(x); ui.plan.edited = true; }
     if (!S.ready) { S.ready = true; save(); } close(); go('train'); toast(T('Dodano v trening.', 'Added to your workout.'));
   },
   up: d => change(() => { S.lvl[d.v] = (S.lvl[d.v] || 0) + 1; }, T('Bravo! Korak više.', 'Nice! One step up.')), down: d => change(() => { S.lvl[d.v]--; }),
-  skip: d => change(() => { ui.plan = null; if ((S.skip[d.m] || 0) > Date.now()) delete S.skip[d.m]; else S.skip[d.m] = Date.now() + 7 * E.DAY; }),
+  skip: d => change(() => { ui.plan = null; if ((S.skip[d.m] || 0) > Date.now()) delete S.skip[d.m]; else S.skip[d.m] = Date.now() + 7 * E.DAY; if (S.live?.sore) S.live.sore = [...S.live.sore.filter(m => m !== d.m), ...(S.skip[d.m] ? [d.m] : [])]; }),
   'move-m': d => { ui.moves.m = d.v; draw(); },
   log: () => { ui.log = { mode: 'x', m: new Set(), ex: [], name: '', nm: new Set(), day: 0, date: today(), feel: 'ok', q: '', min: '', edit: 0 }; open(H.shLog); },
   'edit-ses': d => { const x = S.sessions[+d.i]; if (!x) return; ui.log = { mode: x.ex?.length ? 'x' : 'm', m: new Set(x.muscles || []), ex: (x.ex || []).map(y => ({ ...y, ...(y.m ? { m: [...y.m] } : {}) })), name: '', nm: new Set(), day: dayChip(x.t), date: M.dayKey(x.t), feel: x.feel, q: '', min: x.min ? String(x.min).replace('.', S.lang === 'en' ? '.' : ',') : '', edit: x.t, i: +d.i, both: !!(x.ex?.length && x.muscles?.length) }; open(H.shLog); },
@@ -206,6 +207,7 @@ const A = {
     const L = ui.log, now = Date.now(), at = new Date(L.edit || now), min = inside(L.min, 1, 600), [y, m, d] = L.date.split('-').map(Number); at.setFullYear(y, m - 1, d);
     const ses = { t: Math.min(+at, now), feel: L.feel, ...(min ? { min } : {}), ex: L.mode === 'x' || L.both ? L.ex : [], muscles: L.mode === 'm' || L.both ? [...L.m] : [] };
     if (!L.edit) return saveSession(ses, S.live);
+    const old = S.sessions.find(x => x.t === L.edit); if (old?.sore) ses.sore = old.sore;
     const i = S.sessions[L.i]?.t === L.edit ? L.i : S.sessions.findIndex(x => x.t === L.edit); if (i < 0) return close(); close(); change(() => { S.sessions[i] = ses; }, T('Popravljeno.', 'Updated.'));
   },
 
