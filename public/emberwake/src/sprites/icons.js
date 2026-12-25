@@ -1,7 +1,9 @@
 // Item icons (20x20) and portraits (56x56), drawn with the same rasteriser as the characters.
 import { V, frame, at, still, ident } from './raster.js';
-import { HERO, HERO_MATS, weapon, bowDraw } from './hero.js';
-import { hare, hobb, fish } from './critters.js';
+import { HERO_MATS, weapon, bowDraw } from './hero.js';
+import { HERO2 } from './hero2.js';
+import { hobb, fish } from './critters.js';
+import { bird } from './bird.js';
 import { boss } from './foes.js';
 const S = Math.sin, C = Math.cos, TAU = Math.PI * 2, F = frame([0, 0, 0]);
 const mats = { ...HERO_MATS, leaf: ['#12301f', '#1f4d2a', '#32702f', '#549a38', '#86c24a', '#c2e676'], red: ['#4a0f1c', '#8a1e2c', '#c23338', '#e85a4c', '#ff8f78', '#ffd0bf'], berry: ['#1f1440', '#3a2570', '#5a3da2', '#8263cc', '#b196ec', '#e2d4ff'], cream: ['#5b4a3a', '#a08b6c', '#cbb68f', '#ead9b4', '#fbf1d6', '#ffffff'], root: ['#3d1f1a', '#6d3a2a', '#9b5a3b', '#c67f52', '#e6aa78', '#ffd4a8'], crust: ['#3c1d0d', '#75401a', '#a8652a', '#d28f42', '#f0bb6a', '#ffe2a2'], glass: ['#1d3a4a', '#3f7488', '#6fa8b8', '#a6d4dc', '#d8f2f2', '#ffffff'], tea: ['#4a1a0c', '#8a3a14', '#bf5f1e', '#e58a34', '#ffb860', '#ffe0a0'], stew: ['#4a1a0c', '#7f3014', '#b34f20', '#da7834', '#f6a558', '#ffd590'], clay: ['#1a2330', '#2f4154', '#4a627a', '#6d88a0', '#98b2c4', '#cadbe4'], fishA: ['#16323c', '#24525c', '#3a7880', '#5aa0a2', '#8ecac2', '#d0f0e2'], pink: ['#5a2030', '#93384a', '#c75c66', '#ee8c86', '#ffb8a8', '#ffe2d4'], gold: ['#5a3a0c', '#a06c14', '#dca028', '#ffd04a', '#ffe98c', '#fffbd8'] };
@@ -31,6 +33,6 @@ export function icon(id) {
   if (id === 'hare') return portrait('hare', 28); if (!D[id]) return null;
   return copy(cache[id] ||= canvas(still({ mats, base: {}, line: 2, draw: (R, p, cl, M) => D[id](R, M) }, { w: 24, h: 24, cx: 12, cy: 21.5, scale: 1.05, view: 0 }), 24, 24));
 }
-const P = { wren: [HERO.sword, { cy: 125, cx: 27, scale: 2.7, yaw: .35, view: .1, pose: { hr: [-8, 2, 3], w: [0, -1, 0] } }], hobb: [hobb, { cy: 103, cx: 27, scale: 2.35, yaw: .3, view: .08, pose: { hr: [-16, 2, 0] } }], hare: [hare, { cy: 95, cx: 14, scale: 1.75, yaw: .75, view: .1 }], boss: [boss, { cy: 118, cx: 27, scale: 1.2, yaw: .3, view: .05 }] };
+const P = { wren: [HERO2.sword, { cy: 125, cx: 27, scale: 2.7, yaw: .35, view: .1, pose: { hr: [-8, 2, 3], w: [0, -1, 0] } }], hobb: [hobb, { cy: 103, cx: 27, scale: 2.35, yaw: .3, view: .08, pose: { hr: [-16, 2, 0] } }], hare: [bird, { cy: 86, cx: 17, scale: 1.45, yaw: .75, view: .1 }], boss: [boss, { cy: 118, cx: 27, scale: 1.2, yaw: .3, view: .05 }] };
 export function portrait(id, size = 56) { const p = P[id]; if (!p) return null; const k = size / 56, o = p[1]; return copy(cache[id + size + 'p'] ||= canvas(still(p[0], { ...o, w: size, h: size, cx: o.cx * k, cy: o.cy * k, scale: o.scale * k }), size, size)); }
 export const ICONS = Object.keys(D);

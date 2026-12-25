@@ -37,6 +37,6 @@ export function createPost(renderer, scene, camera, { mobile = false, U, east = 
     setSize(w, hh, pr) { composer.setPixelRatio(pr); composer.setSize(w, hh); if (mobile) bloom.setSize(w * pr / 2, hh * pr / 2); const k = hh * pr / 720; px.set(k * 1.25 / (w * pr), k * 1.25 / (hh * pr)); },
     setFocus(y) { h.uniforms.uFocus.value = v.uniforms.uFocus.value = y; },
     flash(hex, a = 0.5) { const c = new THREE.Color(hex).convertLinearToSRGB(); v.uniforms.uFlash.value.set(c.r, c.g, c.b, a); fl = a; },
-    render(dt = 0.016) { const n = U.uNight.value; v.uniforms.uNight.value = n; h.uniforms.uSoft.value = v.uniforms.uSoft.value = 0; h.uniforms.uBlur.value = v.uniforms.uBlur.value = 1; bloom.strength = 0.22 + n * (east ? 0.22 : 0.3); if (fl > 0) { fl = Math.max(0, fl - dt * 3.2 * Math.max(fl, 0.15)); if (fl < 0.01) fl = 0; v.uniforms.uFlash.value.w = fl; } composer.render(dt); },
+    render(dt = 0.016) { const n = U.uNight.value; v.uniforms.uNight.value = n; h.uniforms.uSoft.value = v.uniforms.uSoft.value = mobile ? -.12 : 0; h.uniforms.uBlur.value = v.uniforms.uBlur.value = mobile ? .4 : 1; bloom.strength = 0.22 + n * (east ? 0.22 : 0.3); if (fl > 0) { fl = Math.max(0, fl - dt * 3.2 * Math.max(fl, 0.15)); if (fl < 0.01) fl = 0; v.uniforms.uFlash.value.w = fl; } composer.render(dt); },
   };
 }

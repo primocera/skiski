@@ -26,6 +26,7 @@ export const FOES = {
   husk:  { name: 'Husk soldier', hp: 72, speed: 2.7, dmg: 17, see: 9.5, reach: 2, r: .45, h: 1.9, poise: 40, tell: .7, act: .14, rec: .85, lunge: 1.5, shape: 'cone', arc: 120, range: 2.6, drop: ['root', 'herb'], embers: 6, second: .55 },
   archer:{ name: 'Wisp archer', hp: 42, speed: 3, dmg: 13, see: 13, reach: 9, r: .4, h: 1.7, poise: 20, tell: .8, act: .1, rec: 1.3, shot: true, drop: ['berry', 'herb'], embers: 6 },
   brute: { name: 'Shell brute', hp: 170, speed: 2, dmg: 26, see: 9, reach: 2.4, r: .85, h: 2.3, poise: 90, tell: 1, act: .16, rec: 1.3, shape: 'circle', range: 3.3, shell: true, drop: ['mushroom', 'root', 'mushroom'], embers: 15 },
+  treant:{ name: 'Waking oak', hp: 58, speed: 2.2, dmg: 15, see: 40, reach: 2.3, r: .6, h: 4.3, poise: 46, tell: .9, act: .14, rec: 1.1, lunge: .7, shape: 'cone', arc: 70, range: 3.3, drop: ['root'], embers: 3 },
 };
 export const BOSS = { name: 'The Cinder Warden', hp: 1900, r: 1.35, h: 4.2, poise: 100, embers: 120 };
 

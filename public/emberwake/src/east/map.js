@@ -49,10 +49,11 @@ export function groundY(x, z, pd = pathD(x, z), e = edgeD(x, z), wd = waterD(x, 
 }
 
 // ---- things that stand in the world ----------------------------------------
+export const GLADE = { x: -16, z: -60 }; // Rootback sleeps on the forest path, between the lake and the ruins
 export const spots = {
   spawn: { x: -29.5, z: 12.4 }, dock: { x: 16.1, z: 1.75, dx: 0, dz: -1 }, campfire: { ...LP.fire },
   chests: [{ x: -7.4, z: 3.3 }, { x: 15.1, z: -7.95 }, ...NSPOTS.chests],
-  beacons: [{ x: -14, z: 8.6 }, { x: -26.5, z: -4.6 }, { x: 12.4, z: -69.6 }, { x: -2.6, z: -127.6 }], // the four flames: by the water, behind Rootback, in the yard, at the foot of the tower
+  beacons: [{ x: -14, z: 8.6 }, { x: -20.2, z: -71 }, { x: 12.4, z: -69.6 }, { x: -2.6, z: -127.6 }], // the four flames: by the water, behind Rootback, in the yard, at the foot of the tower
   climbs: NSPOTS.climbs,
   well: NSPOTS.well, exit: { x: -32.6, z: 13.4 }, bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 },
 };
@@ -104,7 +105,7 @@ export const trees = [], bushes = [], rocks = [], solids = [];
     rocks.push({ x, z, s: 0.5 + r() * 0.6, ry: r() * 6.3, wet });
   }
   // Rootback's clearing: open grass inside, and nothing tall between it and the camera
-  const glade = (p, m) => { const x = p.x + 26.5, z = p.z - 1.5; return Math.hypot(x, z) < 9 + m || Math.abs(x) < 8.5 + m && z > 0 && z < 10 + m; };
+  const glade = (p, m) => { const x = p.x - GLADE.x, z = p.z - GLADE.z; return Math.hypot(x, z) < 9 + m || Math.abs(x) < 8.5 + m && z > 0 && z < 10 + m; };
   for (const l of [trees, bushes, rocks]) for (let i = l.length; i--;) if (glade(l[i], l === trees ? 1.6 : -1)) l.splice(i, 1);
   for (const l of [trees, bushes, rocks]) for (let i = l.length; i--;) if (l[i].x < -33 && gorge(l[i].x, l[i].z) > (l === trees ? -1.4 : -0.8)) l.splice(i, 1);
   for (const l of [trees, bushes, rocks]) for (let i = l.length; i--;) if (spots.beacons.some(b => Math.hypot(b.x - l[i].x, (b.z - l[i].z) * (l === trees && l[i].z > b.z ? 0.6 : 1)) < (l === trees ? 4.6 : 2))) l.splice(i, 1);
@@ -165,6 +166,6 @@ export function buildMap() {
     }
     return pos;
   };
-  const areaAt = (x, z) => z > -44 ? { id: 'emere', name: 'Millrace Water' } : z > -80 ? { id: 'yard', name: 'The Bellwright Yard' } : z > -114 ? { id: 'falls', name: 'Truss Falls' } : { id: 'tower', name: 'The Hollow Tower' };
+  const areaAt = (x, z) => z > -44 ? { id: 'emere', name: 'Millrace Water' } : z > -77 && x < -4 ? { id: 'wood', name: 'The Rootwood' } : z > -80 ? { id: 'yard', name: 'The Bellwright Yard' } : z > -114 ? { id: 'falls', name: 'Truss Falls' } : { id: 'tower', name: 'The Hollow Tower' };
   return { G, Y, D, water, path, pave, solidD, sample, heightAt, waterAt, collide, areaAt, gate, ground: (x, z) => sample(G, x, z) };
 }

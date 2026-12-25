@@ -50,8 +50,8 @@ const anims = {
   cook: { n: 6, fps: 7, loop: 1, ladle: 1, fn: t => { const a = t * TAU; return { hip: [0, 9.4, 0], lean: .34, hr: [-3 + S(a) * 2.6, 5, 9.5 + C(a) * 2], hl: [6, 2, 5.5], w: [S(a) * .15, -1, .3], fr: [-4.4, 0, 4], fl: [4, 0, -5], tl: 1.2, head: [S(a) * .06, -.16, 0] }; } },
   ride: { n: 6, fps: 12, loop: 1, fn: t => { const b = S(t * TAU); return { hip: [0, 4.5 + b * 1.2, -1], lean: .2 + b * .05, hr: [-4, 4.5 - b, 9], hl: [4, 4.5 - b, 9], fr: [-7.6, -3.5 + b * .5, 4], fl: [7.6, -3.5 + b * .5, 4], tr: -.2, tl: -.2, head: [0, 1 * .12 + b * .05, 0], wind: .8, wide: 1 }; } }
 };
-const rig = p => { const big = p.lean > 1, k = p.tuck || 0, bf = frame([0, 0, 0], p.yaw * .35, p.lean, p.roll), hipF = frame(k ? V.sub(V.mix(p.hip, [0, 11.5, 2], k), V.mul(bf.Y, 9 * k)) : p.hip, p.yaw * .35, big ? p.lean : p.lean * .3, p.roll), chest = sub(hipF, [0, 0, 0], p.yaw * .65, big ? 0 : p.lean * .7, 0); return { hipF, chest }; };
-const COAT = 9;
+export const rig = p => { const big = p.lean > 1, k = p.tuck || 0, bf = frame([0, 0, 0], p.yaw * .35, p.lean, p.roll), hipF = frame(k ? V.sub(V.mix(p.hip, [0, 11.5, 2], k), V.mul(bf.Y, 9 * k)) : p.hip, p.yaw * .35, big ? p.lean : p.lean * .3, p.roll), chest = sub(hipF, [0, 0, 0], p.yaw * .65, big ? 0 : p.lean * .7, 0); return { hipF, chest }; };
+export const COAT = 9;
 function sim(cl, p) {
   const { hipF, chest } = rig(p), w = p.wind || 0, wind = [p.gust * .35, 0, -w * .85], q = w * .3;
   const neck = at(chest, 0, 12.6, -2.5), behind = a => a[2] > neck[2] - .6 ? [a[0], a[1], neck[2] - .6] : a;
@@ -64,8 +64,8 @@ function sim(cl, p) {
   for (let i = 0; i < COAT; i++) { const a = PI + (i / (COAT - 1) - .5) * TAU * .86, sx = S(a), sz = C(a), an2 = at(hipF, sx * 5, 1.2, sz * 3.8); cl.step('c' + i, an2, [5.8, 5.6], dirOf(hipF, sx * .35, -1, sz * .3), [wind[0] + sx * .05, 0, wind[2] * .75 + sz * .04], { grav: .55, damp: .72, stiff: .1, push: P => { for (const L of legs) for (const [m, r] of [[L.mid, 3.4], [V.mix(L.mid, L.end, .4), 3.2], [V.mix(L.a, L.mid, .5), 3.6]]) { const d = V.sub(P, m), l = V.len(d); if (l < r) P = V.add(m, V.mul(d, r / (l || 1))); } return P; } }); }
   const hook = at(hipF, 5.6, .6, 1.2); cl.step('lamp', hook, [3.4], [.1, -1, 0], [wind[0] + .1, 0, wind[2] * .45], { grav: .7, damp: .86, push: a => a[0] < hook[0] + .3 ? [hook[0] + .3, a[1], a[2]] : a });
 }
-const headOf = (p, chest) => sub(chest, [0, 13.4 - p.tuck * 2.5, .4 + p.tuck * 2.5], p.head[0], -p.head[1] + p.tuck * .75, p.head[2]);
-const legPts = (p, hipF) => [['fr', -1, p.tr], ['fl', 1, p.tl]].map(([k, s, tip]) => { const a = at(hipF, s * 2.9, -.4, 0); let f = p[k]; if (p.tuck) f = V.mix(f, at(hipF, s * 3.4, -3, 6), Math.min(1, p.tuck * 1.2)); const ank = [f[0], f[1] + 2.4, f[2]]; const r = ik(a, ank, 6.9, 6.7, p.wide ? [s * .9, .3, .6] : dirOf(hipF, s * .12, .1, 1)); return { a, mid: r.mid, end: r.end, tip, s }; });
+export const headOf = (p, chest) => sub(chest, [0, 13.4 - p.tuck * 2.5, .4 + p.tuck * 2.5], p.head[0], -p.head[1] + p.tuck * .75, p.head[2]);
+export const legPts = (p, hipF) => [['fr', -1, p.tr], ['fl', 1, p.tl]].map(([k, s, tip]) => { const a = at(hipF, s * 2.9, -.4, 0); let f = p[k]; if (p.tuck) f = V.mix(f, at(hipF, s * 3.4, -3, 6), Math.min(1, p.tuck * 1.2)); const ank = [f[0], f[1] + 2.4, f[2]]; const r = ik(a, ank, 6.9, 6.7, p.wide ? [s * .9, .3, .6] : dirOf(hipF, s * .12, .1, 1)); return { a, mid: r.mid, end: r.end, tip, s }; });
 export function drawLantern(R, top, M, k = 1, dirY = [0, -1, 0]) {
   const f = along(top, V.add(top, dirY)); R.chain([top, at(f, 0, 1.2 * k, 0)], [.5 * k], M.brass, 0, .5); R.ell(f, [0, 2.1 * k, 0], [1.9 * k, .9 * k, 1.9 * k], M.brass, 1, null, .6); R.ell(f, [0, 4 * k, 0], [1.7 * k, 2 * k, 1.7 * k], M.glow, 0, null, .7); R.ell(f, [0, 5.9 * k, 0], [2 * k, .8 * k, 2 * k], M.brass, 0, null, .6);
 }

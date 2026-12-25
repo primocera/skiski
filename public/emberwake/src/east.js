@@ -3,6 +3,7 @@ import { buildMap, FALLS, spots, camps, fires, X0, Z0, W, H, clamp, lerp, smooth
 import { U, bakeLight } from './east/light.js';
 import { createGround, createWater, createLake } from './east/ground.js';
 import { createGrass, createTrees } from './east/plants.js';
+import { createLoose } from './east/loose.js';
 import { createBuildings } from './east/build.js';
 import { createFlames, createFall, createAir, PX } from './east/flames.js';
 
@@ -14,7 +15,7 @@ const C = h => new THREE.Color(h), SKY = [ // golden afternoon, deep night, dawn
 ];
 export function createWorld(scene, { mobile = false } = {}) {
   const map = buildMap(); bakeLight(map);
-  const groundTris = createGround(scene, map, mobile); createWater(scene, map); createLake(scene); const plants = createGrass(scene, map, mobile); createTrees(scene, map, mobile); const built = createBuildings(scene, map);
+  const groundTris = createGround(scene, map, mobile); createWater(scene, map); createLake(scene); const plants = createGrass(scene, map, mobile); const loose = createLoose(scene, map, createTrees(scene, map, mobile)); const built = createBuildings(scene, map);
   const list = fires.map(f => ({ x: f.x, y: map.heightAt(f.x, f.z) + f.y - (f.kind === 'camp' ? 0.1 : 0.05), z: f.z, size: f.size, k: f.k })), nf = list.length;
   spots.beacons.forEach((b, i) => list.push({ x: b.x, y: map.heightAt(b.x, b.z) + 3.1, z: b.z, size: 2.1, k: 2.4, on: 0 }));
   const flames = createFlames(scene, list); for (const f of FALLS) createFall(scene, f); createAir(scene, mobile);
@@ -22,7 +23,7 @@ export function createWorld(scene, { mobile = false } = {}) {
   const sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight(), R = 21; sun.castShadow = true; sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 70 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.045; sun.shadow.radius = 1.6;
   scene.add(sun, sun.target, hemi); scene.fog = new THREE.Fog(0, 30, 74); scene.background = scene.fog.color;
   const pts = [0, 1, 2, 3, 4, 5].map(() => { const l = new THREE.PointLight('#ff8a3c', 0, 11, 1.6); scene.add(l); return { l, src: null, v: 0 }; });
-  const lamps = [0, 0, 0, 0], lampGoal = [0, 0, 0, 0], DYN = [0, 1, 2, 5]; let hour = 0, time = 0, goal = 0, first = true, pick = 0, gateY = 0, pulse = 0, pulseK = 1; const dirv = new THREE.Vector3(), dA = new THREE.Vector3(), dB = new THREE.Vector3();
+  const lamps = [0, 0, 0, 0], lampGoal = [0, 0, 0, 0], DYN = [0, 1, 2, 5]; let time = 0, goal = 0, first = true, pick = 0, gateY = 0, pulse = 0, pulseK = 1; const dirv = new THREE.Vector3(), dA = new THREE.Vector3(), dB = new THREE.Vector3();
   const apply = () => {
     const a = SKY[time < 1 ? 0 : 1], b = SKY[time < 1 ? 1 : 2], t = smooth(0, 1, time < 1 ? time : time - 1), n = 1 - Math.abs(1 - time), nn = smooth(0, 1, n); U.uNight.value = nn;
     // the sun fades out, then the moon takes over from its own side
@@ -37,18 +38,18 @@ export function createWorld(scene, { mobile = false } = {}) {
   mc.bounds = { x0: X0, z0: Z0, x1: X0 + W, z1: Z0 + H };
 
   const api = {
-    heightAt: map.heightAt, waterAt: map.waterAt, collide: map.collide, areaAt: map.areaAt, spots, camps, minimap: mc,
-    setTime(t, instant) { hour = t; }, // here the hour hangs on the place: gold over the water, night in the north. Tests may pin it with .hour
-    pin: null,
+    heightAt: map.heightAt, waterAt: map.waterAt, collide: map.collide, areaAt: map.areaAt, spots, camps, loose, minimap: mc,
+    setTime() {}, // here the hour hangs on the place: gold over the water, night in the north. Tests may pin it with .hour
+    pin: null, get night() { return U.uNight.value; },
     lightBeacon(i, instant) { lampGoal[i] = 1; if (instant) lamps[i] = 1; },
     openChest(i, instant) { const c = built.chests[i]; if (!c) return; c.open = true; if (instant) c.t = 1; },
     setGate(open, instant) { map.gate.open = !!open; if (instant) gateY = open ? 1 : 0; },
     pulse(x, y, z, hex = '#ffb060', power = 1.5, r = 8) { U.uDyn.value[4].set(x, y, z, r); U.uDynC.value[4].set(hex).multiplyScalar(power); pulse = 1; pulseK = power; }, // short light on the world, for hits and skills
     stats: { ...plants, ground: groundTris, built: built.tris },
     update(dt, p, camera, viewH) {
-      dt = Math.min(dt, 0.1); U.uTime.value += dt; U.uHero.value.copy(p);
+      dt = Math.min(dt, 0.1); U.uTime.value += dt; U.uHero.value.copy(p); loose.update(dt, p);
       if (camera) PX.value = (viewH || 720) / (2 * Math.tan(camera.fov * Math.PI / 360));
-      goal = api.pin ?? (hour === 2 ? 2 : clamp((-34 - p.z) / 9)); if (first) { first = false; time = goal; apply(); } if (time !== goal) { time += clamp(goal - time, -dt * 0.22, dt * 0.22); apply(); }
+      goal = api.pin ?? clamp((-32 - p.z) / 6); if (first) { first = false; time = goal; apply(); } if (time !== goal) { time += clamp(goal - time, -dt * 0.22, dt * 0.22); apply(); }
       const nn = U.uNight.value; U.uDyn.value[3].set(p.x + 0.2, p.y + 1, p.z + 0.3, 5.2); U.uDynC.value[3].setRGB(0.62, 0.36, 0.15).multiplyScalar(nn * 0.3);
       if (pulse > 0) { pulse = Math.max(0, pulse - dt * 4); if (pulse === 0) U.uDynC.value[4].setRGB(0, 0, 0); else U.uDynC.value[4].multiplyScalar(Math.max(0, 1 - dt * 6)); }
       for (let i = 0; i < 4; i++) { if (lamps[i] !== lampGoal[i]) lamps[i] = Math.min(lampGoal[i], lamps[i] + dt * 0.7); const v = lamps[i], pop = v > 0 && v < 1 ? v * (1.6 - 0.6 * v) : v; if (list[nf + i].v !== v) { list[nf + i].v = v; flames.set(nf + i, pop); } U.uDynC.value[DYN[i]].setRGB(1.5, 0.72, 0.27).multiplyScalar(v * U.uFire.value * (0.95 + 0.05 * Math.sin(U.uTime.value * 11))); }

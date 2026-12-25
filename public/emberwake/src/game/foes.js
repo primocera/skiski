@@ -5,8 +5,8 @@ const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random(
 export function createFoes(G) {
   const { world, sprites, fx, tells, audio } = G, list = [], shots = [];
   const V = new THREE.Vector3();
-  function spawn(kind, x, z, camp) {
-    const d = FOES[kind], f = { kind, d, a: sprites.make(kind), p: new THREE.Vector3(x, 0, z), home: { x, z }, hp: d.hp, max: d.hp, poise: d.poise, st: 'idle', t: rnd(2), dx: 0, dz: 1, kx: 0, kz: 0, cool: rnd(1, 2), side: Math.random() < .5 ? -1 : 1, camp, r: d.r, h: d.h, seen: 0 };
+  function spawn(kind, x, z, camp, art) {
+    const d = FOES[kind], f = { kind, d, a: art || sprites.make(kind), p: new THREE.Vector3(x, 0, z), home: { x, z }, hp: d.hp, max: d.hp, poise: d.poise, st: 'idle', t: rnd(2), dx: 0, dz: 1, kx: 0, kz: 0, cool: rnd(1, 2), side: Math.random() < .5 ? -1 : 1, camp, r: d.r, h: d.h, seen: 0 };
     world.collide(f.p, d.r); f.home.x = f.p.x; f.home.z = f.p.z; f.p.y = world.heightAt(f.p.x, f.p.z); f.a.group.position.copy(f.p); anim(f, 'idle', true); list.push(f); return f;
   }
   function anim(f, n, loop = false, speed = 1) { if (f.an === n && loop) return; f.an = n; f.a.setAnim(n, { loop, speed }); }

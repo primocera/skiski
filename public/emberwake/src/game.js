@@ -20,11 +20,12 @@ export function createGame(X) {
   const spawn0 = G.foes.spawn; G.foes.spawn = (...a) => G.foes.wrap(spawn0(...a));
   const { foes, tells } = G, warden = G.boss; let boss = warden; // whoever is fighting right now
   G.setBoss = b => { boss = G.boss = b || warden; }; const guards = G.guards = ['rootback', 'gravewarden'].map(k => createGuardian(G, k));
-  G.guardDead = (b, D) => { const n = S.guards[b.id] = (S.guards[b.id] || 0) + 1; setTimeoutG(() => { ui.banner(D.title, D.rest); audio.sfx('treasure'); for (let i = 0; i < 8; i++) addPick('ember', b.p.x, b.p.z, { pop: 1, n: Math.ceil(D.embers / 8 * (n > 1 ? .5 : 1)) }); if (n === 1) { S.maxHp += 15; H.hp = S.maxHp; setTimeoutG(() => ui.toast(D.win, 'heart'), 3); } save(true); }, 2.2); };
+  G.guardDead = (b, D) => { const n = S.guards[b.id] = (S.guards[b.id] || 0) + 1; setTimeoutG(() => { ui.banner(D.title, D.rest); audio.sfx('treasure'); for (let i = 0; i < 8; i++) addPick('ember', b.p.x, b.p.z, { pop: 1, n: Math.ceil(D.embers / 8 * (n > 1 ? .5 : 1)) }); setTimeoutG(G.smile, 1.5); if (n === 1) { S.maxHp += 15; H.hp = S.maxHp; setTimeoutG(() => ui.toast(D.win, 'heart'), 3); } save(true); }, 2.2); };
 
   // ---------- small helpers ----------
   let stop = 0, slowT = 0, slowK = 1, shake = 0, nudge = new THREE.Vector2(), hold = 0, scenePan = null, saveT = 0, areaId = '', areaT = 0;
   G.shake = a => { shake = Math.max(shake, a); }; G.slow = (k, t) => { slowK = k; slowT = t; }; G.stop = t => { stop = Math.max(stop, t); };
+  G.smile = () => { if (H.st === 'free') H.smile = 1.6; }; // when all is quiet, after a won fight, over a good meal
   G.pan = p => clamp((p.x - H.p.x) / 9, -1, 1);
   G.targets = () => { const l = []; for (const f of foes.list) if (f.st !== 'die') l.push(G.foes.wrap(f)); if (boss.on && boss.st === 'fight') l.push(boss); return l; };
   G.noticed = f => { if (f.kind === 'imp' && !G.once.imp) { G.once.imp = 1; } };
@@ -127,7 +128,7 @@ export function createGame(X) {
   function mount(on) { if (!hare || !S.hare || on === H.mount) return; if (on && (boss.on || G.area === 'court' && !S.won || !['free'].includes(H.st))) { audio.sfx('deny'); return; } H.mount = on; hare.group.visible = true; if (on) { audio.sfx('hare'); fx.dust(H.p); } else { hare.p.set(H.p.x - H.dx * 1.1 + H.dz * .7, 0, H.p.z - H.dz * 1.1 - H.dx * .7); hare.p.y = world.heightAt(hare.p.x, hare.p.z); H.an = ''; } H.anH = ''; H.hy = 0; }
   function updateHare(dt) {
     if (!hare) return; const set = (n, l = true) => { if (H.anH !== n) { H.anH = n; hare.setAnim(n, { loop: l, speed: 1 }); } };
-    if (H.mount) { hare.p.copy(H.p); hare.group.position.set(H.p.x, H.p.y, H.p.z + .02); hare.face(H.dx, H.dz); set(Math.hypot(H.vx, H.vz) > .5 ? 'run' : 'idle'); }
+    if (H.mount) { hare.p.copy(H.p); hare.group.position.set(H.p.x, H.p.y, H.p.z + (H.dz > .2 ? .3 : -.02)); hare.face(H.dx, H.dz); set(Math.hypot(H.vx, H.vz) > .5 ? 'run' : 'idle'); }
     else if (S.hare) { const dx = H.p.x - hare.p.x, dz = H.p.z - hare.p.z, d = Math.hypot(dx, dz); const hide = boss.on || G.area === 'court'; hare.group.visible = !hide; if (d > 22) { hare.p.set(H.p.x - H.dx * 3, 0, H.p.z - H.dz * 3); if (world.waterAt(hare.p.x, hare.p.z)) hare.p.copy(H.p); } if (d > 3.4 && H.st !== 'climb') { hare.p.x += dx / d * 5 * dt; hare.p.z += dz / d * 5 * dt; world.collide(hare.p, .5); hare.face(dx / d, dz / d); set('run'); } else if (d < 2.6) set('idle'); hare.p.y += (world.heightAt(hare.p.x, hare.p.z) - hare.p.y) * Math.min(1, dt * 10); hare.group.position.copy(hare.p); }
   }
 
@@ -181,13 +182,13 @@ export function createGame(X) {
     (spots.climbs || []).forEach(c => { if (Math.abs(world.heightAt(c.from.x, c.from.z) - H.p.y) < 1.4) add(c.from, 1.5, 'Climb', () => climb(c.from, c.to), .2); if (Math.abs(world.heightAt(c.to.x, c.to.z) - H.p.y) < 1.4) add(c.to, 1.3, 'Climb down', () => climb(c.to, c.from)); });
     if (east) for (const g of guards) if (g.a && g.st === 'rest' && g.done()) add(g.p, 2.6, g.D.again, () => g.start());
     if (!S.spear && spots.spear) add(spots.spear, 1.9, 'Take the spear', () => { S.spear = true; world.takeSpear?.(); weapon('spear'); hero.setWeapon('spear'); ui.banner('Bridge spear', 'Long reach, narrow thrust'); audio.sfx('treasure'); fx.ember(H.p); if (spearPick) spearPick.visible = false; save(); }, .3);
-    if (hare && !S.hare) add(spots.mount, 2.6, 'Greet the hare', greet); if (hare && S.hare && !H.mount && dist(hare.p) < 1.6) L.push({ d: 1.5, text: 'Ride', fn: () => mount(true) });
+    if (hare && !S.hare) add(spots.mount, 2.6, 'Greet the bird', greet); if (hare && S.hare && !H.mount && dist(hare.p) < 1.6) L.push({ d: 1.5, text: 'Ride', fn: () => mount(true) });
     if (spots.well) add(spots.well, 2.5, S.wishes < 3 ? `Wish  ${40 * (S.wishes + 1)} embers` : 'Listen', wish);
     if (S.beacons[2]) add(spots.bossCentre, 2.4, S.hardWon ? 'Face the Warden again' : 'Wake the Warden, hard', () => startBoss(true));
     L.sort((a, b) => a.d - b.d); return L[0] || null;
   }
   function talkHobb() { const q = story(); mount(false); G.paused = true; ui.talk('hobb', 'Hobb', TALK[q ? q.id : 'end'], () => { G.paused = false; for (const k of ['east', 'smoke']) if (q && q.id === k) { S.f[k] = 1; save(); } if (!S.f.hobb) { S.f.hobb = 1; save(); } }); }
-  function greet() { if (!(S.bag.herb > 0)) { ui.toast('It sniffs at your bag. It would like bitterleaf.', 'herb'); audio.sfx('hare'); return; } S.bag.herb--; S.hare = true; audio.sfx('treasure'); fx.heal(hare.p); ui.banner('Moss hare', mobile ? 'It follows you now' : 'It follows you now. H to ride'); save(); }
+  function greet() { if (!(S.bag.herb > 0)) { ui.toast('It sniffs at your bag. It would like bitterleaf.', 'herb'); audio.sfx('hare'); return; } S.bag.herb--; S.hare = true; audio.sfx('treasure'); fx.heal(hare.p); ui.banner('Ember grouse', mobile ? 'It follows you now' : 'It follows you now. H to ride'); save(); }
   function wish() { const c = 40 * (S.wishes + 1); if (S.wishes >= 3) { ui.toast('Far below, water hums a tune.'); audio.sfx('wish', { vol: .4 }); return; } if (S.embers < c) { audio.sfx('deny'); ui.toast('The well waits for more embers.', 'ember'); return; } S.embers -= c; S.wishes++; S.maxHp += 15; H.hp = S.maxHp; audio.sfx('wish'); fx.heal(H.p); ui.toast('You feel sturdier', 'heart'); save(); }
   function chest(i) { opened.push(i); world.openChest(i); audio.sfx('chest'); const c = chestInfo(i); fx.ember(at(spots.chests[i], .5)); if (c.bow) { S.bow = true; ui.banner('Willow bow', mobile ? 'Tap the weapon to change' : 'Keys 1 2 3 change weapon'); } if (c.embers) S.embers += c.embers; if (c.heart) { S.maxHp += c.heart; H.hp = S.maxHp; ui.toast(c.text, 'heart'); } if (c.flask) { S.maxFlask++; S.flask = S.maxFlask; ui.toast(c.text, 'flask'); } if (c.items) for (const k in c.items) give(k, c.items[k]); setTimeoutG(() => audio.sfx('treasure'), .3); save(); }
   function beacon(i) {
@@ -207,7 +208,7 @@ export function createGame(X) {
   function learn(id) { const s = SKILLS[id]; ui.toast(`New skill: ${s.name}${mobile ? '' : '  (' + s.key + ')'}`, id); H.en = 100; audio.sfx('treasure'); }
   function ending() { S.time = 2; setTimeoutG(() => { world.setTime(2); audio.mood = 'dawn'; }, 1.2); const B = spots.beacons, path = [B[2], B[1], B[0]]; scenePan = { path, t: 0, d: 13 }; ui.cinema(true); setTimeoutG(() => ui.banner('Dawn', 'Every lamp in the valley burns'), 3); setTimeoutG(() => ui.ending(), 9.5); setTimeoutG(() => { ui.cinema(false); G.calm = false; H.st = 'free'; S.f.ended = 1; save(); }, 13.2); }
   function climb(a, b) { mount(false); go('climb'); setAnim('climb', true); H.ca = { x: H.p.x, z: H.p.z, y: H.p.y }; H.cb = { x: b.x, z: b.z, y: world.heightAt(b.x, b.z) }; H.ct = Math.max(.7, Math.abs(H.cb.y - H.ca.y) / 2.6); const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, up = H.cb.y > H.ca.y ? 1 : -1; H.dx = (b.x - a.x) / l * up; H.dz = (b.z - a.z) / l * up; }
-  function openCook() { mount(false); go('cook'); setAnim('cook', true); H.restT = 1e9; rest({ x: H.p.x, z: H.p.z }); ui.cook(S, (how, ids) => { const id = cook(how, ids); for (const k of ids) { S.bag[k]--; if (S.bag[k] <= 0) delete S.bag[k]; } const isNew = id !== 'mush' && !S.known[id]; if (isNew) S.known[id] = 1; S.food[id] = (S.food[id] || 0) + 1; S.slot = id; S.f.cooked = 1; audio.sfx('cook'); setTimeoutG(() => audio.sfx(id === 'mush' ? 'deny' : 'catch'), .7); fx.ember(at(spots.campfire, .8)); save(); return { id, isNew, dish: DISHES[id] || MUSH }; }, () => { if (H.st === 'cook') { go('free'); H.an = ''; } }); }
+  function openCook() { mount(false); go('cook'); setAnim('cook', true); H.restT = 1e9; rest({ x: H.p.x, z: H.p.z }); ui.cook(S, (how, ids) => { const id = cook(how, ids); for (const k of ids) { S.bag[k]--; if (S.bag[k] <= 0) delete S.bag[k]; } const isNew = id !== 'mush' && !S.known[id]; if (isNew) S.known[id] = 1; S.food[id] = (S.food[id] || 0) + 1; S.slot = id; S.f.cooked = 1; audio.sfx('cook'); setTimeoutG(() => audio.sfx(id === 'mush' ? 'deny' : 'catch'), .7); fx.ember(at(spots.campfire, .8)); save(); return { id, isNew, dish: DISHES[id] || MUSH }; }, () => { if (H.st === 'cook') { go('free'); H.an = ''; G.smile(); } }); }
 
   function startBoss(hard = false) { mount(false); world.setGate(false); boss.start(hard); ui.banner('The Cinder Warden', hard ? 'It remembers you' : 'Keeper of the stolen light'); audio.sfx('gate'); S.f.court = 1; H.p.z = Math.min(H.p.z, spots.bossGate.z - 3); }
   G.bossDead = hard => { S.won = true; if (hard) { S.hardWon = true; } setTimeoutG(() => { world.setGate(true); ui.banner(hard ? 'White heat, broken' : 'The Warden rests', hard ? 'Your ember blade burns hotter' : 'Take back the light'); audio.sfx('treasure'); const c = spots.bossCentre; for (let i = 0; i < 10; i++) addPick('ember', c.x, c.z, { pop: 1, n: 12 }); rest({ x: H.p.x, z: H.p.z }); save(true); }, 3.2); };
@@ -225,7 +226,8 @@ export function createGame(X) {
     switch (H.st) {
       case 'free': {
         if (acts()) break; const L = Math.min(1, Math.hypot(inp.mx, inp.mz)), sp = (H.mount ? 9.6 : 5.1) * (H.buffs.swift ? 1.22 : 1) * (H.slowEat > 0 ? .55 : 1) * (L < .55 && L > .15 ? .55 : 1);
-        if (w && can) { H.dx = w.x; H.dz = w.z; mvx = w.x * sp; mvz = w.z * sp; H.walk = (H.walk || 0) + dt * sp; if (H.walk > (H.mount ? 3 : 1.7)) { H.walk = 0; audio.sfx(H.mount ? 'hop' : 'step', { vol: .6 }); if (H.mount) fx.dust(H.p); } } setAnim(H.mount ? 'ride' : w && can ? 'run' : 'idle', true, H.buffs.swift ? 1.2 : 1);
+        if (w && can) { H.dx = w.x; H.dz = w.z; mvx = w.x * sp; mvz = w.z * sp; H.walk = (H.walk || 0) + dt * sp; if (H.walk > (H.mount ? 3 : 1.7)) { H.walk = 0; audio.sfx(H.mount ? 'hop' : 'step', { vol: .6 }); if (H.mount) fx.dust(H.p); } } const calm = !(w && can) && !H.mount && !G.fight && !boss.on; H.still = calm ? (H.still || 0) + dt : 0; if (H.still > 7) { H.still = rnd(-6, 0); G.smile(); } H.smile = calm ? (H.smile || 0) - dt : 0;
+        if (H.smile > 0) { if (H.an !== 'smile') { H.dx = .36; H.dz = .93; setAnim('smile'); } } else setAnim(H.mount ? 'ride' : w && can ? 'run' : 'idle', true, H.buffs.swift ? 1.2 : 1);
         if (inp.atk && inp.atkT > .16 && !inp.buf) press('attack'); break; }
       case 'atk': { const s = H.cur, k = H.k, a = s.wind * k, b = a + s.act * k, c = b + s.rec * k;
         if (H.t < a) { if (acts(true, true, false)) break; if (w && H.t < a * .6 && !H.near) { H.dx = w.x; H.dz = w.z; } } if (H.stage === 0 && H.t >= a) { H.stage = 1; swing(s); }
@@ -242,7 +244,7 @@ export function createGame(X) {
     }
     const fr = Math.exp(-10 * dt); H.p.x += (mvx + H.kx) * dt; H.p.z += (mvz + H.kz) * dt; H.kx *= fr; H.kz *= fr; H.vx = mvx; H.vz = mvz;
     if (H.st !== 'fish') world.collide(H.p, H.mount ? .5 : H.r); const y = world.heightAt(H.p.x, H.p.z); H.p.y += (y - H.p.y) * Math.min(1, dt * 18);
-    H.hy = H.mount ? 1.1 : 0; hero.group.position.set(H.p.x, H.p.y + H.hy, H.p.z); hero.face(H.dx, H.dz);
+    H.hy = H.mount ? 1.35 : 0; hero.group.position.set(H.p.x, H.p.y + H.hy, H.p.z); hero.face(H.dx, H.dz);
   }
 
   // ---------- camera ----------
@@ -295,8 +297,8 @@ export function createGame(X) {
       for (let i = later.length; i--;) if ((later[i].t -= dt) <= 0) { const l = later.splice(i, 1)[0]; l.fn(); }
       updateHare(dt); updateCross(dt); updatePicks(dt); tells.update(dt); if ((saveT += dt) > 8) { saveT = 0; if (!G.noSave && G.started && !G.fight) save(); }
     }
-    G.dark = S.time === 1; world.update(G.paused ? real * .5 : dt || real * .1, H.p, camera, G.size.h * (G.pr || 1)); fx.update(dt); moveCamera(real); sprites.update(G.paused ? real : dt, camera); hud(real);
-    const hp = project(V.set(H.p.x, H.p.y + 1, H.p.z)); post.setFocus(clamp(1 - hp.y / G.size.h, .1, .9)); audio.music({ mood: S.time, area: areaId, fight: G.fight ? 1 : 0, boss: boss.on && boss.st !== 'die' ? boss.phase : 0, quiet: H.st === 'dead' });
+    G.dark = east ? world.night > .5 : S.time === 1; world.update(G.paused ? real * .5 : dt || real * .1, H.p, camera, G.size.h * (G.pr || 1)); fx.update(dt); moveCamera(real); sprites.update(G.paused ? real : dt, camera); hud(real);
+    const hp = project(V.set(H.p.x, H.p.y + 1, H.p.z)); post.setFocus(clamp(1 - hp.y / G.size.h, .1, .9)); audio.music({ mood: east ? (G.dark ? 1 : 0) : S.time, area: areaId, fight: G.fight ? 1 : 0, boss: boss.on && boss.st !== 'die' ? boss.phase : 0, quiet: H.st === 'dead' });
   }
   function init() {
     const rest0 = S.rest; enter(''); opened.forEach(i => world.openChest(i, true)); S.east.forEach(i => lands.of('east').openChest(i, true)); S.flames.forEach(i => lands.of('east').lightBeacon(i, true)); enter('east'); if (!first) enter(''); S.rest = rest0; const p = S.pos || [spots.spawn.x, spots.spawn.z]; place(p[0], p[1]); hero.setWeapon(S.weapon); { const w = lands.of(''); S.beacons.forEach((b, i) => b && w.lightBeacon(i, true)); w.setTime(S.time, true); w.setGate(S.beacons[1], true); if (S.spear) w.takeSpear?.(true); } audio.setSound(S.sound); audio.setMusic(S.music); ui.title(true, !!S.f.hobb);

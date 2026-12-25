@@ -100,9 +100,9 @@ function treeGeo(kind, seed, q) {
 export function createTrees(scene, map, mobile) {
   const q = mobile ? 1 : 0, geo = { oak: treeGeo('oak', 3, q), oak2: treeGeo('oak', 14, q), willow: treeGeo('willow', 5, q), pine: treeGeo('pine', 6, q), bush: treeGeo('bush', 9, q) }, tex = leafTexture();
   const vhead = 'attribute float aS, aK; attribute vec3 iTint; varying float vS, vK; varying vec3 vT;', sway = 'vS = aS; vK = aK; vT = iTint; { vec3 P = vec3(instanceMatrix[3]); float s = aK * position.y * .012; transformed.xz += vec2(1., .5) * s * (sin(uTime * 1.1 + P.x * .5) + .6 * sin(uTime * 2.7 + position.x * 1.7 + P.z + position.y)); }';
-  const mat = lit('tree', { map: tex, alphaTest: 0.5, side: THREE.DoubleSide, wrap: 0.55, cut: 1, vhead, vert: sway, head: 'varying float vS, vK; varying vec3 vT;', nfrag: 'normal = normalize(vNormal);',
-    color: 'vec4 tx = texture2D(map, vMapUv); if (vK > .5) { diffuseColor = vec4(mix(vT * mix(vec3(.22, .24, .24), vec3(1.25, 1.12, .85), clamp(vS, 0., 1.)) * (tx.r * tx.r * 1.75 + .06), vT * mix(vec3(.30, .42, .42), vec3(1.6, 1.45, 1.05), clamp(vS, 0., 1.)) * (tx.r * 1.15 + .12), uNight), tx.a); } else { vec3 b = texture(uLay, vec3(vMapUv * vec2(3., 1.2), 4.)).rgb * 1.4; diffuseColor = vec4(vec3(.27, .095, .045) * b * vS, 1.); }',
-    extra: 'if (vK > .5) totalEmissiveRadiance += diffuseColor.rgb * .10 * (1. - uNight) + tx.r * tx.r * smoothstep(.45, 1.25, vS) * vec3(.050, .165, .070) * uNight;' });
+  const bark = (key, cut, pre) => lit(key, { map: tex, alphaTest: 0.5, side: THREE.DoubleSide, wrap: 0.55, cut, vhead, vert: sway, head: 'varying float vS, vK; varying vec3 vT;', nfrag: 'normal = normalize(vNormal);',
+    color: pre + 'vec4 tx = texture2D(map, vMapUv); if (vK > .5) { diffuseColor = vec4(mix(vT * mix(vec3(.22, .24, .24), vec3(1.25, 1.12, .85), clamp(vS, 0., 1.)) * (tx.r * tx.r * 1.75 + .06), vT * mix(vec3(.30, .42, .42), vec3(1.6, 1.45, 1.05), clamp(vS, 0., 1.)) * (tx.r * 1.15 + .12), uNight), tx.a); } else { vec3 b = texture(uLay, vec3(vMapUv * vec2(3., 1.2), 4.)).rgb * 1.4; diffuseColor = vec4(vec3(.27, .095, .045) * b * vS, 1.); }',
+    extra: 'if (vK > .5) totalEmissiveRadiance += diffuseColor.rgb * .10 * (1. - uNight) + tx.r * tx.r * smoothstep(.45, 1.25, vS) * vec3(.050, .165, .070) * uNight;' }), mat = bark('tree', 1, '');
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
   depth.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.a = texture2D(map, vMapUv).a;'); };
   const cells = new Map(), all = [...trees.map((t, i) => ({ ...t, k: t.kind === 'oak' && i & 1 && !mobile ? 'oak2' : t.kind })), ...bushes.map(b => ({ ...b, k: 'bush' }))], C = mobile ? 40 : 24;
@@ -114,4 +114,5 @@ export function createTrees(scene, map, mobile) {
     l.forEach((t, i) => { m.setMatrixAt(i, M.compose(V(t.x, map.ground(t.x, t.z) - 0.05 + (t.dy || 0), t.z), Q.setFromAxisAngle(up, t.z > LZ ? Math.sin(t.ry) * 0.45 : t.ry), V(t.s, t.s, t.s))); new THREE.Color(p[t.tone * p.length | 0]).toArray(Tn, i * 3); });
     g.setAttribute('iTint', new THREE.InstancedBufferAttribute(Tn, 3)); m.computeBoundingSphere(); m.castShadow = m.receiveShadow = true; m.customDepthMaterial = depth; scene.add(m);
   }
+  return { geo, mat: bark('tree2', 0, 'if (vT.b < 1.) cutaway(1.); vec3 T2 = vec3(vT.rg, vT.b < 1. ? vT.b : vT.b - 2.);\n#define vT T2\n'), depth }; // the loose ones stay whole in the air
 }

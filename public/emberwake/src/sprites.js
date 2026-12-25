@@ -1,12 +1,13 @@
 // All characters in one draw call: one shared pixel atlas, one instanced card per actor, lit by the world.
 import * as THREE from 'three';
 import { bake, bakeGen, palette } from './sprites/raster.js';
-import { HERO } from './sprites/hero.js';
+import { HERO2 as HERO } from './sprites/hero2.js';
 import { imp, husk, archer, brute, boss } from './sprites/foes.js';
 import { gravewarden, rootback } from './sprites/cast.js';
-import { hare, hobb, fish, crow, frog } from './sprites/critters.js';
+import { hobb, fish, crow, frog } from './sprites/critters.js';
+import { bird } from './sprites/bird.js';
 import { icon, portrait } from './sprites/icons.js';
-const DEFS = { sword: HERO.sword, spear: HERO.spear, bow: HERO.bow, imp, husk, archer, brute, boss, hare, hobb, fish, crow, frog, rootback, gravewarden }, SLOW = ['rootback', 'gravewarden', 'boss'], HOME = { boss: 1, rootback: 2, gravewarden: 3 }, ROW = Object.fromEntries(Object.keys(DEFS).map((k, i) => [k, i]));
+const DEFS = { sword: HERO.sword, spear: HERO.spear, bow: HERO.bow, imp, husk, archer, brute, boss, hare: bird, hobb, fish, crow, frog, rootback, gravewarden }, SLOW = ['rootback', 'gravewarden', 'boss'], HOME = { boss: 1, rootback: 2, gravewarden: 3 }, ROW = Object.fromEntries(Object.keys(DEFS).map((k, i) => [k, i]));
 const SIZE = 2048, LAYERS = 4, MAX = 48, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // default length in seconds where the game stretches an animation, and [strike time given by the game, strike time in the drawing]
 const DUR = { atk1: .4, atk2: .4, atk3: .4, bow: .4, dodge: .4, tell: 1, tell2: 1, tell3: 1 }, WARP = { atk1: [.22, .36], atk2: [.2, .34], atk3: [.25, .5], bow: [.48, .72] };
