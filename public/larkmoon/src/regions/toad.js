@@ -34,7 +34,7 @@ defineRegion({
   id: 'toad', name: 'The Toadstool Wood', R: 100, layout: L, paths: FP, low: -1.5,
   shape: (x, z) => 1.4 + S(x * .05 + 1) * C(z * .045) * 1.5 + S(x * .12 + z * .09) * .35 - 2.6 * smooth(4.2, 1.2, Math.abs(z - 34 - S(x * .09) * 5 - 0.02 * x)) * smooth(2.4, 5, Math.abs(x - 1)) + smooth(70, 130, Math.hypot(x, z)) * 12,
   paint: painter(['#3f7a5a', '#5f9a54', '#2a5a58', '#7a5aa8', '#c89a6c', '#8a6450']), water: -.55,
-  flora: { grass: blades([[1.2, 1.15, .9], [.7, .95, 1.35]], 1.05), flowers: f => { drift(['fern', 'bell', 'lavender', 'heather', 'fern'], 70, 130)(f); } },
+  flora: { grass: blades([[1.2, 1.15, .9], [.7, .95, 1.35]], 1.05), flowers: f => drift(['fern', 'bell', 'lavender', 'heather', 'fern'], 70, 130)(f) },
   trees() { const r = mulberry(4), l = []; for (let i = 0, n = 0; i < 200 && n < 24; i++) { const a = r() * T, d = 56 + r() * 40, x = C(a) * d, z = S(a) * d; if (pathDist(x, z) < 7 || heightAt(x, z) < 0 || HOUSES.some(h => dist2d(x, z, h[0], h[1]) < h[3] * .8 + 4) || l.some(t => dist2d(x, z, t.x, t.z) < 9)) continue; n++; l.push({ x, z, kind: 'willow', s: 1.1 + r() * .7, ry: r() * 6, day: '#4a9a6a', night: ['#2a5fd0', '#8a3ee0', '#27b2d8'][n % 3] }); } for (let i = 0; i < 60; i++) { const a = i / 60 * T, d = 118 + r() * 50; l.push({ x: C(a) * d, z: S(a) * d, kind: 'far', s: 1.4 + r(), ry: r() * 6, day: '#3f7a5a', night: '#2446a8' }); } return l; },
   * props({ kit, r, glow, shade, colliders, lim, split }) {
     const solid = (x, z, R, soft) => colliders.push({ x, z, r: R, soft }); campfire(kit('mid'), L.fire.x, L.fire.z, colliders); split('mid', 58); lim('mid', QUALITY ? 200 : 120);

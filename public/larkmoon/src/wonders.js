@@ -1,6 +1,6 @@
 // The great ones of Larkmoon Fields that belong to no quest: the Old Cairn by the south road, and the Moon Dragon in the courtyard of the upside-down castle.
 import * as THREE from 'three';
-import { heightAt, dist2d, smooth, U } from './shared.js';
+import { heightAt, dist2d, smooth, CLIMB, U } from './shared.js';
 import { createEnemy } from './creatures.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), T = Math.PI * 2;
@@ -40,11 +40,18 @@ export function createWonders({ G, piece, spot, tick, bin, give }) {
     async function call() {
       const c = await ui.dialogue({ who: 'Moonstone', role: 'Level 10', lines: [won('moondragon') ? 'The stone is warm. High up, something turns its head and listens.' : 'The stone hums. If you call the moon, the Moon Dragon comes down with it. It is the strongest creature in these lands.'], choices: [{ label: 'Call the moon', id: 'go' }, { label: 'Not yet', id: 'no' }] });
       if (c !== 'go' || G.boss || H.dead || calling > 0) return; calling = 4; G.skipTo(0.97); audio.sfx('chime', { pitch: 0.6 }); fx.beam(V(x, y, z), 1.1, 22, '#bfd8ff', 3); ui.toast('The moon listens', 'quest');
-      after(2.6, () => { if (!H.dead && !G.boss && dist2d(pos.x, pos.z, at.x, at.z) < 34) G.startBoss('moondragon', { x: at.x, z: at.z, r: 16, still: true, yaw: Math.atan2(pos.x - at.x, pos.z - at.z) }); });
+      after(2.6, () => { if (!H.dead && !G.boss && !CLIMB.on && dist2d(pos.x, pos.z, at.x, at.z) < 34) G.startBoss('moondragon', { x: at.x, z: at.z, r: 16, still: true, yaw: Math.atan2(pos.x - at.x, pos.z - at.z) }); });
     }
     spot({ x, z, r: 3.6, text: 'Call the moon', when: () => !G.boss && calling <= 0, blip: () => !won('moondragon') && !G.boss, act: call });
     tick(dt => { calling -= dt; const d = dist2d(pos.x, pos.z, x, z); if (d > 60) return; const up = G.boss && G.boss.kind === 'moondragon'; face.lit.value += ((up ? 0.05 : calling > 0 ? 2.2 : 0.45 + U.uNight.value * 0.75 + Math.sin(G.time * 1.6) * 0.12) - face.lit.value) * Math.min(1, dt * 3); if (!up && d < 26 && Math.random() < dt * (calling > 0 ? 40 : 4)) { const a = R(0, T); fx.spark(x + Math.cos(a) * 1.1, y + R(0.4, 2.4), z + Math.sin(a) * 1.1, 0, R(0.4, 1), 0, Math.random() < 0.5 ? '#ffe9b0' : '#a9ccff', 1.5, 1.4, 0.22); } });
     return () => calling;
+  }
+  /** The castle door, high up. The Moon Dragon opens it for whoever has beaten him, today or long ago. */
+  function door(at) {
+    const y = 50, z = at.z - 1.15, open = () => won('moondragon'), leaves = [-1, 1].map(s => { const m = piece(at.x + s * 2, z, k => { k.box(1.98, 4.6, .24, '#6a3e28', { x: -s * .99, y: 2.32 }); for (const h of [1, 3.7]) k.box(1.6, .22, .32, '#d9a441', { x: -s * .82, y: h }); k.ball(.15, '#ffcf6a', { x: -s * 1.7, y: 2.3, z: .2, glow: .5 }); }, { y }); m.s = s; return m; });
+    const light = piece(at.x, z - .06, k => k.box(3.9, 4.6, .06, '#ffc46a', { y: 2.32, glow: 1, vary: 0 }), { y, lit: 0 }); let k = open() ? 1 : 0;
+    tick(dt => { if (dist2d(pos.x, pos.z, at.x, at.z) > 70) return; k += ((open() ? 1 : 0) - k) * Math.min(1, dt * 1.2); for (const m of leaves) m.rotation.y = m.s * 1.9 * k; light.visible = k > 0.01; light.lit.value = k * (1.1 + Math.sin(G.time * 1.3) * 0.1); });
+    spot({ x: at.x, z: at.z, r: 3.4, text: () => open() ? 'Look inside' : 'Try the door', when: () => CLIMB.on, act: () => { if (open()) { S().door = 1; G.save(); } ui.dialogue(open() ? { who: 'Moon Dragon', role: 'Far above', lines: ['You stood your ground, little one. So I have opened the castle for you.', 'The hall is not ready for guests yet. Come back soon.'] } : { who: 'The castle door', role: 'Shut', lines: ['The great door does not move. Only the Moon Dragon can open it.'] }); } });
   }
   /** Until it is called, the Moon Dragon sleeps on the air between the courtyard and the castle, where everybody on the road can see it. */
   function dragon(at, calling) {
@@ -58,7 +65,7 @@ export function createWonders({ G, piece, spot, tick, bin, give }) {
   }
   return {
     * meadow(L) { gone = 0; yield* cairn(L.cairn); },
-    * castle(L) { const calling = moonstone(L.moonstone); yield; dragon(L.moonstone, calling); },
+    * castle(L) { const calling = moonstone(L.moonstone); yield; dragon(L.moonstone, calling); yield; door(L.door); },
     killed(e, first) { if (e.kind === 'moondragon') { if (first) after(4.2, () => { give({ charm: 'scale', coins: 200, hp: 2, mp: 2 }); G.save(); }, true); return; } if (e.kind !== 'cairnboss') return; gone = 75; if (first) after(2.8, () => { give({ charm: 'stone', coins: 120, hp: 2 }); G.save(); }, true); },
   };
 }

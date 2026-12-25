@@ -40,7 +40,7 @@ export function createWorld(scene, renderer, camera, first) {
     for (const c of colliders) { c.x += d.ox; c.z += d.oz; }
   }
   function* build(l) {
-    l.state = 1; l.colliders = []; l.root = new THREE.Group(); l.root.position.set(l.d.ox, 0, l.d.oz); l.root.updateMatrixWorld(); l.live = new THREE.Group();
+    l.state = 1; l.colliders = []; l.root = new THREE.Group(); l.root.position.set(l.d.ox, 0, l.d.oz); l.root.updateMatrixWorld(); l.live = new THREE.Group(); l.at = 'start';
     const s = scenery(l); while (!inLand(l.d, () => s.next()).done) yield;
     join(l); if (world.content) yield* open(l);
     if (live && !rush) yield* warm(l); show(l);
@@ -56,7 +56,7 @@ export function createWorld(scene, renderer, camera, first) {
     while (left && !rush) yield 1;
     l.list = list.map(m => [m, m.visible]); for (const m of list) m.visible = false; scene.add(l.root, l.live); let bytes = 0, many = 0; const sent = new Set(); l.at = 'upload';
     for (const m of list) {
-      if (rush) return; const g = m.geometry, r = g.drawRange; if (sent.has(g)) continue; sent.add(g); const s = [m, m.frustumCulled, r.start, r.count]; m.visible = true; m.frustumCulled = false; g.setDrawRange(0, 0); warmed.push(s); m.userData.lim ??= 330;
+      if (rush) return; const g = m.geometry, r = g.drawRange; if (sent.has(g)) continue; sent.add(g); const s = [m, m.frustumCulled, r.start, r.count]; m.visible = true; m.frustumCulled = false; g.setDrawRange(0, 3); warmed.push(s); m.userData.lim ??= 330;
       for (const k in g.attributes) bytes += g.attributes[k].array.byteLength; if (bytes > 5e5 || ++many > 8) { bytes = many = 0; yield 1; }
     }
     yield 1; yield 1;

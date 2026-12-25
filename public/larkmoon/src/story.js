@@ -1,6 +1,6 @@
 // Runs chapters 2 and 3: people, things you can touch, quest rules, goals. game.js owns fighting and movement; this file owns the rest.
 import * as THREE from 'three';
-import { LAYOUT, REGION, W, landAt, landDist, regionOf, nextStep, U, env, heightAt, clamp, damp, lerp, dist2d, angleDelta, MORE_LANDS } from './shared.js';
+import { CLIMB, LAYOUT, REGION, W, landAt, landDist, regionOf, nextStep, U, env, heightAt, clamp, damp, lerp, dist2d, angleDelta, MORE_LANDS } from './shared.js';
 import { QUESTS, ITEMS, MATS, CHARMS, FOES, SKILLS } from './data.js';
 import { Q, PEOPLE, REGION_INFO, LANTERN_ORDER, CLUES, SIDE, TABLETS, MEADOW_CHESTS, CHESTS, CHATTER, FIND } from './quests.js';
 import { createWonders } from './wonders.js';
@@ -106,7 +106,7 @@ export function createStory(G) {
   // ---------- the regions ----------
   const build = {
     * toad(L) { fire(L.fire.x, L.fire.z); },
-    * hang(L) { fire(L.fire.x, L.fire.z); yield; yield* wonders.castle(L); },
+    * hang(L) { fire(L.fire.x, L.fire.z); yield; yield* wonders.castle(L); sign(L.steps, 'To the castle', 'up the floating steps'); },
     * meadow(L) {
       for (const s of L.signs) sign(s, 'Toadstool Wood', 'and the castle'); for (const c of MEADOW_CHESTS) { chest(c); yield; }
       yield* wonders.meadow(L); yield; challenge('bristle', L.bristle, 'Challenge Old Bristle', 11); // his wallow
@@ -288,7 +288,7 @@ export function createStory(G) {
       if (tr === 'apples') { const a = near(live.apples || [], o => o.m.visible); return set(a || L.orchard, d.text); }
       return set(L[d.at], d.text);
     }
-    const w = q(); if (!w) { out.title = 'Free roam'; { const c = W('hang').moonstone, stone = { x: c.x + c.sx, z: c.z + c.sz }; if (id === 'hang') return set(stone, s.kills.moondragon ? 'The Moon Dragon will come again if you call' : 'Call the moon in the courtyard'); if (!s.kills.moondragon) { out.told = true; return set(stone, id === 'toad' ? 'Follow the road north to the castle that hangs in the sky' : 'Follow the road north, through the Toadstool Wood, to the castle in the sky'); } const k = Object.keys(SIDE).find(k => !side(k).done), n = k && SIDE[k].who; return !k ? set(L.arena, 'Mosshorn waits in the stone ring') : set(L[n], side(k).on ? 'Someone still needs a hand. Open the journal' : PEOPLE[n].name + ' has something for you'); } }
+    const w = q(); if (!w) { out.title = 'Free roam'; { const c = W('hang').moonstone, stone = { x: c.x + c.sx, z: c.z + c.sz }; if (id === 'hang' && s.kills.moondragon && !s.door) return set(CLIMB.on ? W('hang').door : W('hang').steps, 'The Moon Dragon has opened the castle. Climb the floating steps'); if (id === 'hang') return set(stone, s.kills.moondragon ? 'The Moon Dragon will come again if you call' : 'Call the moon in the courtyard'); if (!s.kills.moondragon) { out.told = true; return set(stone, id === 'toad' ? 'Follow the road north to the castle that hangs in the sky' : 'Follow the road north, through the Toadstool Wood, to the castle in the sky'); } const k = Object.keys(SIDE).find(k => !side(k).done), n = k && SIDE[k].who; return !k ? set(L.arena, 'Mosshorn waits in the stone ring') : set(L[n], side(k).on ? 'Someone still needs a hand. Open the journal' : PEOPLE[n].name + ' has something for you'); } }
     out.title = w.title; if (w.of) out.progress = [{ label: w.label, n: s.turnin ? w.of : s.count, of: w.of }];
     if (s.turnin) return set(LN(w.to), 'Go back to ' + PEOPLE[w.to].name);
     return set(L[w.at] || L.spawn, w.text);

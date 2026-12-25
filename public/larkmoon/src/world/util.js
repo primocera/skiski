@@ -75,6 +75,12 @@ export class Kit {
   box(w, h, d, color, o) { return this.add(new THREE.BoxGeometry(w, h, d), color, o); }
   cyl(rt, rb, h, color, o = {}, seg = 8) { return this.add(new THREE.CylinderGeometry(rt, rb, h, seg), color, o); }
   ball(r, color, o, d = 1) { return this.add(new THREE.IcosahedronGeometry(r, d), color, o); }
+  /** the same as build, one list at a time */
+  * buildSlow() {
+    const g = new THREE.BufferGeometry(); for (const [name, key, size] of [['position', 'p', 3], ['normal', 'n', 3], ['color', 'c', 3], ['aGlow', 'g', 2]]) {
+      const a = this[key], d = new Float32Array(a.length); for (let i = 0; i < a.length;) { const e = Math.min(a.length, i + 60000); for (; i < e; i++) d[i] = a[i]; yield; } g.setAttribute(name, new THREE.BufferAttribute(d, size)); this[key] = null; }
+    return g;
+  }
   build() {
     const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.Float32BufferAttribute(a, n);
     g.setAttribute('position', f(this.p, 3)); g.setAttribute('normal', f(this.n, 3)); g.setAttribute('color', f(this.c, 3)); g.setAttribute('aGlow', f(this.g, 2));

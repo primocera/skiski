@@ -1,5 +1,5 @@
 // Fresh from the network when online, from the cache when not.
-const CACHE = 'larkmoon-1798184376';
+const CACHE = 'larkmoon-1798186562';
 const FILES = [
  "./",
  "index.html",

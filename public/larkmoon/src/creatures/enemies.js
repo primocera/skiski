@@ -223,6 +223,8 @@ const base = {
 };
 base.bristle = base.boar; for (const k in KIND2) base[k] = KIND2[k].base; for (const k in KIND3) base[k] = KIND3[k].base; for (const k in KIND4) base[k] = KIND4[k].base;
 export const isKind = k => !!KIND[k];
+/** makes the body of a creature ahead of time, so that nobody waits when it first appears */
+export function prepare(kind) { const K = KIND[kind], baked = cache[kind] ||= K.bake(); K.compiled ||= compile(baked, K.acts); }
 export function createEnemy(kind, { moonlit = false, scale = 1, pale = 0 } = {}) {
   const K = KIND[kind], baked = cache[kind] ||= K.bake(); K.compiled ||= compile(baked, K.acts);
   const mat = creatureMat({ rim: K.rim, rimK: .45, height: K.h, moon: moonlit, side: K.side, ...K.look }), rig = spawnRig(baked, mat, K.reach || K.h * 1.5 + 1, K.h * .5), group = new THREE.Group(), u = mat.userData.u;

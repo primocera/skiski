@@ -7,6 +7,8 @@ import { createUI } from './ui.js';
 import { createAudio } from './audio.js';
 import { createGame, savedRegion } from './game.js';
 import { W } from './shared.js';
+import { prepare } from './creatures/enemies.js';
+import { REGION_CAMPS } from './data.js';
 
 await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30))); // let the loading moon paint before the heavy work
 const canvas = document.getElementById('game');
@@ -18,6 +20,7 @@ const params = new URLSearchParams(location.search); if (params.has('c')) env.cl
 let game; const on = new Proxy({}, { get: (_, k) => (...a) => game && game.on[k]?.(...a) });
 const ui = createUI(document.getElementById('ui'), on), audio = createAudio();
 const world = createWorld(scene, renderer, camera, savedRegion()); await world.boot(W(savedRegion()).spawn.z); // the land around the hero, and what can be seen from it
+for (const k of new Set([...['meadow', 'toad', 'hang'].flatMap(r => REGION_CAMPS[r].map(c => c.kind)), 'cairnboss', 'moondragon', 'mosshorn'])) { prepare(k); await new Promise(r => setTimeout(r, 0)); } // every creature on the road, so that none has to be made while walking
 const fx = createFx(scene), post = createPost(renderer, scene, camera);
 game = createGame({ scene, camera, world, fx, audio, ui, post });
 window.__post = post; window.__ui = ui; window.__scene = scene; window.__cam = camera; window.__game = game; window.__renderer = renderer;

@@ -47,7 +47,7 @@ export function* paintGround() {
       if (t > 0 && Math.abs(x) < 130) { const a = tmp[0], b = tmp[1], c = tmp[2], q = inLand(nb, () => painted(nb, x + me.ox - nb.ox, wz - nb.oz, tmp)); other[0] = tmp[0]; other[1] = tmp[1]; other[2] = tmp[2]; tmp[0] = a; tmp[1] = b; tmp[2] = c; mix(tmp, other, t); p = lerp(p, q, t); }
       px[k] = clamp(tmp[0], 0, 255); px[k + 1] = clamp(tmp[1], 0, 255); px[k + 2] = clamp(tmp[2], 0, 255); px[k + 3] = p * 255;
     }
-    if (j % 6 === 5) yield;
+    if (j % 3 === 2) yield;
   }
 }
 // Soft contact shade painted under trunks and houses, before the texture is uploaded.

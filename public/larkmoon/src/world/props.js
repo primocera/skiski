@@ -97,7 +97,7 @@ export const propMaterial = (ring, far = 1) => {
 // One big mesh cut into squares of ground, so the parts out of view are skipped.
 function* cells(geo, size) {
   const g = geo.index ? geo.toNonIndexed() : geo, P = g.attributes.position, by = new Map();
-  for (let i = 0; i < P.count; i += 3) { const k = Math.floor((P.getX(i) + size / 2) / size) + ',' + Math.floor((P.getZ(i) + size / 2) / size); (by.get(k) || by.set(k, []).get(k)).push(i); }
+  for (let i = 0; i < P.count; i += 3) { if (i % 12000 === 11997) yield; const k = Math.floor((P.getX(i) + size / 2) / size) + ',' + Math.floor((P.getZ(i) + size / 2) / size); (by.get(k) || by.set(k, []).get(k)).push(i); }
   const out = []; for (const l of by.values()) { yield; const o = new THREE.BufferGeometry(); for (const n in g.attributes) { const A = g.attributes[n], c = A.itemSize, d = new A.array.constructor(l.length * 3 * c); l.forEach((i, j) => d.set(A.array.subarray(i * c, (i + 3) * c), j * 3 * c)); o.setAttribute(n, new THREE.BufferAttribute(d, c, A.normalized)); } o.computeBoundingSphere(); out.push(o); } return out;
 }
 
@@ -170,7 +170,7 @@ export function* createProps(scene, colliders) {
 
   yield;
   const mat = propMaterial();
-  for (const g of yield* cells(k.build(), QUALITY ? 58 : 42)) { const m = new THREE.Mesh(g, mat); m.userData.lim = QUALITY ? 260 : 150; m.castShadow = m.receiveShadow = true; scene.add(m); }
+  for (const g of yield* cells(yield* k.buildSlow(), QUALITY ? 58 : 42)) { const m = new THREE.Mesh(g, mat); m.userData.lim = QUALITY ? 260 : 150; m.castShadow = m.receiveShadow = true; scene.add(m); }
   const s = new THREE.Mesh(sail.geo, mat); s.position.set(sail.x, sail.y, sail.z); s.rotation.y = sail.ry; s.castShadow = true; s.userData.lim = 260; scene.add(s);
 
   yield; const pools = lightPools(scene); pools.userData.lim = 0;
@@ -195,6 +195,6 @@ function lightPools(scene) {
 function* regionProps(scene, colliders) {
   const kits = new Map(), kit = n => kits.get(n) || kits.set(n, new Kit()).get(n), r = mulberry(55), lims = {}, cut = {}, own = {};
   yield* REGION.props({ kit, r, colliders, ground, glow: (x, z, R, c) => glows.push({ x, z, r: R, c }), shade: shadeSpot, QUALITY, lim: (n, d) => { lims[n] = d; }, split: (n, s) => { cut[n] = s; }, paint: (n, m) => { own[n] = m; } });
-  for (const [n, k] of kits) { yield; const g = k.build(); k.p = k.n = k.c = k.g = null; for (const q of cut[n] ? yield* cells(g, cut[n]) : [g]) { q.computeBoundingSphere(); const m = new THREE.Mesh(q, own[n] || propMaterial()); m.name = n; m.castShadow = m.receiveShadow = true; m.userData.lim = lims[n] || 330; scene.add(m); } }
+  for (const [n, k] of kits) { yield; const g = yield* k.buildSlow(); for (const q of cut[n] ? yield* cells(g, cut[n]) : [g]) { q.computeBoundingSphere(); const m = new THREE.Mesh(q, own[n] || propMaterial()); m.name = n; m.castShadow = m.receiveShadow = true; m.userData.lim = lims[n] || 330; scene.add(m); } }
   yield; const pools = lightPools(scene); pools.userData.lim = 0; return { update(dt, near) { pools.visible = near && U.uNight.value > 0.02; } };
 }

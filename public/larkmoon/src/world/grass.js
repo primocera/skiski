@@ -103,10 +103,10 @@ function bladeMaterial(flower) {
 function* field(scene, geo, mat, items, always) {
   const CELL = QUALITY || always ? 20 : 14; // small squares fit the picture better, big ones need fewer draws
   const cells = new Map(), chunks = [];
-  for (const it of items) { const k = Math.floor(it.x / CELL) + ',' + Math.floor(it.z / CELL); (cells.get(k) || cells.set(k, []).get(k)).push(it); }
-  const nv = new THREE.Vector3(), ox = REGION.ox, oz = REGION.oz; let left = 1500; yield;
+  let some = 0; for (const it of items) { if (++some % 2500 === 0) yield; const k = Math.floor(it.x / CELL) * 1000 + Math.floor(it.z / CELL); (cells.get(k) || cells.set(k, []).get(k)).push(it); }
+  const nv = new THREE.Vector3(), ox = REGION.ox, oz = REGION.oz; let left = 700; yield;
   for (const list of cells.values()) {
-    if ((left -= list.length) < 0) { left = 1500; yield; }
+    if ((left -= list.length) < 0) { left = 700; yield; }
     list.sort((a, b) => a.w - b.w);
     const n = list.length, P = new Float32Array(n * 4), R = new Float32Array(n * 4), K = new Uint8Array(n * 4); let y0 = 1e9, y1 = -1e9;
     list.forEach((t, i) => {
@@ -179,6 +179,6 @@ function* createFlora(scene, colliders) {
   const updates = [yield* field(scene, tuftGeometry(), bladeMaterial(false), items)], fm = bladeMaterial(true);
   const put = (kind, x, z, h, over) => { if (x * x + z * z > (WORLD_R + 6) ** 2 || !mine(z)) return; sample(x, z, s); if (!over && (s[3] > 0.25 || blocked(x, z))) return; (F[kind] ||= []).push({ x, z, w: r() * 0.98, a: r() * 6.283, h, c: [255, 255, 255] }); };
   const patch = (kind, cx, cz, R, n, over) => { for (let i = 0; i < n * dens; i++) { const a = r() * 6.283, d = R * Math.sqrt(r()) * (0.7 + 0.5 * noise(a * 2, cx)); put(kind, cx + Math.cos(a) * d * 1.3, cz + Math.sin(a) * d * 0.85, 0.8 + r() * 0.5, over); } };
-  yield; spec.flowers({ put, patch, r, dens }); yield; for (const k in F) updates.push(yield* field(scene, flowerGeometry(k), fm, F[k], true));
+  yield; { const f = spec.flowers({ put, patch, r, dens }); if (f) yield* f; } yield; for (const k in F) updates.push(yield* field(scene, flowerGeometry(k), fm, F[k], true));
   return cam => { for (const u of updates) u(cam); };
 }
