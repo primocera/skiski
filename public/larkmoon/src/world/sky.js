@@ -21,7 +21,7 @@ const col = (out, k, dusk, night) => out.copy(k.d).lerp(k.s, dusk).lerp(k.n, nig
 export const MOON = new THREE.Vector3(-0.34, 0.36, -1).normalize();
 
 export function createSky(scene, renderer) {
-  const uAurora = { value: 0 }, uPeak = { value: 0 };
+  const uAurora = { value: 0 }, uPeak = { value: 0 }, uHill = { value: 0 };
   const u = { uZen: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() }, uCl: { value: new THREE.Color() }, uLight: { value: new THREE.Vector3(0, 1, 0) }, uLightCol: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uMoon: { value: MOON } };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: false,
@@ -69,10 +69,10 @@ export function createSky(scene, renderer) {
   const P = [], Y = [], I = [], seg = 180, layers = [[330, 23, 9, 3.1], [460, 35, 17, 2.6], [640, 56, 32, 2.2]];
   layers.forEach(([R, hh, amp, fr], l) => { const b = P.length / 3; for (let i = 0; i <= seg; i++) { const a = i / seg * 6.283185, nx = Math.cos(a) * fr + l * 9 + 20, ny = Math.sin(a) * fr + 20, n = fbm(nx, ny), rid = 1 - Math.abs(noise(nx * 2.4, ny * 2.4) * 2 - 1), H = hh - amp + amp * 2.1 * n * n * 1.6 + amp * 0.42 * rid; P.push(Math.cos(a) * R, -30, Math.sin(a) * R, Math.cos(a) * R, H, Math.sin(a) * R); Y.push(l, 0, l, 1); if (i < seg) { const k = b + i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } });
   const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); mg.setAttribute('aL', new THREE.Float32BufferAttribute(Y, 2)); mg.setIndex(I);
-  const mount = new THREE.Mesh(mg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uHaze: u.uHaze, uNight: U.uNight, uDusk: U.uDusk, uPeak, uDetail: { value: detailTexture() } },
+  const mount = new THREE.Mesh(mg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uHaze: u.uHaze, uNight: U.uNight, uDusk: U.uDusk, uPeak, uHill, uDetail: { value: detailTexture() } },
     vertexShader: 'attribute vec2 aL; varying vec2 vL; varying vec3 vP; void main(){ vL = aL; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: /* glsl */`uniform vec3 uHaze; uniform float uNight, uDusk, uPeak; uniform sampler2D uDetail; varying vec2 vL; varying vec3 vP;
-    void main(){ float l = vL.x; vec3 a = l < .5 ? vec3(.05,.20,.25) : l < 1.5 ? vec3(.085,.25,.42) : vec3(.17,.38,.62); vec3 n = l < .5 ? vec3(.022,.045,.15) : l < 1.5 ? vec3(.03,.065,.21) : vec3(.045,.10,.29);
+    fragmentShader: /* glsl */`uniform vec3 uHaze; uniform float uNight, uDusk, uPeak, uHill; uniform sampler2D uDetail; varying vec2 vL; varying vec3 vP;
+    void main(){ float l = vL.x; vec3 a = l < .5 ? vec3(.05,.20,.25) : l < 1.5 ? vec3(.085,.25,.42) : vec3(.17,.38,.62); vec3 n = l < .5 ? vec3(.022,.045,.15) : l < 1.5 ? vec3(.03,.065,.21) : vec3(.045,.10,.29); a = mix(a, l < .5 ? vec3(.17,.17,.40) : l < 1.5 ? vec3(.21,.24,.52) : vec3(.29,.35,.66), uHill); n = mix(n, l < .5 ? vec3(.05,.045,.19) : l < 1.5 ? vec3(.055,.065,.25) : vec3(.06,.10,.32), uHill);
       a = mix(a, a * vec3(1.5,.8,.85), uDusk); vec3 c = mix(a, n, uNight); float ang = atan(vP.z, vP.x); float t = texture2D(uDetail, vec2(ang * 5., vP.y * .012)).r; c *= .88 + .24 * t;
       if (uPeak > 0. && l > .5) { float sn = smoothstep(l < 1.5 ? 27. : 36., l < 1.5 ? 36. : 50., vP.y + (texture2D(uDetail, vec2(ang * 9., vP.y * .03)).g - .5) * 22.); c = mix(c, mix(vec3(.74,.84,.98), vec3(.12,.2,.48), uNight), sn * uPeak * .85); }
       float hz = smoothstep(l < .5 ? 24. : l < 1.5 ? 36. : 58., 4., vP.y); c = mix(c, uHaze * mix(1., .55, uNight), hz * .62); gl_FragColor = vec4(c, 1.);
@@ -98,12 +98,12 @@ export function createSky(scene, renderer) {
   sun.shadow.mapSize.set(sm, sm); Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 1, far: 170 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; sun.shadow.radius = 3;
   const hemi = new THREE.HemisphereLight('#fff', '#888', 1); scene.add(sun, sun.target, hemi); scene.fog = new THREE.Fog('#9cf', 34, 300);
   const dir = new THREE.Vector3(), snap = 2 * ext / sm * 8, size = new THREE.Vector2();
-  const looks = LANDS.map(d => { const o = d.sky || {}, l = { aurora: o.aurora || 0, peaks: o.peaks || 0, near: o.fogNear || 34, far: o.fogFar || 300 }; for (const k in BASE) l[k] = o[k] ? key(...o[k]) : BASE[k]; return l; }), mixed = [0, 0, 0]; let at = null;
+  const looks = LANDS.map(d => { const o = d.sky || {}, l = { aurora: o.aurora || 0, peaks: o.peaks || 0, hills: o.hills || 0, near: o.fogNear || 34, far: o.fogFar || 300 }; for (const k in BASE) l[k] = o[k] ? key(...o[k]) : BASE[k]; return l; }), mixed = [0, 0, 0]; let at = null;
   /** light and haze follow the place, so nothing changes from one step to the next */
   const blend = z => {
-    if (at === z) return; at = z; landMix(z, mixed); let a = 0, p = 0, near = 0, far = 0; for (const k in K) for (const t in K[k]) K[k][t].setRGB(0, 0, 0);
-    looks.forEach((l, i) => { const w = mixed[i]; if (!w) return; a += l.aurora * w; p += l.peaks * w; near += l.near * w; far += l.far * w; for (const k in K) for (const t in K[k]) { const c = K[k][t], q = l[k][t]; c.r += q.r * w; c.g += q.g * w; c.b += q.b * w; } });
-    uAurora.value = a; uPeak.value = p; scene.fog.near = near; scene.fog.far = far;
+    if (at === z) return; at = z; landMix(z, mixed); let a = 0, p = 0, hl = 0, near = 0, far = 0; for (const k in K) for (const t in K[k]) K[k][t].setRGB(0, 0, 0);
+    looks.forEach((l, i) => { const w = mixed[i]; if (!w) return; a += l.aurora * w; p += l.peaks * w; hl += l.hills * w; near += l.near * w; far += l.far * w; for (const k in K) for (const t in K[k]) { const c = K[k][t], q = l[k][t]; c.r += q.r * w; c.g += q.g * w; c.b += q.b * w; } });
+    uAurora.value = a; uPeak.value = p; uHill.value = hl; scene.fog.near = near; scene.fog.far = far;
   };
   return { ...u, sun, flies, update(player, camera) {
     blend(player.z);

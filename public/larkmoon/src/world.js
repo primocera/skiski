@@ -104,7 +104,7 @@ export function createWorld(scene, renderer, camera, first) {
         const t0 = performance.now(); let t = t0, r; do { r = job.it.next(); const n = performance.now(); { job.n = job.at === job.l.at ? job.n + 1 : 0; job.at = job.l.at; const k = job.l.id + ' ' + job.at + ' ' + job.n, s = world.stats.slow; if (n - t > (s[k] || 0)) s[k] = +(n - t).toFixed(1); } t = n; } while (!r.done && !r.value && t - t0 < budget); world.stats.slices++; if (r.done) { job = null; world.stats.built++; }
       }
       sky.update(player, camera); const c = camera.position, far = scene.fog.far; mirage(c); const look = tick-- <= 0; if (look) tick = 5;
-      for (const l of lands) { if (l.state !== 2) continue; const near = landDist(l.i, c.z) < 70, close = landDist(l.i, c.z) < 45; l.props.update(dt, near); if (near || l.close) l.grass(c); l.close = near;
+      for (const l of lands) { if (l.state !== 2) continue; const near = landDist(l.i, c.z) < 70, close = landDist(l.i, c.z) < 45; l.props.update(dt, near); l.root?.userData.sort?.(camera); if (near || l.close) l.grass(c); l.close = near;
         if (look) for (const o of l.cull) o.m.visible = Math.hypot(o.x - c.x, o.z - c.z) - o.r < (o.haze ? Math.min(o.lim, far) : o.lim) && (l.i !== 2 || o.m.name !== 'castle' || l.near) && !(o.m.name === (close ? 'plain' : 'tile')); }
     },
   };

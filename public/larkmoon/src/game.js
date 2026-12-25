@@ -561,7 +561,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
       updateHero(dt); if (IN.on) { inside.update(dt); updateFoes(dt); brains.update(dt); } else { cross(); updateFoes(dt); brains.update(dt); updatePetals(dt); for (const n of npcs) n.update(dt, pos); story.update(dt); if (!QUALITY) thin(); } if (!IN.on) for (const id in wild) { const w = wild[id], near = landDist(w.i, pos.z) < 60; w.group.visible = near; if (near) w.update(dt, pos, QUALITY ? undefined : seen); } post.grade.uDark.value = damp(post.grade.uDark.value, dark, 3, dt);
       fx.updateLoot(dt, pos, k => { if (k) audio.sfx('pickup', { vol: 0.25, pitch: R(1.3, 1.7) }); else { S.coins += S.charm === 'bell' ? 2 : 1; audio.sfx('coin', { vol: 0.5, pitch: R(0.95, 1.1) }); } });
       fx.update(dt); updateCamera(dt, raw); camera.updateMatrixWorld(); world.setRingLit(ring = damp(ring, boss && boss.big === 2 ? 1 : 0, 2, dt)); world.update(dt, pos, camera, started ? 4 : 10); if (started) updateUi(raw);
-      audio.music({ night: U.uNight.value, combat: clamp(H.combat / 2), boss: boss ? 1 : 0, land: REGION.i });
+      audio.music({ night: U.uNight.value, combat: clamp(H.combat / 2), boss: boss ? 1 : 0, land: REGION.i, sing: REGION.id === 'hang' && !IN.on });
     },
   };
   let ring = 0; setLand(); const home = LAYOUT.spawn; world.settle({ open, close }); place(home.x, home.z);

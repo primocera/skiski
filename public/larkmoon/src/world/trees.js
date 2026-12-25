@@ -94,7 +94,7 @@ function trim(list) {
   const r = mulberry(9), LOOK = [['#5a9440', '#2f86d8'], ['#4a9a6a', '#8a3ee0'], ['#4b8c86', '#6a4cf0']];
   PASS.forEach((p, b) => { for (let k = 0; k < 2; k++) for (let i = 0; i < 9; i++) { // two loose rows along the road, thicker behind
     const z = BORDER[b] + 27 - i * 6.4 + (r() - .5) * 3, line = nearLine(p, 0, z), side = k ? 1 : -1, off = 8.5 + r() * 3 + (i % 3 === 1 ? 8 : 0), x = line.x + side * off, s = 0.95 + r() * 0.5, ry = r() * 6.283, far = off > 14, mix = r() < 0.5; if (landAt(z) !== me.i || nearLine(p, x, z).d < 7.5) continue;
-    const X = x - me.ox, Z = z - me.oz; if (out.some(t => t.y === undefined && dist2d(t.x, t.z, X, Z) < 6)) continue; const c = LOOK[b + (mix ? 1 : 0)]; out.push({ x: X, z: Z, kind: far ? 'far' : b ? 'birch' : 'wide', s: far ? s * 1.1 : s, ry, day: c[0], night: c[1] });
+    const X = x - me.ox, Z = z - me.oz; if (out.some(t => t.y === undefined && dist2d(t.x, t.z, X, Z) < 6)) continue; const c = LOOK[b + (mix ? 1 : 0)]; out.push({ x: X, z: Z, kind: far ? 'far' : b ? 'birch' : 'wide', s: far ? s * 1.1 : s, ry, day: me.id === 'hang' ? (mix ? '#8a80c0' : '#7486b8') : c[0], night: c[1] }); // toward the crystal wood the leaves lose their green
   } }); return out;
 }
 export function placeTrees(colliders) { return shadeTrees(trim(REGION.trees ? REGION.trees(colliders) : meadowTrees()), colliders); }
