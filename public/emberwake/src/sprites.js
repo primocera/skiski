@@ -88,7 +88,7 @@ export function createSprites(scene, world, { mobile = false, renderer = null } 
       if (sun) { U.uSun.value.copy(sun.position).sub(sun.target.position).normalize(); U.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity); U.uNight.value = clamp((2.6 - sun.intensity) / 1.2, 0, 1); }
       // the great ones are drawn in small slices long before they are met
       const k = age > 1 && SLOW.find(k => !books[k]); if (k) { const g = gens[k] ||= bakeGen(DEFS[k]), e = performance.now() + (mobile ? 5 : 4); let r; do r = g.next(); while (!r.done && performance.now() < e); if (r.done) { delete gens[k]; place(k, r.value); } }
-      if (renderer) pushUp(renderer); let n = 0; for (const a of actors) { a.step(dt); if (n < MAX && a.alpha > 0 && seen(a.group)) { if (camera) { a.group.getWorldPosition(wp); if (Math.abs(wp.x - camera.position.x) > 34 || (camera.matrixWorld.elements[10] < 0 ? wp.z < camera.position.z - 4 || wp.z > camera.position.z + 70 : wp.z > camera.position.z + 4 || wp.z < camera.position.z - 70)) continue; } a.write(n++); } }
+      if (renderer) pushUp(renderer); let n = 0; for (const a of actors) { a.step(dt); if (n < MAX && a.alpha > 0 && seen(a.group)) { if (camera) { a.group.getWorldPosition(wp); if (Math.abs(wp.x - camera.position.x) > 34 || wp.z > camera.position.z + 4 || wp.z < camera.position.z - 70) continue; } a.write(n++); } }
       geo.instanceCount = n; mesh.visible = n > 0; for (const k in A) { A[k].clearUpdateRanges(); A[k].addUpdateRange(0, n * 4); A[k].needsUpdate = true; }
     }
   };
