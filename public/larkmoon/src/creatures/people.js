@@ -143,6 +143,11 @@ const heroActs = {
     [.28, 'io', { chest: [.25, 0, 0], armL: [-.9, 0, -.4], foreL: [-1.4, 0, 0], armR: [-.9, 0, .4], foreR: [-1.4, 0, 0], swordR: [-.3, 0, 0], head: [.35, 0, 0], 'root.p': [0, -.08, 0] }],
     [.55, 'b', { chest: [-.25, 0, 0], armL: [-2.6, 0, .6], foreL: [-.2, 0, 0], armR: [-2.6, 0, -.6], foreR: [-.2, 0, 0], swordR: [2.9, 0, 0], head: [-.4, 0, 0], 'root.p': [0, .22, 0], legR: [.25, 0, 0], shinR: [.4, 0, 0], legL: [.05, 0, 0], shinL: [.3, 0, 0] }],
     [.82, 'l', { chest: [-.22, 0, 0], armL: [-2.5, 0, .7], armR: [-2.5, 0, -.7], 'root.p': [0, .16, 0] }]] },
+  push: { dur: 2, keys: [ // both hands on a heavy door, and lean in
+    [.16, 'io', { chest: [.16, 0, 0], hips: [.08, 0, 0], armR: [-1.42, 0, .1], foreR: [-.5, 0, 0], swordR: [1.7, 0, 0], armL: [-1.42, 0, -.1], foreL: [-.5, 0, 0], head: [.05, 0, 0] }],
+    [.4, 'io', { chest: [.42, 0, 0], hips: [.16, 0, 0], armR: [-1.62, 0, .06], foreR: [-.16, 0, 0], armL: [-1.62, 0, -.06], foreL: [-.16, 0, 0], head: [-.18, 0, 0] }],
+    [.72, 'io', { chest: [.3, 0, 0], armR: [-1.5, 0, -.35], foreR: [-.1, 0, 0], swordR: [1.7, 0, 0], armL: [-1.5, 0, .35], foreL: [-.1, 0, 0], head: [-.3, 0, 0] }],
+    [1, 'io', { chest: [.12, 0, 0], hips: [.08, 0, 0], armR: [.2, 0, -.4], foreR: [-.35, 0, 0], swordR: [1.4, 0, 0], armL: [.1, 0, .3], foreL: [-.5, 0, 0], head: [-.3, 0, 0] }]] },
   dash: { dur: .32, keys: [
     [.25, 'o', { root: [.62, 0, 0], armR: [1.2, 0, -.5], foreR: [0, 0, 0], swordR: [3.0, 0, 0], armL: [1.1, 0, .6], foreL: [0, 0, 0], head: [-.5, 0, 0], legR: [-.9, 0, 0], shinR: [.9, 0, 0], legL: [.8, 0, 0], shinL: [.3, 0, 0], 'root.p': [0, -.02, .1] }],
     [.8, 'l', { root: [.55, 0, 0], armR: [1.25, 0, -.55], armL: [1.15, 0, .65], 'root.p': [0, .02, .12] }]] },
@@ -300,6 +305,8 @@ export function createHero() {
     setTwin(b) { if (b !== twin) { twin = b; an.actions = b ? twinActs : bigActs; burst = 1; } },
     setWeapon({ color: c }) { u.uWeapon.value.set(c); color.value.set(c).lerp(new THREE.Color(0x2fd2ff), .35); },
     setAura(k) { auraT = k; }, tint(k) { u.uIce.value = k; },
+    /** the whole hero was moved in one piece: the cape comes along */
+    shift(d) { const { p, q, last } = cape; for (let i = 0; i < p.length; i += 3) { p[i] += d.x; p[i + 1] += d.y; p[i + 2] += d.z; q[i] += d.x; q[i + 1] += d.y; q[i + 2] += d.z; } last.add(d); },
     play(name, dur) {
       if (hero.dead && name !== 'revive') return;
       if (name === 'die') hero.dead = true; if (name === 'revive') hero.dead = false;

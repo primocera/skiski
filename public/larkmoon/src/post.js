@@ -40,12 +40,37 @@ export function createPost(renderer, scene, camera) {
   grade.uniforms.uNight = grade.material.uniforms.uNight = U.uNight;
   grade.uniforms.uEclipse = grade.material.uniforms.uEclipse = U.uEclipse;
   composer.addPass(grade);
+  // ---------- one look through an open door into a room that stands somewhere else ----------
+  // The room is drawn first, seen from the same eye moved by `shift`; the doorway then shows that picture point for point, so walking through it changes nothing on the screen.
+  const inner = new THREE.Scene(); inner.background = new THREE.Color('#0a0e1a'); inner.fog = new THREE.Fog('#0a0e1a', 1e5, 2e5); let rt = null; const tiny = new THREE.WebGLRenderTarget(32, 32, { type: THREE.HalfFloatType });
+  const pane = new THREE.ShaderMaterial({ uniforms: { tRoom: { value: null }, uK: { value: 1 } }, vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform sampler2D tRoom; uniform float uK; void main(){ gl_FragColor = vec4(texelFetch(tRoom, ivec2(gl_FragCoord.xy), 0).rgb * uK, 1.); }' });
+  /** what: { root, rest: things that stand there anyway, moved: things that are taken along by shift } */
+  function within(what, f) {
+    const old = renderer.getRenderTarget(), seen = what.root.visible, who = U.uPlayer.value; who.add(what.shift); what.root.visible = true; inner.children = [what.root, ...what.rest, ...what.moved]; for (const o of what.moved) o.position.add(what.shift); camera.position.add(what.shift); camera.updateMatrixWorld();
+    try { return f(); } finally { renderer.setRenderTarget(old); who.sub(what.shift); for (const o of what.moved) o.position.sub(what.shift); camera.position.sub(what.shift); camera.updateMatrixWorld(); what.root.visible = seen; inner.children = []; }
+  }
+  const through = {
+    on: null, pane, at: '',
+    /** programs, buffers and textures of the room, a little in every picture */
+    *warm(what) {
+      let left = 0; const all = [], known = new Set(); for (const g of [what.root, ...what.moved]) g.traverse(o => { if ((o.isMesh || o.isPoints) && !known.has(o.material.uuid + o.receiveShadow)) { known.add(o.material.uuid + o.receiveShadow); all.push(o); } });
+      for (const o of all) { left++; through.at = 'compile ' + (o.name || o.material.type); within(what, () => { renderer.setRenderTarget(tiny); renderer.compileAsync(o, camera, inner).then(() => { left--; }, () => { left--; }); }); yield; } while (left) yield 1;
+      const list = [], lamps = [], alone = { ...what, rest: lamps }; for (const g of what.rest) g.traverse(o => { if (o.isLight) lamps.push(o); }); // the number of lamps decides which programs are made, so they always count for (const g of [what.root, ...what.moved]) g.traverse(o => { if (o.isMesh || o.isPoints) list.push(o); });
+      for (const o of list) if (o.material.map) { through.at = 'picture ' + o.name; renderer.initTexture(o.material.map); yield 1; }
+      for (const m of [null, ...list]) { through.at = 'draw ' + (m ? (m.name || m.material.type) + (m.isSkinnedMesh ? ' rig' : '') : 'nothing'); within(alone, () => { const v = list.map(o => o.visible), c = m?.frustumCulled; for (const o of list) o.visible = o === m; if (m) m.frustumCulled = false; renderer.setRenderTarget(tiny); renderer.render(inner, camera); if (m) m.frustumCulled = c; list.forEach((o, i) => { o.visible = v[i]; }); }); yield 1; }
+      for (const o of what.extra) { through.at = 'extra ' + o.material.type; within({ ...alone, moved: [] }, () => { const v = [o.visible, o.frustumCulled], l = list.map(m => m.visible); for (const m of list) m.visible = false; o.visible = true; o.frustumCulled = false; inner.children.push(o); renderer.setRenderTarget(tiny); renderer.render(inner, camera); [o.visible, o.frustumCulled] = v; list.forEach((m, i) => { m.visible = l[i]; }); }); yield 1; }
+      // once with everything, also what is hidden or out of sight now: shadows of the hero, the leaves, the doorway itself
+      through.at = 'all'; within(what, () => { const old = []; for (const g of [...what.moved, ...what.extra]) g.traverse(o => { old.push([o, o.frustumCulled, g === o && what.extra.includes(o) ? o.visible : null]); o.frustumCulled = false; }); for (const o of what.extra) o.visible = true; inner.children.push(...what.extra); renderer.setRenderTarget(tiny); renderer.render(inner, camera); for (const [o, c, v] of old) { o.frustumCulled = c; if (v !== null) o.visible = v; } });
+    },
+    draw() { const { width: w, height: h } = composer.renderTarget1; if (!rt) rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 2 }); else if (rt.width !== w || rt.height !== h) rt.setSize(w, h); within(this.on, () => { renderer.setRenderTarget(rt); renderer.render(inner, camera); }); pane.uniforms.tRoom.value = rt.texture; pane.uniforms.uK.value = 1.15 / renderer.toneMappingExposure; },
+    end() { this.on = null; pane.uniforms.tRoom.value = null; rt?.dispose(); rt = null; },
+  };
   return {
-    bloom, composer, grade: grade.uniforms,
+    through, bloom, composer, grade: grade.uniforms,
     resize(w, h, pr) { composer.setPixelRatio(pr); composer.setSize(w, h); },
     render(dt) {
       bloom.strength = 0.24 + U.uNight.value * 0.4 + U.uEclipse.value * 0.25;
-      composer.render(dt);
+      if (through.on) through.draw(); composer.render(dt);
     },
   };
 }

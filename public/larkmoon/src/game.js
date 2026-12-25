@@ -12,14 +12,14 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const skillOf = Object.fromEntries(SKILLS.map(s => [s.id, s]));
 const TITLE = 'Swordsman';
 export const savedRegion = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return ['toad', 'hang'].includes(s.region) ? s.region : 'meadow'; } catch { return 'meadow'; } };
-export const savedUp = () => { try { return JSON.parse(localStorage.getItem(KEY)).cradle?.length > 2 ? 1 : 0; } catch { return 0; } };
+export const savedUp = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s.up2 || s.cradle?.length > 2 && s.roam === undefined ? 1 : 0; } catch { return 0; } };
 const BOSS = { // what the banners say, and the sword each one leaves behind
   mosshorn: { sub: 'Guardian of the stone ring', col: '#5dffb8', done: ['Mosshorn rests', 'The meadow is quiet again'], item: 'mossheart', cry: 'roar' },
   tolla: { sub: 'She rings in her sleep', col: '#8ff3ff', done: ['Tolla remembers', 'The bell is awake again'], item: 'bellmetal', cry: 'bell' },
   vesper: { sub: 'So much light, and no way to sleep', col: '#d9b0ff', done: ['Vesper sleeps', 'The light goes home'], item: 'moonrise', cry: 'gust' },
-  mirrored: { sub: 'It knows everything that you know', col: '#9fb8ff', done: ['The pool is still', 'It is only a reflection again'], cry: 'gust' },
-  keeper: { sub: 'It has not missed an hour in a thousand years', col: '#ffd9a0', done: ['The Keeper rests', 'The clock strikes for no one now'], cry: 'bell' },
-  warden: { sub: 'It has kept these pages in order for a very long time', col: '#cfdcff', done: ['The Warden rests', 'The books are quiet again'], cry: 'gust' },
+  mirrored: { sub: 'He has walked one step behind you all this time', col: '#a78bff', done: ['Kess steps back', 'Your shadow is only yours again'], cry: 'gust' },
+  keeper: { sub: 'She has guarded this hour for a thousand years', col: '#cfdcff', done: ['Ilvane lays down her blade', 'The clock strikes for no one now'], cry: 'bell' },
+  warden: { sub: 'Shh. Somebody is reading', col: '#ffe2b0', done: ['Madam Vellum purrs', 'The books are quiet again'], cry: 'gust' },
   cairnboss: { sub: 'It was only resting', col: '#ffb45a', done: ['The Great Cairnling rests', 'A little tree stays behind'], cry: 'clack' },
   moondragon: { sub: 'It came all the way down for you', col: '#9fc4ff', done: ['The Moon Dragon bows', 'It takes the moon back up'], cry: 'howl' },
   bristle: { sub: 'Older than the fences', col: '#e8f0c0', done: ['Old Bristle bows', 'He respects you now'], cry: 'boar' },
@@ -36,9 +36,9 @@ const ZONES = {
 export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   const R = fx.R;
   // ---------- state ----------
-  const fresh = () => ({ level: 1, xp: 0, points: 0, str: 0, vit: 0, spi: 0, agi: 0, coins: 0, hpPots: 3, mpPots: 3, items: ['dawnsteel'], weapon: 'dawnsteel', twin: false, stage: 0, count: 0, turnin: false, won: false, region: 'meadow', mats: {}, charms: [], charm: null, up: {}, gifts: [], side: {}, chests: [], tablets: [], kills: {}, track: 'main', qd: {}, hall: 0, tower: 0, lamps: 0, pieces: [], cradle: [], water: 0, eyes: 0, mir: [6, 2, 5, 0], bell: 0, up2: 0 }); // hall: saved inside the castle (2: in the tower of books, 3: water, 4: bell); tower and lamps, water, eyes and mir, bell: how far one is there; up2: the castle stands (1), and she has been up there since (2); pieces of the moon carried, and set in the cradle
+  const fresh = () => ({ level: 1, xp: 0, points: 0, str: 0, vit: 0, spi: 0, agi: 0, coins: 0, hpPots: 3, mpPots: 3, items: ['dawnsteel'], weapon: 'dawnsteel', twin: false, stage: 0, count: 0, turnin: false, won: false, region: 'meadow', mats: {}, charms: [], charm: null, up: {}, gifts: [], side: {}, chests: [], tablets: [], kills: {}, track: 'main', qd: {}, hall: 0, tower: 0, lamps: 0, pieces: [], cradle: [], water: 0, eyes: 0, mir: [6, 2, 5, 0], bell: 0, up2: 0, roam: 0, finds: 0 }); // hall: saved inside the castle (2: in the tower of books, 3: water, 4: bell); tower and lamps, water, eyes and mir, bell: how far one is there; up2: the castle stands (1), and she has been up there since (2); pieces of the moon carried, and set in the cradle
   let S = fresh();
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.level) { settleSave(s); S = { ...S, ...s }; if (S.cradle.length > 2 && !S.up2) S.up2 = 1; if (s.quest && Q[s.quest] !== undefined) S.stage = Q[s.quest]; } } catch {}
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.level) { settleSave(s); S = { ...S, ...s }; if (s.roam === undefined) { if (S.cradle.length > 2 && !S.up2) S.up2 = 1; if (s.door) S.roam = 2; } if (s.quest && Q[s.quest] !== undefined) S.stage = Q[s.quest]; } } catch {}
   const cfg = { sound: true, music: true, shake: true, quality: 'auto', cycle: true };
   try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY + '-cfg')) || {}); } catch {}
   const save = () => { S.quest = S.stage >= 5 ? QUESTS[S.stage]?.id || (MORE_LANDS ? 'end' : 'bite') : null; try { // the name of the open quest, so quests can be added between others later
@@ -215,7 +215,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   function wakeBoss() { const l = story.lair(); startBoss(l.kind, l.at); }
   function startBoss(kind, at) {
     if (boss) return; const f = FOES[kind], B = BOSS[kind], old = kind === 'mosshorn', dx = at.x - pos.x, dz = at.z - pos.z, dd = Math.hypot(dx, dz) || 1, k = at.still ? 0 : Math.min(at.r * 0.35, 6);
-    boss = spawn(kind, old ? at.x : at.x + dx / dd * k, old ? at.z - 7 : at.z + dz / dd * k, f.lv || 7, null); boss.at = { x: at.x, z: at.z, r: at.r }; boss.name = f.name; boss.state = 'intro'; boss.t = 2.6; boss.immune = true; boss.yaw = old ? 0 : at.still ? at.yaw : Math.atan2(-dx, -dz); boss.loose = !!at.still; boss.phase = 0; boss.body.play('spawn', 2);
+    boss = spawn(kind, old ? at.x : at.x + dx / dd * k, old ? at.z - 7 : at.z + dz / dd * k, f.lv || 7, null); boss.at = { x: at.x, z: at.z, r: at.r }; boss.name = f.name; boss.state = 'intro'; boss.t = 2.6; boss.immune = true; boss.yaw = old ? 0 : at.still ? at.yaw : Math.atan2(-dx, -dz); boss.loose = !!at.still; boss.phase = 0; boss.body.play('spawn', 2); brains.wake(boss);
     const b = boss; audio.sfx(old ? 'howl' : B.cry, { pitch: old ? 1 : 0.6 }); shake(0.6); ui.banner(f.name.split(',')[0], B.sub); after(1.7, () => { if (boss === b) { b.body.play(kind === 'vesper' ? 'gust' : f.big === 2 ? 'roar' : 'windup', 1.2); audio.sfx('roar', { pitch: old ? 1 : kind === 'vesper' ? 1.6 : 0.9 }); shake(0.8); kick = 1; fx.decal(b.p.x, b.p.z, 14, 0, B.col, 1); if (f.big === 1) { b.immune = false; b.state = 'chase'; b.t = 0.6; } } });
     after(0.2, () => { for (let i = 0; i < 5; i++) { const n = i / 5 * 6.28, r = at.r * 0.72; fx.beam(V(at.x + Math.cos(n) * r, heightAt(at.x + Math.cos(n) * r, at.z + Math.sin(n) * r), at.z + Math.sin(n) * r), 0.8, 14, B.col, 2.4); } });
     cine = { t: 0, d: 2.9 }; bossLock = 4;
@@ -428,7 +428,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   function readInput() {
     const k = inp.keys, on = started && !talking && !H.dead && !ui.panelOpen; let x = 0, y = 0;
     if (on) { x = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0) + inp.joy.x; y = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0) + inp.joy.y; if (k.has('ArrowUp')) y++; if (k.has('ArrowDown')) y--; }
-    inp.mag = Math.min(1, Math.hypot(x, y)); if (inp.mag > 0.1) inp.yaw = Math.atan2(x, y) * -1 + cam.yaw + Math.PI; inp.x = x;
+    inp.mag = Math.min(1, Math.hypot(x, y)); if (inp.mag > 0.1) inp.yaw = Math.atan2(x, y) * -1 + cam.yaw + Math.PI; inp.x = x; if (H.auto) { inp.mag = Math.min(1, H.auto.v / D.speed); inp.yaw = H.auto.yaw; }
   }
   function updateHero(dt) {
     for (const s of SKILLS) if (cds[s.id] > 0) cds[s.id] = Math.max(0, cds[s.id] - dt);
@@ -445,7 +445,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
     if (H.lungeT > 0) { H.lungeT -= dt; nx += Math.sin(H.yaw) * H.lunge * dt; nz += Math.cos(H.yaw) * H.lunge * dt; }
     if (H.dashT > 0) { H.dashT -= dt; nx += H.dashDir.x * 20 * dt; nz += H.dashDir.z * 20 * dt; for (let i = 0; i < 3; i++) fx.spark(pos.x + R(0.3), pos.y + R(0.2, 1.6), pos.z + R(0.3), -H.dashDir.x * 2, 0, -H.dashDir.z * 2, '#6fe9ff', 1.5, 0.4, 0.5); }
     for (const e of foes) if (!e.dead && H.dashT <= 0 && !CLIMB.on) { const dx = nx - e.p.x, dz = nz - e.p.z, d = Math.hypot(dx, dz) || 1, m = (e.solid ?? e.body.radius) + 0.35; if (d < m) { nx = e.p.x + dx / d * m; nz = e.p.z + dz / d * m; } }
-    const c = tread(nx, nz); pos.x = c.x; pos.z = c.z; pos.y = heightAt(pos.x, pos.z); moonwalk(dt);
+    if (H.auto) pos.copy(H.auto.p); else { const c = tread(nx, nz); pos.x = c.x; pos.z = c.z; pos.y = heightAt(pos.x, pos.z); } moonwalk(dt);
     const v = Math.hypot(H.vel.x, H.vel.z); hero.group.rotation.y = H.yaw;
     if (v > 3 && H.dashT <= 0) { H.stepT -= dt * v; if (H.stepT < 0) { H.stepT = 2.1; audio.sfx('step', { vol: 0.35, pitch: R(0.85, 1.15) }); if (U.uNight.value > 0.5) fx.burst(V(pos.x, pos.y + 0.1, pos.z), 3, '#6fdcff', { speed: 1.3, up: 1.2, g: 0, life: 0.9, size: 0.2 }); else fx.burst(V(pos.x, pos.y + 0.1, pos.z), 2, '#d7c08a', { speed: 1, up: 0.6, g: -1, gain: 0.3, size: 0.45 }); } }
     H.aura = damp(H.aura, H.combat > 0 ? 2.5 : 2.0, 3, dt) ; hero.setAura(H.aura + (H.regen > 0 ? 0.3 : 0) + U.uEclipse.value * 0.8);
@@ -508,7 +508,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   function updateClock(dt, raw) {
     if (skipTo !== null) { const d = ((skipTo - env.clock) % 1 + 1) % 1; const st = raw * 0.24; if (d <= st || d > 0.999) { env.clock = skipTo; skipTo = null; } else env.clock += st; }
     else if (cfg.cycle && started && !boss) env.clock += dt / 420;
-    eclipseT -= dt; U.uEclipse.value = damp(U.uEclipse.value, eclipseT > 0 ? 1 : 0, eclipseT > 0 ? 7 : 2.2, dt); if (U.uEclipse.value < 0.002) U.uEclipse.value = 0; applyClock(); if (IN.on) nightIn();
+    eclipseT -= dt; U.uEclipse.value = damp(U.uEclipse.value, eclipseT > 0 ? 1 : 0, eclipseT > 0 ? 7 : 2.2, dt); if (U.uEclipse.value < 0.002) U.uEclipse.value = 0; applyClock(); if (IN.on) nightIn(); else if (inside.dusk > 0) { U.uNight.value = lerp(U.uNight.value, 0.85, inside.dusk); U.uDusk.value *= 1 - inside.dusk; }
   }
 
   let zone = '';
@@ -543,7 +543,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
 
   function place(x, z, yaw = 0) { if (IN.on) inside.out(); CLIMB.on = false; pos.set(x, heightAt(x, z), z); H.vel.set(0, 0, 0); H.yaw = Math.PI + yaw; cam.yaw = yaw; cam.pitch = cam.base = lean(z); setLand(); cam.look.set(pos.x, pos.y + 1.4, pos.z); U.uPlayer.value.copy(pos); hero.group.rotation.y = H.yaw; }
   const G = { goal, pos, H, D, fx, ui, audio, after, foes, scene, camera, world, pan, hurt, hostile, strikeZone, face, shake, spawn, removeFoe, step, reachable, settle, confine, gainMat, getItem, gainXp, save, refreshQuest, startBoss, get S() { return S; }, get boss() { return boss; }, get time() { return time; },
-    skipTo(t) { if (Math.abs(((t - env.clock) % 1 + 1.5) % 1 - 0.5) < 0.02) return; skipTo = t; audio.sfx('skip'); }, dim(k) { dark = k; }, refreshSkills() { ui.setSkills(SKILLS.filter(ready).map(skillView)); }, lenses: null, lensesLit: () => 0, rays() {}, place, endBoss, get dark() { return dark; }, cds, cam, hero, shell, nightIn, goInside: () => inside.enter() };
+    skipTo(t) { if (Math.abs(((t - env.clock) % 1 + 1.5) % 1 - 0.5) < 0.02) return; skipTo = t; audio.sfx('skip'); }, dim(k) { dark = k; }, refreshSkills() { ui.setSkills(SKILLS.filter(ready).map(skillView)); }, lenses: null, lensesLit: () => 0, rays() {}, place, endBoss, get dark() { return dark; }, cds, cam, hero, shell, nightIn, goInside: () => inside.door(), post, gate: null };
   const brains = createBrains(G), story = createStory(G), inside = createInside(G);
 
   const game = {
@@ -558,7 +558,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
     },
     update(raw) {
       const ps = ui.panelOpen && !MOBILE ? 1 : 1; time += raw; if (slowT > 0) { slowT -= raw; if (slowT <= 0) slow = 1; } let dt = raw * slow * ps; if (stop > 0) { stop -= raw; dt *= 0.06; }
-      U.uTime.value += dt; readInput(); updateClock(dt, raw);
+      U.uTime.value += dt; inside.before(raw); readInput(); updateClock(dt, raw);
       for (let i = timers.length - 1; i >= 0; i--) { const t = timers[i]; if ((t.t -= dt) <= 0) { timers.splice(i, 1); t.f(); } }
       updateHero(dt); if (IN.on) { inside.update(dt); updateFoes(dt); brains.update(dt); } else { cross(); updateFoes(dt); brains.update(dt); updatePetals(dt); for (const n of npcs) n.update(dt, pos); story.update(dt); if (!QUALITY) thin(); } if (!IN.on) for (const id in wild) { const w = wild[id], near = landDist(w.i, pos.z) < 60; w.group.visible = near; if (near) w.update(dt, pos, QUALITY ? undefined : seen); } post.grade.uDark.value = damp(post.grade.uDark.value, dark, 3, dt);
       fx.updateLoot(dt, pos, k => { if (k) audio.sfx('pickup', { vol: 0.25, pitch: R(1.3, 1.7) }); else { S.coins += S.charm === 'bell' ? 2 : 1; audio.sfx('coin', { vol: 0.5, pitch: R(0.95, 1.1) }); } });
