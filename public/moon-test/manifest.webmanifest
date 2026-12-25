@@ -1,0 +1,1 @@
+{"name": "Larkmoon Fields", "short_name": "Larkmoon", "start_url": "./", "scope": "./", "display": "fullscreen", "background_color": "#17233f", "theme_color": "#17233f", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}

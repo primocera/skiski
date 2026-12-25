@@ -1,0 +1,168 @@
+// How the creatures of chapters 2 and 3 fight. `G` is the game's own toolbox (see game.js); think() returns the wanted walking speed.
+import * as THREE from 'three';
+import { LAYOUT, heightAt, clamp, damp, dist2d, angleDelta, U } from './shared.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), T = Math.PI * 2;
+export function createBrains(G) {
+  const { pos, H, fx, audio, after, hurt, hostile, strikeZone, face, foes, shake, pan, ui } = G, R = fx.R;
+  const toward = e => Math.atan2(pos.x - e.p.x, pos.z - e.p.z);
+  /** a danger lane that hits once when it is full */
+  function strikeLane(x, z, yaw, len, w, wait, dmg, col, src, done) {
+    fx.lane(x, z, yaw, len, w, col, wait); after(wait, () => { if (src && (src.dead || src.frozen > 0)) return; const dx = pos.x - x, dz = pos.z - z, f = dx * Math.sin(yaw) + dz * Math.cos(yaw), s = Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)); if (f > -0.4 && f < len + 0.4 && s < w + 0.35) hurt(dmg, { x: x + Math.sin(yaw) * f, z: z + Math.cos(yaw) * f }, 7); done && done(); });
+  }
+  /** a ring of sound: it grows at a steady speed, only the edge hurts, a dash slips through */
+  const rings = []; function soundRing(x, z, r, d, dmg, col) { fx.decal(x, z, r, 4, col, d); rings.push({ x, z, r, d, t: 0, dmg }); }
+  function updateRings(dt) { for (let i = rings.length - 1; i >= 0; i--) { const q = rings[i]; q.t += dt; if (q.t >= q.d) { rings.splice(i, 1); continue; } const e = q.r * q.t / q.d, d = dist2d(pos.x, pos.z, q.x, q.z); if (Math.abs(d - e) < 0.55 && H.inv <= 0) { if (hurt(q.dmg, q, 6)) rings.splice(i, 1); } } }
+  // sleepy dust left on the ground: small damage and slow feet
+  const dust = []; function dustCloud(x, z, r, d, dmg, col = '#ffb8ec') { if (dust.length > 14) return; dust.push({ x, z, r, t: d, dmg, tick: 0.35, col }); fx.decal(x, z, r, 3, col, d); }
+  function updateDust(dt) { let slow = 1; for (let i = dust.length - 1; i >= 0; i--) { const q = dust[i]; q.t -= dt; if (Math.random() < dt * 14) { const a = R(0, T), k = q.r * Math.sqrt(Math.random()); fx.spark(q.x + Math.cos(a) * k, heightAt(q.x, q.z) + R(0.1, 0.8), q.z + Math.sin(a) * k, R(0.4), R(0.3, 1), R(0.4), q.col, 1.1, 1.3, 0.34, 0.1); } if (dist2d(pos.x, pos.z, q.x, q.z) < q.r) { slow = 0.62; if ((q.tick -= dt) < 0) { q.tick = 1; hurt(q.dmg, null); } } if (q.t <= 0) dust.splice(i, 1); } H.slow = slow; }
+
+  const rest = (e, t) => { e.state = 'rest'; e.t = t; };
+  const brains = {
+    croaker(e, d, dt, f) {
+      if (e.state === 'chase') { face(e, pos.x, pos.z, dt); if (d < f.reach && e.t < 0) { if (d > 5 && Math.random() < 0.3) { e.state = 'spit'; e.t = 0.5; e.body.play('spit', 0.6); } else { e.state = 'wind'; e.t = f.wind; e.body.play('windup', f.wind); audio.sfx('croak', { pan: pan(e.p), pitch: R(0.9, 1.15) }); } return 0; } return f.speed; }
+      if (e.state === 'spit') { if (e.t < 0.22 && !e.shot) { e.shot = 1; const y = toward(e); hostile(fx.orb(V(e.p.x, e.p.y + 0.7, e.p.z), Math.sin(y) * 9, 1.2, Math.cos(y) * 9, 0.22, '#c8ff6a', 1.4, -1.6), e.atk * 0.7); audio.sfx('slime', { pan: pan(e.p), pitch: 1.4 }); } if (e.t < 0) { e.shot = 0; rest(e, 0.9); } return 0; }
+      if (e.state === 'wind') { face(e, pos.x, pos.z, dt, 5); if (e.t < 0) leap(e, clamp(pos.x + H.vel.x * 0.25, e.p.x - 9, e.p.x + 9), clamp(pos.z + H.vel.z * 0.25, e.p.z - 9, e.p.z + 9), 0.72, 2.3, 2.1, e.atk, '#ff6a5a'); return 0; }
+      if (e.state === 'leap') { fly(e, dt); return 0; }
+      return null;
+    },
+    wisp(e, d, dt, f) {
+      if (e.state === 'chase') {
+        face(e, pos.x, pos.z, dt, 5); e.orbit ??= Math.random() < 0.5 ? 1 : -1; e.move = 0; const y = toward(e), want = d > 7.5 ? 1 : d < 5.5 ? -1 : 0, sp = f.speed * dt; G.step(e, (Math.sin(y) * want + Math.cos(y) * e.orbit * 0.8) * sp, (Math.cos(y) * want - Math.sin(y) * e.orbit * 0.8) * sp);
+        if (d < f.reach && e.t < 0) { e.state = 'wind'; e.t = f.wind; e.body.play('windup', f.wind); fx.decal(e.p.x, e.p.z, 1.4, 2, '#a99bff', f.wind); } return 0;
+      }
+      if (e.state === 'wind') { face(e, pos.x, pos.z, dt, 6); if (Math.random() < dt * 40) { const a = R(0, T); fx.spark(e.p.x + Math.cos(a) * 1.1, e.p.y + 2 + R(0.6), e.p.z + Math.sin(a) * 1.1, -Math.cos(a) * 2.4, 0, -Math.sin(a) * 2.4, '#b9a6ff', 1.7, 0.4, 0.35); }
+        if (e.t < 0) { e.body.play('attack', 0.45); audio.sfx('chime', { pan: pan(e.p) }); const y = toward(e), o = fx.orb(V(e.p.x, e.p.y + 1.5, e.p.z), Math.sin(y) * 5, 0, Math.cos(y) * 5, 0.32, e.moon ? '#ff9ae0' : '#a99bff', 4.2); homing(o, e.atk, 5.4, 2.1); rest(e, f.rest); e.orbit *= -1; } return 0; }
+      return null;
+    },
+    pincer(e, d, dt, f) {
+      e.guard = e.state !== 'open' && e.state !== 'slam' && e.stag <= 0;
+      if (e.state === 'chase') { face(e, pos.x, pos.z, dt, 2.1); if (d < f.reach && e.t < 0) { e.state = 'wind'; e.t = f.wind; e.body.play('windup', f.wind); audio.sfx('clack', { pan: pan(e.p) }); e.dir = toward(e); } return d > 2 ? f.speed : 0; }
+      if (e.state === 'wind') { if (e.t > 0.45) { e.dir += angleDelta(e.dir, toward(e)) * Math.min(1, dt * 6); e.lane = 0; } else if (!e.lane) { e.lane = 1; strikeZone(e.p.x + Math.sin(e.dir) * 2.1, e.p.z + Math.cos(e.dir) * 2.1, 2.2, 0.5, e.atk, '#ff7a4a', e, () => { const x = e.p.x + Math.sin(e.dir) * 2.1, z = e.p.z + Math.cos(e.dir) * 2.1; audio.sfx('slam', { vol: 0.6, pitch: 1.5, pan: pan(e.p) }); shake(0.25); fx.burst(V(x, heightAt(x, z) + 0.2, z), 16, '#e8cf9a', { speed: 6, up: 3, gain: 0.8, size: 0.5 }); fx.decal(x, z, 3, 0, '#ffd8a0', 0.4); }); } e.yaw = e.dir; if (e.t < 0) { e.state = 'open'; e.t = f.rest + 0.2; e.body.play('attack', f.rest + 0.2); e.lane = 0; } return 0; }
+      if (e.state === 'open') { if (e.t < 0) { e.state = 'chase'; e.t = 0.6; } return 0; }
+      return null;
+    },
+    fox(e, d, dt, f) {
+      if (e.state === 'chase') { // circle at a distance; only one of the pack may jump
+        e.orbit ??= Math.random() < 0.5 ? 1 : -1; const y = toward(e); if (d > 8) { face(e, pos.x, pos.z, dt); return f.speed; }
+        const side = y + Math.PI / 2 * e.orbit, push = d < 4.6 ? -0.8 : d > 6 ? 0.6 : 0, dx = Math.sin(side) + Math.sin(y) * push, dz = Math.cos(side) + Math.cos(y) * push; e.yaw += angleDelta(e.yaw, Math.atan2(dx, dz)) * (1 - Math.exp(-7 * dt)); if (Math.random() < dt * 0.25) e.orbit *= -1;
+        if (e.t < 0) { let busy = 0; for (const o of foes) if (o !== e && !o.dead && o.kind === 'fox' && (o.state === 'wind' || o.state === 'leap')) busy++; if (busy) e.t = R(0.3, 0.7); else { e.state = 'wind'; e.t = f.wind; e.body.play('windup', f.wind); e.dir = y; audio.sfx('yip', { pan: pan(e.p) }); } } return f.speed * 0.62;
+      }
+      if (e.state === 'wind') { if (e.t > 0.32) e.dir += angleDelta(e.dir, toward(e)) * Math.min(1, dt * 9); else if (!e.lane) { e.lane = 1; fx.lane(e.p.x, e.p.z, e.dir, 8, 0.8, '#ff7ab8', 0.36); } e.yaw = e.dir; if (e.t < 0) { e.lane = 0; e.state = 'leap'; e.t = 0.46; e.hit = 0; e.fl = null; e.body.play('leap', 0.5); audio.sfx('dash', { pan: pan(e.p), pitch: 1.4, vol: 0.6 }); } return 0; }
+      if (e.state === 'leap') { e.move = 0; G.step(e, Math.sin(e.dir) * 17 * dt, Math.cos(e.dir) * 17 * dt); if (Math.random() < dt * 50) fx.spark(e.p.x + R(0.3), e.p.y + 0.6, e.p.z + R(0.3), 0, 0.4, 0, '#a99bff', 1.4, 0.4, 0.4); if (!e.hit && dist2d(pos.x, pos.z, e.p.x, e.p.z) < 1.25) { e.hit = 1; hurt(e.atk, e.p, 6); } if (e.t < 0) { rest(e, f.rest); e.body.play('attack', 0.5); } return 0; }
+      return null;
+    },
+    sentinel(e, d, dt, f) {
+      if (e.state === 'chase') {
+        face(e, pos.x, pos.z, dt, 2.6); if (e.t < 0) {
+          if (d < f.reach) { e.state = 'act'; e.t = f.wind + f.rest; e.body.play('windup', f.wind); const y = toward(e), x = e.p.x + Math.sin(y) * 2.4, z = e.p.z + Math.cos(y) * 2.4; e.dir = y; strikeZone(x, z, 3.1, f.wind, e.atk, '#c78aff', e, () => { e.body.play('attack', 1.2); audio.sfx('slam', { vol: 0.8, pitch: 1.1, pan: pan(e.p) }); shake(0.45); fx.decal(x, z, 5, 0, '#e0c0ff', 0.5); fx.burst(V(x, heightAt(x, z) + 0.2, z), 22, '#b9a8d8', { speed: 7, up: 4, gain: 0.8, size: 0.5 }); }); }
+          else if (d < 13) { e.state = 'act'; e.t = 1.3 + f.rest * 0.8; e.body.play('windup', 0.95); const y = e.dir = toward(e); for (const a of e.lv > 13 ? [-0.32, 0, 0.32] : [0]) strikeLane(e.p.x + Math.sin(y + a) * 1.2, e.p.z + Math.cos(y + a) * 1.2, y + a, 12, 0.85, 0.95, e.atk * 0.85, '#c78aff', e, a ? null : () => { e.body.play('attack', 1); audio.sfx('slam', { vol: 0.7, pitch: 1.3, pan: pan(e.p) }); shake(0.35); }); after(0.95, () => { if (!e.dead) for (let i = 1; i < 9; i++) after(i * 0.02, () => fx.burst(V(e.p.x + Math.sin(y) * i * 1.4, heightAt(e.p.x + Math.sin(y) * i * 1.4, e.p.z + Math.cos(y) * i * 1.4) + 0.2, e.p.z + Math.cos(y) * i * 1.4), 5, '#d0b0ff', { speed: 3, up: 5, size: 0.4 })); }); }
+        } return d > 2.6 ? f.speed : 0;
+      }
+      if (e.state === 'act') { e.yaw += angleDelta(e.yaw, e.dir) * Math.min(1, dt * 8); if (e.t < 0) { e.state = 'chase'; e.t = 0.4; } return 0; }
+      return null;
+    },
+    mothling(e, d, dt, f) {
+      const T0 = e.goalAt ? e.goalAt : pos, gd = dist2d(e.p.x, e.p.z, T0.x, T0.z);
+      if (e.state === 'chase') { face(e, T0.x, T0.z, dt, 4); if (gd < (e.goalAt ? 3 : f.reach) && e.t < 0) { e.state = 'wind'; e.t = f.wind; e.body.play('windup', f.wind); audio.sfx('flutter', { pan: pan(e.p) }); } return gd > (e.goalAt ? 1.6 : 4) ? f.speed : 0; }
+      if (e.state === 'wind') { const y = Math.atan2(T0.x - e.p.x, T0.z - e.p.z); if (e.t > 0.3) e.dir = y; else if (!e.lane) { e.lane = 1; fx.lane(e.p.x, e.p.z, e.dir, 9.5, 0.8, '#ff8ad8', 0.32); } e.yaw += angleDelta(e.yaw, y) * Math.min(1, dt * 8); if (e.t < 0) { e.lane = 0; e.state = 'charge'; e.t = 0.6; e.hit = 0; e.trail = 0; e.body.play('charge', 0.75); } return 0; }
+      if (e.state === 'charge') { e.move = 0; e.yaw = e.dir; G.step(e, Math.sin(e.dir) * 15 * dt, Math.cos(e.dir) * 15 * dt); if ((e.trail -= dt) < 0) { e.trail = 0.2; if (!e.goalAt) dustCloud(e.p.x, e.p.z, 1.3, 2.6, e.atk * 0.35, '#a8649a'); } if (e.goalAt && !e.hit && gd < 1.9) { e.hit = 1; e.goalAt.bite(e.atk); } if (!e.hit && dist2d(pos.x, pos.z, e.p.x, e.p.z) < 1.2) { e.hit = 1; hurt(e.atk, e.p, 6); } if (e.t < 0) rest(e, f.rest); return 0; }
+      return null;
+    },
+  };
+  // ---------- flight ----------
+  function leap(e, x, z, time, high, r, dmg, col, done) { const c = G.reachable(e.p.x, e.p.z, x, z); e.state = 'leap'; e.fl = { x0: e.p.x, z0: e.p.z, x: c.x, z: c.z, t: 0, d: time, h: high, done }; e.yaw = Math.atan2(c.x - e.p.x, c.z - e.p.z); e.body.play('leap', time); e.move = 0; audio.sfx('dash', { pan: pan(e.p), pitch: 0.8, vol: 0.5 });
+    strikeZone(c.x, c.z, r, time, dmg, col, e, () => { fx.decal(c.x, c.z, r * 1.5, 0, '#fff0c0', 0.45); fx.burst(V(c.x, heightAt(c.x, c.z) + 0.2, c.z), r > 3 ? 40 : 14, '#bfe8a0', { speed: r > 3 ? 9 : 5, up: 3, gain: 0.8, size: 0.45 }); audio.sfx('slam', { vol: r > 3 ? 0.9 : 0.35, pitch: r > 3 ? 0.9 : 1.6, pan: pan(e.p) }); shake(r > 3 ? 0.6 : 0.12); }); }
+  function fly(e, dt) { const q = e.fl; if (!q) { rest(e, 1); return; } q.t += dt; const k = Math.min(1, q.t / q.d); e.p.x = q.x0 + (q.x - q.x0) * k; e.p.z = q.z0 + (q.z - q.z0) * k; e.air = Math.sin(k * Math.PI) * q.h; if (k >= 1) { e.air = 0; e.fl = null; e.body.play('attack', 0.5); if (q.done) q.done(); else rest(e, e.f.rest); } }
+  function homing(o, dmg, speed, turn) { let a = Math.atan2(o.vel.x, o.vel.z); hostile(o, dmg); const hit = o.tick; o.tick = (q, k, dt) => { const p = q.mesh.position; a += clamp(angleDelta(a, Math.atan2(pos.x - p.x, pos.z - p.z)), -turn * dt, turn * dt); q.vel.set(Math.sin(a) * speed, (pos.y + 1 - p.y) * 1.6, Math.cos(a) * speed); hit(q, k, dt); }; }
+
+  // ---------- bosses ----------
+  const pick = (e, list) => { let t = 0; for (const [n, w] of list) if (n !== e.last) t += w; let r = Math.random() * t; for (const [n, w] of list) if (n !== e.last && (r -= w) <= 0) return e.last = n; return e.last = list[0][0]; };
+  const arena = e => e.at, inArena = (e, x, z, m) => { const a = arena(e), d = dist2d(x, z, a.x, a.z), k = d > m ? m / d : 1; return { x: a.x + (x - a.x) * k, z: a.z + (z - a.z) * k }; };
+  function add(e, kind, n, lv, r = 9) { for (let i = 0; i < n; i++) { const a = R(0, T); after(0.4 + i * 0.2, () => { if (e.dead || !G.boss) return; const c = inArena(e, e.at.x + Math.cos(a) * r, e.at.z + Math.sin(a) * r, e.at.r - 2), s = G.spawn(kind, c.x, c.z, lv); s.aggro = true; s.seen = 99; s.add = true; fx.decal(s.p.x, s.p.z, 2.2, 3, '#b58cff', 0.8); }); } }
+  const adds = () => foes.reduce((n, o) => n + (o.add && !o.dead ? 1 : 0), 0);
+  const say = (e, t) => ui.toast(t, 'boss');
+  function phase(e, n, line, act = 'roar') { e.phase = n; e.state = 'act'; e.t = 2; e.immune = true; e.dash = 0; e.body.play(act, 1.8); audio.sfx('roar', { pitch: 1.1 }); shake(0.9); say(e, line); fx.decal(e.p.x, e.p.z, 15, 0, '#ffd8ff', 1.2); after(1.9, () => { e.immune = false; }); }
+
+  const boss = {
+    bristle(e, d, dt) {
+      const f = e.f; if (e.hp < e.max * 0.5 && !e.phase) { phase(e, 1, 'Old Bristle snorts. Now it gets loud', 'windup'); return 0; }
+      if (e.state === 'charge') { e.yaw = e.dir; e.move = 12; const x = e.p.x, z = e.p.z, sp = 17 * dt; G.step(e, Math.sin(e.dir) * sp, Math.cos(e.dir) * sp); const wall = dist2d(x, z, e.p.x, e.p.z) < sp * 0.5; if (Math.random() < dt * 60) fx.spark(e.p.x + R(1), e.p.y + 0.4, e.p.z + R(1), R(1), R(1, 3), R(1), '#d2ab74', 0.6, 0.7, 1.2, 1.6); if (!e.hit && dist2d(pos.x, pos.z, e.p.x, e.p.z) < 2.6) { e.hit = 1; hurt(e.atk * 1.15, e.p, 14); }
+        if (wall) { e.state = 'act'; e.t = 3.4; e.open = 3.4; e.body.play('hit', 1); e.left = 0; audio.sfx('slam'); shake(0.9); fx.burst(V(e.p.x, e.p.y + 1.6, e.p.z), 40, '#ffe9a0', { speed: 7, up: 4, shape: 1 }); say(e, 'He sees stars. Now!'); return 0; }
+        if (e.t < 0) { if (e.left-- > 0) aimCharge(e, 0.6); else { e.state = 'act'; e.t = 1.3; } } return 12; }
+      if (e.open > 0) { e.open -= dt; if (Math.random() < dt * 12) fx.spark(e.p.x + Math.cos(G.time * 5) * 1.3, e.p.y + e.body.height + 0.2, e.p.z + Math.sin(G.time * 5) * 1.3, 0, 0, 0, '#ffe27a', 2, 0.5, 0.5, 0.2, { shape: 1 }); }
+      if (e.state === 'act') { if (e.go && e.t < 0) { e.go = 0; e.state = 'charge'; e.t = 1.15; e.hit = 0; audio.sfx('boar', { pitch: 0.7 }); return 0; } if (e.go) { if (e.t > 0.3) { e.dir += angleDelta(e.dir, toward(e)) * Math.min(1, dt * 5); } e.yaw = e.dir; return 0; } if (e.t < 0) { e.state = 'chase'; e.t = R(0.3, 0.8); } return 0; }
+      face(e, pos.x, pos.z, dt, 4); if (e.t < 0) { const m = pick(e, [['charge', d > 5 ? 4 : 2], ['stomp', d < 5.5 ? 4 : 0.6], ['thorns', 1.6]]);
+        if (m === 'charge') { e.left = e.phase ? 2 : 0; aimCharge(e, 1); } else if (m === 'stomp') { e.state = 'act'; e.t = 1.9; e.body.play('windup', 0.8); strikeZone(e.p.x, e.p.z, 4.6, 0.85, e.atk, '#ffb04a', e, () => { e.body.play('attack', 0.6); audio.sfx('slam', { pitch: 1.1 }); shake(0.6); if (e.phase) soundRing(e.p.x, e.p.z, 13, 1.3, e.atk * 0.7, '#ffcf8a'); }); }
+        else { e.state = 'act'; e.t = 2.1; e.body.play('windup', 0.7); audio.sfx('boar', { pitch: 0.8 }); after(0.7, () => { if (e.dead) return; e.body.play('attack', 0.5); const n = e.phase ? 16 : 10, o = R(0, 1); for (let i = 0; i < n; i++) { const a = (i + o) / n * T; hostile(fx.orb(V(e.p.x, e.p.y + 1.2, e.p.z), Math.sin(a) * 8.5, 0, Math.cos(a) * 8.5, 0.24, '#e8f0a0', 1.7), e.atk * 0.6); } }); } }
+      return d > 4 ? f.speed : 0;
+    },
+    king(e, d, dt) {
+      const f = e.f; if (e.hp < e.max * 0.5 && !e.phase) { phase(e, 1, 'BRRROOOP! The King calls his court', 'windup'); add(e, 'croaker', 2, 9); return 0; }
+      if (e.state === 'leap') { fly(e, dt); return 0; }
+      if (e.state === 'act') { if (e.open > 0) { e.open -= dt; if (Math.random() < dt * 8) fx.spark(e.p.x + R(1), e.p.y + 2, e.p.z + R(1), 0, 1.4, 0, '#dff8ff', 1, 0.9, 0.5, 0.9); } if (e.t < 0) { e.state = 'chase'; e.t = R(0.3, 0.7); } return 0; }
+      face(e, pos.x, pos.z, dt, 4); if (e.t < 0) { const m = pick(e, [['hops', 4], ['tongue', d < 10 ? 2.5 : 0.5], ['spit', 2]]);
+        if (m === 'hops') { let n = e.phase ? 4 : 3; const hop = () => { if (e.dead) return; if (n-- <= 0) { e.state = 'act'; e.t = 2.8; e.open = 2.8; e.body.play('windup', 0.6); say(e, 'He is out of breath'); return; } e.state = 'act'; e.t = 9; e.body.play('windup', 0.42); after(0.42, () => { if (e.dead || e.frozen > 0) { e.t = 1; return; } const c = inArena(e, pos.x + H.vel.x * 0.3, pos.z + H.vel.z * 0.3, e.at.r + 1); leap(e, c.x, c.z, e.phase ? 0.62 : 0.75, 5, 3.9, e.atk, '#ffb04a', () => { if (e.phase) soundRing(e.p.x, e.p.z, 10, 1.1, e.atk * 0.55, '#b8ff9a'); hop(); }); }); }; hop(); audio.sfx('croak', { pitch: 0.5 }); }
+        else if (m === 'tongue') { const y = e.dir = toward(e); e.state = 'act'; e.t = 1.9; e.body.play('windup', 0.7); strikeLane(e.p.x + Math.sin(y) * 1.5, e.p.z + Math.cos(y) * 1.5, y, 12, 1, 0.75, e.atk * 0.9, '#ff7a9a', e, () => { e.body.play('spit', 0.6); audio.sfx('slime', { pitch: 0.7 }); for (let i = 0; i < 26; i++) fx.spark(e.p.x + Math.sin(y) * i * 0.5, e.p.y + 1, e.p.z + Math.cos(y) * i * 0.5, 0, 0, 0, '#ff8aa8', 1.8, 0.28, 0.9, 0.2); }); }
+        else { e.state = 'act'; e.t = 2.3; e.body.play('windup', 0.6); for (let i = 0; i < (e.phase ? 7 : 5); i++) after(0.6 + i * 0.16, () => { if (e.dead) return; if (i === 0) e.body.play('spit', 0.9); const x = pos.x + H.vel.x * 0.5 + R(i ? 3.4 : 0.2), z = pos.z + H.vel.z * 0.5 + R(i ? 3.4 : 0.2); lob(e, x, z, 0.95, 2, '#b8f06a'); }); } }
+      return d > 5 ? f.speed : 0;
+    },
+    tolla(e, d, dt) {
+      const f = e.f, h = e.hp / e.max; if (e.state === 'intro') { if (e.t < 0) { e.immune = false; e.state = 'chase'; e.t = 0.6; } return 0; }
+      if (h < 0.68 && !e.phase && !e.spin) { phase(e, 1, 'Tolla draws in her head. Watch out'); e.next = 'spin'; return 0; } if (h < 0.34 && e.phase === 1 && !e.spin) { phase(e, 2, 'The whole lake is ringing'); add(e, 'wisp', 2, 10); e.next = 'bell'; return 0; }
+      if (e.spin) return spin(e, dt);
+      if (e.state === 'act') { if (e.open > 0) { e.open -= dt; if (Math.random() < dt * 12) fx.spark(e.p.x + Math.sin(e.yaw) * 2.6 + Math.cos(G.time * 5) * 0.9, e.p.y + 3, e.p.z + Math.cos(e.yaw) * 2.6 + Math.sin(G.time * 5) * 0.9, 0, 0, 0, '#ffe27a', 2, 0.5, 0.6, 0.2, { shape: 1 }); } if (e.t < 0) { e.state = 'chase'; e.t = e.phase === 2 ? 0.35 : 0.8; } return 0; }
+      face(e, pos.x, pos.z, dt, 1.9); if (e.t < 0) {
+        const m = e.next || pick(e, [['stomp', d < 8 ? 4 : 1], ['bell', 2.6], ['spout', d > 5 ? 3 : 1.4], ['snap', d < 5.4 ? 3 : 0], ['spin', e.phase ? 2.2 : 0]]); e.next = null; e.last = m;
+        if (m === 'stomp') { e.state = 'act'; e.t = 2.2; e.body.play('stomp', 1.9); const x = e.p.x + Math.sin(e.yaw) * 2.2, z = e.p.z + Math.cos(e.yaw) * 2.2; strikeZone(x, z, 5.2, 1.08, e.atk, '#ffb04a', e, () => { audio.sfx('slam', { pitch: 0.8 }); audio.sfx('bell', { pitch: 1.2, vol: 0.6 }); shake(0.9); fx.decal(x, z, 9, 0, '#a8f4ff', 0.7); fx.burst(V(x, heightAt(x, z) + 0.3, z), 40, '#bfeef8', { speed: 9, up: 6, gain: 0.9, size: 0.6 }); if (e.phase) soundRing(x, z, 17, 1.8, e.atk * 0.6, '#ffe08a'); }); }
+        else if (m === 'bell') { const n = e.phase === 2 ? 5 : e.phase ? 4 : 3, gap = e.phase === 2 ? 0.62 : 0.78; e.state = 'act'; e.t = 0.9 + n * gap + 0.7; e.body.play('ring', e.t); fx.decal(e.p.x, e.p.z, 4, 2, '#ffe08a', 0.9); for (let i = 0; i < n; i++) after(0.7 + i * gap, () => { if (e.dead) return; audio.sfx('bell', { pitch: 1 - i * 0.05 }); shake(0.25); fx.burst(V(e.p.x, e.p.y + 4.4, e.p.z), 14, '#ffe08a', { speed: 5, up: 1, shape: 1 }); soundRing(e.p.x, e.p.z, 19, 2.3, e.atk * 0.62, i % 2 ? '#8ff3ff' : '#ffe08a'); }); }
+        else if (m === 'spout') { e.state = 'act'; e.t = 2.7; e.body.play('spout', 2); audio.sfx('splash'); for (let i = 0; i < (e.phase ? 9 : 6); i++) after(0.6 + i * 0.2, () => { if (e.dead) return; const x = pos.x + H.vel.x * 0.45 + R(i % 3 ? 3.6 : 0.3), z = pos.z + H.vel.z * 0.45 + R(i % 3 ? 3.6 : 0.3); geyser(e, x, z, 0.95); }); }
+        else if (m === 'snap') { e.state = 'act'; e.t = 1.5; const y = e.dir = toward(e); e.body.play('windup', 0.6); strikeLane(e.p.x + Math.sin(y) * 1.5, e.p.z + Math.cos(y) * 1.5, y, 6, 1.5, 0.6, e.atk * 0.9, '#ff9a6a', e, () => { e.body.play('attack', 0.7); audio.sfx('clack', { pitch: 0.6 }); }); }
+        else { e.state = 'act'; e.spin = { t: 0, wait: 1.25, n: e.phase === 2 ? 6 : 4, dir: toward(e), yaw: e.yaw, v: 0 }; e.body.play('tuck', 0.8); audio.sfx('roar', { pitch: 1.3, vol: 0.6 }); say(e, 'Spinning! Keep out of the way'); }
+      } return d > 5 ? f.speed * (e.phase ? 1.35 : 1) : 0;
+    },
+    vesper(e, d, dt) {
+      const f = e.f, h = e.hp / e.max; if (e.state === 'intro') { if (e.t < 0) { e.immune = false; e.state = 'chase'; e.t = 0.6; } return 0; }
+      if (e.dark) return dark(e, dt); if (h < 0.7 && !e.phase) { e.phase = 1; startDark(e, 'She folds her wings. The light is gone'); return 0; } if (h < 0.35 && e.phase === 1) { e.phase = 2; startDark(e, 'Dark again. Wake the lenses!'); return 0; }
+      if (e.rays) { e.rays.t += dt; const q = e.rays, k = q.t; q.a += dt * q.v * clamp((k - 1) * 0.8); for (const m of q.m) m.t = Math.min(m.t, m.d - 0.05); drawRays(e, k > 1); if (k > 1 && H.inv <= 0) { const dd = dist2d(pos.x, pos.z, e.p.x, e.p.z), a = Math.atan2(pos.x - e.p.x, pos.z - e.p.z); for (let i = 0; i < q.n; i++) if (dd > 1.5 && dd < 17 && Math.abs(Math.sin(a - q.a - i * T / q.n)) * dd < 0.75 && Math.cos(a - q.a - i * T / q.n) > 0) { hurt(e.atk * 0.6, e.p, 4); break; } } if (k > q.d) { e.rays = null; e.state = 'act'; e.t = 0.8; e.body.play('gust', 0.9); } return 0; }
+      if (e.state === 'dive') { e.yaw = e.dir; const q = 19 * dt; const c = inArena(e, e.p.x + Math.sin(e.dir) * q, e.p.z + Math.cos(e.dir) * q, e.at.r - 1); e.p.x = c.x; e.p.z = c.z; if ((e.trail -= dt) < 0) { e.trail = 0.13; dustCloud(e.p.x, e.p.z, 1.6, 3.4, e.atk * 0.3, '#cbb0ff'); } if (!e.hit && dist2d(pos.x, pos.z, e.p.x, e.p.z) < 2.3) { e.hit = 1; hurt(e.atk, e.p, 12); } if (e.t < 0) { if (e.left-- > 0) aimDive(e, 0.62); else { e.state = 'act'; e.t = e.phase === 2 ? 0.6 : 1; } } return 0; }
+      if (e.state === 'act') { if (e.open > 0) e.open -= dt; if (e.go) { if (e.t > 0.28) e.dir = toward(e); else if (!e.lane) { e.lane = 1; fx.lane(e.p.x, e.p.z, e.dir, 19, 1.7, '#ff8ad8', 0.3); } e.yaw += angleDelta(e.yaw, e.dir) * Math.min(1, dt * 9); if (e.t < 0) { e.go = 0; e.lane = 0; e.state = 'dive'; e.t = 0.85; e.hit = 0; e.trail = 0; e.body.play('charge', 0.9); audio.sfx('dash', { pitch: 0.55 }); } return 0; } if (e.t < 0) { e.state = 'chase'; e.t = e.phase === 2 ? 0.3 : 0.75; } return 0; }
+      face(e, pos.x, pos.z, dt, 3); if (e.t < 0) {
+        const m = pick(e, [['gust', 3], ['dive', d > 4 ? 3.2 : 1.5], ['rain', 2.2], ['nova', d < 6 ? 2.6 : 0.8], ['rays', e.phase ? 2.6 : 0], ['call', e.phase && adds() < 2 ? 1.6 : 0]]);
+        if (m === 'gust') { e.state = 'act'; e.t = 2.1; e.body.play('gust', 1.6); audio.sfx('flutter', { pitch: 0.6 }); const n = e.phase ? 9 : 7, y = toward(e); after(0.88, () => { if (e.dead) return; audio.sfx('gust'); const yy = y + angleDelta(y, toward(e)) * 0.6; for (let i = 0; i < n; i++) { const a = yy + (i - (n - 1) / 2) * 0.23; hostile(fx.orb(V(e.p.x, e.p.y + 1.4, e.p.z), Math.sin(a) * 10, 0, Math.cos(a) * 10, 0.3, i % 2 ? '#fff1b0' : '#b8a0ff', 2), e.atk * 0.62); } if (e.phase === 2) after(0.4, () => { if (!e.dead) for (let i = 0; i < n - 1; i++) { const a = yy + (i - (n - 2) / 2) * 0.23; hostile(fx.orb(V(e.p.x, e.p.y + 1.4, e.p.z), Math.sin(a) * 10, 0, Math.cos(a) * 10, 0.3, '#ff9ae0', 2), e.atk * 0.62); } }); }); }
+        else if (m === 'dive') { e.left = e.phase === 2 ? 2 : 1; aimDive(e, 0.95); }
+        else if (m === 'rain') { e.state = 'act'; e.t = 3; e.body.play('rain', 2.6); audio.sfx('chime', { pitch: 0.6 }); for (let i = 0; i < (e.phase ? 13 : 9); i++) after(0.55 + i * 0.16, () => { if (e.dead) return; const near = i % 2 === 0, x = near ? pos.x + H.vel.x * 0.5 + R(1) : e.at.x + R(13), z = near ? pos.z + H.vel.z * 0.5 + R(1) : e.at.z + R(13), y = heightAt(x, z); fx.orb(V(x, y + 13, z), 0, -13 / 0.95, 0, 0.36, '#fff1b0', 0.95); strikeZone(x, z, 2, 0.95, e.atk * 0.75, '#d9b0ff', e, () => { fx.decal(x, z, 3, 0, '#fff1b0', 0.4); fx.burst(V(x, y + 0.2, z), 12, '#fff1b0', { speed: 5, shape: 1 }); audio.sfx('meteor', { vol: 0.45, pitch: 1.4, pan: pan({ x, y: 0, z }) }); }); }); }
+        else if (m === 'nova') { e.state = 'act'; e.t = 2; e.body.play('windup', 0.9); fx.decal(e.p.x, e.p.z, 6.5, 1, '#ff8ad8', 0.95); after(0.95, () => { if (e.dead) return; e.body.play('gust', 0.8); if (dist2d(pos.x, pos.z, e.p.x, e.p.z) < 6.7) hurt(e.atk * 0.9, e.p, 14); audio.sfx('gust', { pitch: 0.8 }); shake(0.5); soundRing(e.p.x, e.p.z, 18, 1.9, e.atk * 0.55, '#d9b0ff'); }); }
+        else if (m === 'rays') { e.state = 'act'; e.t = 9; e.body.play('rays', 1); audio.sfx('chime', { pitch: 0.5 }); e.rays = { t: 0, d: e.phase === 2 ? 6 : 5, a: toward(e) + 0.7, v: (Math.random() < 0.5 ? -1 : 1) * (e.phase === 2 ? 0.75 : 0.6), n: e.phase === 2 ? 4 : 3, m: [] }; say(e, 'Rays of stolen light. Walk with them'); }
+        else { e.state = 'act'; e.t = 1.4; e.body.play('gust', 1.4); audio.sfx('howl', { pitch: 1.5 }); add(e, 'mothling', 2, 13); }
+      } return d > 6 ? f.speed : d < 3 ? -1.5 : 0;
+    },
+  };
+  function aimCharge(e, t) { e.state = 'act'; e.go = 1; e.t = t; e.dir = toward(e); e.body.play('windup', t); fx.lane(e.p.x, e.p.z, e.dir, 19, 1.5, '#ffb04a', t); audio.sfx('boar', { pitch: 0.55 }); }
+  function aimDive(e, t) { e.state = 'act'; e.go = 1; e.t = t; e.dir = toward(e); e.body.play('windup', t); audio.sfx('flutter', { pitch: 0.7 }); }
+  function lob(e, x, z, t, r, col) { const y = heightAt(x, z), g = -16, sx = e.p.x + Math.sin(e.yaw) * 1.4, sz = e.p.z + Math.cos(e.yaw) * 1.4, sy = e.p.y + 2; fx.orb(V(sx, sy, sz), (x - sx) / t, (y - sy - 0.5 * g * t * t) / t, (z - sz) / t, 0.36, col, t, g); strikeZone(x, z, r, t, e.atk * 0.7, col, e, () => { fx.burst(V(x, y + 0.2, z), 14, col, { speed: 5, up: 3 }); fx.decal(x, z, r * 1.4, 0, col, 0.4); audio.sfx('slime', { pan: pan({ x, y: 0, z }) }); }); }
+  function geyser(e, x, z, t) { strikeZone(x, z, 2, t, e.atk * 0.75, '#6fdcff', e, () => { const y = heightAt(x, z); for (let i = 0; i < 26; i++) fx.spark(x + R(0.7), y + R(0, 0.5), z + R(0.7), R(1.6), R(7, 13), R(1.6), i % 3 ? '#9fe8ff' : '#ffffff', 1.3, R(0.5, 1), 0.6, 0.15, { g: -16, drag: 0.5 }); fx.decal(x, z, 3, 0, '#9fe8ff', 0.4); audio.sfx('splash', { vol: 0.6, pan: pan({ x, y: 0, z }) }); }); }
+  function spin(e, dt) { // she slides from wall to wall inside her shell, then sits there dizzy
+    const q = e.spin; q.t += dt; q.v = damp(q.v, q.t > q.wait ? 16 : 7, 2, dt); q.yaw += q.v * dt; e.yaw = q.yaw; e.move = 0; if (q.t < q.wait) { if (!q.l && q.t > 0.35) { q.l = 1; q.dir = toward(e); fx.lane(e.p.x, e.p.z, q.dir, 20, 2.4, '#ffb04a', q.wait - q.t); } return 0; }
+    const sp = 12.5 * dt, x = e.p.x + Math.sin(q.dir) * sp, z = e.p.z + Math.cos(q.dir) * sp, m = e.at.r - 3.4; if (Math.random() < dt * 60) fx.spark(e.p.x + R(2), e.p.y + 0.3, e.p.z + R(2), R(3), R(1, 4), R(3), '#bfeef8', 0.9, 0.6, 0.8, 0.2);
+    if (dist2d(pos.x, pos.z, e.p.x, e.p.z) < 3.1 && H.inv <= 0) hurt(e.atk * 0.9, e.p, 16);
+    if (dist2d(x, z, e.at.x, e.at.z) > m) { audio.sfx('bell', { pitch: 1.3, vol: 0.7 }); shake(0.5); fx.decal(e.p.x, e.p.z, 6, 0, '#ffe08a', 0.5); if (--q.n <= 0) { e.spin = null; e.state = 'act'; e.t = 4.6; e.open = 4.6; e.body.play('dizzy', 4.6); say(e, 'She is dizzy. Go!'); return 0; } q.dir = toward(e) + R(0.25); if (e.phase === 2) soundRing(e.p.x, e.p.z, 14, 1.7, e.atk * 0.5, '#8ff3ff'); fx.lane(e.p.x, e.p.z, q.dir, 20, 2.4, '#ffb04a', 0.5); q.t = q.wait - 0.45; q.l = 1; return 0; }
+    e.p.x = x; e.p.z = z; return 0;
+  }
+  // Vesper in the dark: untouchable until the three lenses shine on her
+  function startDark(e, line) { e.dark = { t: 0, orb: 1 }; e.immune = true; e.state = 'act'; e.rays = null; e.go = 0; e.body.play('drink', 1.1); audio.sfx('eclipse', { vol: 0.6 }); say(e, line); G.dim(1); G.lenses(true); shake(0.6); }
+  function dark(e, dt) {
+    const q = e.dark; q.t += dt; e.yaw += dt * 0.8; const c = e.at; e.p.x = damp(e.p.x, c.x, 1.5, dt); e.p.z = damp(e.p.z, c.z, 1.5, dt); e.move = 0;
+    if (q.t > 1.5 && (q.orb -= dt) < 0) { q.orb = e.phase === 2 ? 1.9 : 2.5; const a = toward(e) + R(0.5), o = fx.orb(V(e.p.x, e.p.y + 1.6, e.p.z), Math.sin(a) * 5, 0, Math.cos(a) * 5, 0.34, '#b8a0ff', 4); homing(o, e.atk * 0.55, 5.2, 1.5); audio.sfx('chime', { vol: 0.7 }); }
+    if (G.lensesLit() >= 3) { e.dark = null; e.immune = false; G.dim(0); G.lenses(false); e.state = 'act'; e.t = 5.2; e.open = 5.2; e.body.play('fall', 5.2); audio.sfx('levelup', { pitch: 0.9 }); shake(1); fx.beam(e.p, 4, 20, '#fff1b0', 1.6); fx.flashLight(e.p, '#fff1b0', 200); say(e, 'The light finds her. Now!'); }
+    return 0;
+  }
+  function drawRays(e, on) { const q = e.rays; if ((q.next = (q.next || 0) - 1) > 0) return; q.next = 1; for (let i = 0; i < q.n; i++) { const a = q.a + i * T / q.n, sx = Math.sin(a), sz = Math.cos(a); for (let k = 0; k < (on ? 5 : 2); k++) { const r = R(1.5, 17), x = e.p.x + sx * r, z = e.p.z + sz * r; fx.spark(x + R(0.25), heightAt(x, z) + R(0.2, 1.3), z + R(0.25), 0, 0.3, 0, on ? '#fff1b0' : '#b8a0ff', on ? 2 : 1, on ? 0.16 : 0.25, on ? 0.95 : 0.4, 0.3); } } G.rays(e, q, on); }
+
+  return {
+    has: k => !!brains[k], think: (e, d, dt) => brains[e.kind](e, d, dt, e.f), boss: (e, d, dt) => boss[e.kind](e, d, dt), isBoss: k => !!boss[k], soundRing,
+    /** wisps slip away when they are hit */
+    wasHit(e) { if (e.kind === 'wisp' && !(e.blink > G.time) && !e.dead && e.frozen <= 0) { e.blink = G.time + 4.2; e.body.play('blink', 0.25); after(0.26, () => { if (e.dead || e.frozen > 0) return; const a = Math.atan2(e.p.x - pos.x, e.p.z - pos.z) + R(1.4), c = G.reachable(e.p.x, e.p.z, pos.x + Math.sin(a) * 6.5, pos.z + Math.cos(a) * 6.5); fx.burst(V(e.p.x, e.p.y + 1.2, e.p.z), 14, '#a99bff', { speed: 3, g: 0 }); e.p.x = c.x; e.p.z = c.z; e.stag = 0; e.body.play('appear', 0.3); fx.decal(c.x, c.z, 1.6, 3, '#a99bff', 0.5); }); } },
+    clear() { rings.length = dust.length = 0; H.slow = 1; }, update(dt) { updateRings(dt); updateDust(dt); },
+  };
+}
