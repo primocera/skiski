@@ -14,7 +14,7 @@ export const ride = (step, view, end, onEnd) => { let t = 0, last = 0, done = fa
 export const watch = keys => { const A = new THREE.Vector3(), B = new THREE.Vector3(), top = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(); return (cam, asp, t, k) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; const a = keys[i], b = keys[i + 1], e = ease(t, a[0], b[0]), f = asp < .8 ? 3 : 4, p = mix3(a[1], b[1], e), l = mix3(a[2], b[2], e); A.set(...p); M.lookAt(A, B.set(...l), top); Q.setFromRotationMatrix(M); cam.position.lerp(A, k); cam.quaternion.slerp(Q, k); cam.fov = mix(cam.own ?? 30, mix(a[f], b[f], e), k); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }; };
 export function createHills(scene, opts) {
   const w = createLand(scene, hills, opts), ctx = hills.ctx, { mobile, bank = [] } = ctx, U = hills.uniforms, edge = createEdge(U, () => w); let stage = 'lying', risen = null, camera = null, gliding = false;
-  const sky = [scene.background.clone(), new THREE.Color('#1b2a44')], mist = [scene.fog.color.clone(), scene.fog.near, scene.fog.far];
+  const sky = [scene.background.clone(), new THREE.Color('#2f4560')], mist = [scene.fog.color.clone(), scene.fog.near, scene.fog.far];
   // ---- what is only there when he is awake
   
   let pit; { // the hollow in which he lay
@@ -28,7 +28,7 @@ export function createHills(scene, opts) {
   const debris = () => { const now = src.map((s, i) => { const p = edge.at(-16 + i * 4 + (risen ? 2 : 0), 3, (risen ? LINE - 6 : edge.z) - 3 - (i * 7 % 5) * (risen ? 9 : 2.4)); return [p[0], p[1], p[2], Math.max(3, p[1] - 1), s[4]]; }); earth.follow(now); };
   const keeper = { x: FIRE[0] - 1.3, z: FIRE[1] - .8 }, spots2 = { ...hills.spots, keeper, campfire: { x: FIRE[0], z: FIRE[1] }, chests: hills.spots.chests, beacons: hills.spots.beacons, run: { x: -6, z: -1 } };
   const api = {
-    begin(how) { risen = null; show(how || 'lying'); }, get stages() { return ['lying', 'chase']; }, get stage() { return stage; }, show, uniforms: U, get wide() { return stage !== 'lying'; },
+    begin(how) { risen = null; show(how || 'lying'); }, deep: ctx.deep, get stages() { return ['lying', 'chase']; }, get stage() { return stage; }, show, uniforms: U, get wide() { return stage !== 'lying'; },
     warm() { all = true; w.cull(null); pit.visible = stones.visible = stage === 'chase'; if (stage === 'chase') U.uHeave.value = [LINE, .034, 1, 0]; }, get spots() { return stage === 'lying' ? hills.spots : spots2; },
     get chase() { return stage === 'chase'; }, off: (x, z) => stage === 'chase' && !gliding && !risen && z > -50.6, safe: () => stage === 'lying' ? null : WATCH,
     collide: (p, r) => { w.collide(p, r); if (stage === 'chase') edge.hold(p); return p; },
