@@ -28,26 +28,31 @@ export function render() {
   if (layer.hidden) return; const [a, b] = body(), f = document.activeElement?.closest?.('#climb [data-a]'), sel = f && `[data-a="${f.dataset.a}"]${f.dataset.n ? `[data-n="${f.dataset.n}"]` : ''}${f.dataset.v ? `[data-v="${f.dataset.v}"]` : ''}`;
   layer.children[1].innerHTML = a; layer.children[2].innerHTML = b; layer.setAttribute('aria-label', T('Tvoj vzpon', 'Your climb')); if (sel) layer.querySelector(sel)?.focus({ preventScroll: true });
 }
+// the whole mountain behind every page, drawn once and again only when something changed
+let peak = null, was = '';
+export function backdrop() { const i = info(), id = `${i?.n} ${i?.at}`; if (id === was) return; was = id; peak?.destroy(); peak = mountClimb($('#peak'), { n: i?.n || 5, at: i ? Math.min(i.at, i.n) : 0, out: 1, once: true, still: true }); }
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // what: 'view' when the app opens, 'moved' after a workout, 'pick' to choose a goal. then runs after the person goes on.
-export async function show(what, then = null) {
+export async function show(what, then = null, near = false) {
   const i = info(); next = then; mode = i ? what : 'pick'; busy = false; pick = i?.n || 5; shown = i ? Math.min(i.seen, i.at) : 0;
-  layer.hidden = false; layer.classList.remove('out'); document.body.classList.add('climbing'); for (const q of under) $(q).inert = true;
+  layer.hidden = false; layer.classList.remove('out', 'leave'); document.body.classList.add('climbing'); for (const q of under) $(q).inert = true;
   layer.innerHTML = '<canvas aria-hidden="true"></canvas><div class="say" aria-live="polite"></div><div class="do"></div>';
-  scene?.destroy(); scene = mountClimb(layer.firstChild, { n: mode === 'pick' ? pick : i.n, at: mode === 'pick' ? Math.min(i?.at || 0, pick) : shown, still: still() }); const mine = scene;
+  scene?.destroy(); scene = mountClimb(layer.firstChild, { n: mode === 'pick' ? pick : i.n, at: mode === 'pick' ? Math.min(i?.at || 0, pick) : shown, out: near ? 1 : 0, still: still() }); const mine = scene;
   const moves = i && i.at > shown && mode !== 'pick'; if (moves) { busy = true; hooks.seen(i.at); }
   render(); layer.querySelector('h1')?.focus({ preventScroll: true });
-  if (what !== 'moved') await mine.look(mode === 'pick' ? 3400 : 2200); if (mine !== scene) return;
+  if (near) await mine.zoomOut(0, 1500); else if (what !== 'moved') await mine.look(mode === 'pick' ? 3400 : 2200); if (mine !== scene) return;
   if (moves) { await mine.to(i.at, k => { if (mine !== scene) return; const was = Math.floor(shown + 1e-6); shown = k * i.n; const m = $('#metres'); if (m) m.textContent = fix(height(k)); if (Math.floor(shown + 1e-6) !== was) { shown = Math.floor(shown + 1e-6); render(); navigator.vibrate?.(30); } }); if (mine !== scene) return; shown = i.at; busy = false; render(); }
 }
+// leaving: the words fade, the camera steps back until the whole mountain is there, then the app comes in over it
 export function hide(run = true) {
-  if (layer.hidden) return; const f = next; next = null; scene?.destroy(); scene = null; document.body.classList.remove('climbing'); for (const q of under) $(q).inert = false;
-  layer.classList.add('out'); setTimeout(() => { if (!scene) { layer.hidden = true; layer.innerHTML = ''; } }, still() ? 0 : 320); if (run) f?.();
+  if (layer.hidden || !scene) return; const f = next, old = scene; next = null; scene = null; document.body.classList.remove('climbing'); for (const q of under) $(q).inert = false;
+  backdrop(); layer.classList.add('leave'); if (run) f?.();
+  old.zoomOut(1, 900).then(() => { if (scene) return old.destroy(); layer.classList.add('out'); setTimeout(() => { old.destroy(); if (!scene) { layer.hidden = true; layer.innerHTML = ''; } }, still() ? 0 : 320); });
 }
 // After anything that may count as a workout: climb first, then go on.
 export function ascend(then) { const i = info(); if (!i || i.over || i.at <= i.seen) return then?.(); show('moved', then); }
 export const actions = {
-  'climb-open': () => show('view'), 'climb-next': () => hide(), 'climb-train': () => { next = null; hide(false); hooks.train(); }, 'climb-later': () => { hooks.later(today()); hide(); },
+  'climb-open': () => show('view', null, true), 'climb-next': () => hide(), 'climb-train': () => { next = null; hide(false); hooks.train(); }, 'climb-later': () => { hooks.later(today()); hide(); },
   'climb-edit': () => { mode = 'pick'; pick = info().n; render(); }, 'climb-new': () => { mode = 'pick'; pick = info().n; scene.goal(pick, 0); render(); }, 'climb-back': () => { const i = info(); mode = 'view'; shown = i.at; scene.goal(i.n, i.at); render(); },
   'climb-n': d => { const i = info(); pick = Math.min(31, Math.max(1, d.v ? +d.v : pick + +d.n)); scene.goal(pick, i && !i.top && !i.over ? Math.min(i.at, pick) : 0); render(); },
   'climb-set': () => { const i = info(), again = !i || i.top || i.over; hooks.set(again ? newClimb(pick, Date.now()) : { ...S.climb, n: pick, seen: Math.min(i.at, pick) }, !!i?.top && again);

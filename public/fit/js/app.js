@@ -24,11 +24,12 @@ function put(root, html) {
 }
 const DOCK = ['today', 'train', 'body', 'season', 'calendar', 'work', 'form', 'rest', 'food', 'moves'], PHONE = ['today', 'train', 'body', 'food', 'form'];
 function draw() {
+  Up.backdrop();
   document.documentElement.lang = S.lang; setTheme(S.theme); setFigure(S.fig); if (M.fillPlan(S, Date.now())) save();
   const p = PAGES[ui.tab](Date.now()), names = TITLES(), item = (k, icon, cls) => btn('tab', `${icon}<span class="tip">${names[k]}</span>`, cls, `data-v="${k}" aria-label="${names[k]}"${ui.tab === k ? ' aria-current="page"' : ''}`);
   put(view, `${ui.demo ? '' : ui.saveFailed ? `<p class="banner">${T('Ta brskalnik ne dovoli shranjevanja. Ko zapreš stran, vpisi izginejo.', 'This browser blocks saving. Your entries disappear when you close the page.')}</p>` : ''}
     <header class="page"><p class="kick"><span>${p.k}</span><span class="brand">${ui.demo ? `<em>${T('Izmišljeni podatki', 'Made-up data')}</em>${btn('demo-end', T('Začni svoje', 'Start your own'), 'try')}` : ''}${t(GYM.app)}${OFFER.beta ? '<i>Beta</i>' : ''}</span></p><h1>${p.h[0]} <span>${p.h[1]}</span></h1><p class="facts">${p.f.map(x => `<span>${x}</span>`).join('')}</p></header><div class="grid">${p.html}</div>
-    <p class="credit">${ui.demo ? T('Izmišljena oseba, izmišljeni podatki. ', 'Made-up athlete, made-up data. ') : ''}${T('Fotografija', 'Photo')}: <a href="https://commons.wikimedia.org/wiki/File:043_Matterhorn_reflecting_in_Stellisee_at_sunset_Photo_by_Giles_Laurent.jpg" target="_blank" rel="noopener">Matterhorn, Stellisee, Giles Laurent</a>, CC BY-SA 4.0, ${T('barve prilagojene', 'colours changed')}.</p>`);
+    ${ui.demo ? `<p class="credit">${T('Izmišljena oseba, izmišljeni podatki.', 'Made-up athlete, made-up data.')}</p>` : ''}`);
   put($('#dock'), item('me', '<b>LM</b>', 'me') + DOCK.map(k => item(k, ICON[k], PHONE.includes(k) ? '' : 'wide')).join('') + btn('more', ICON.more, `more${PHONE.includes(ui.tab) || ui.tab === 'me' ? '' : ' sel'}`, `aria-label="${T('Vse strani', 'All pages')}"`));
   document.title = `${names[ui.tab]} · ${t(GYM.app)}`;
   if (ui.sheet) put(dlg, `<div class="in">${ui.sheet()}</div>`);

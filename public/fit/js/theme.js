@@ -1,6 +1,6 @@
 // Colours. SHELL is the figure on the dashboard; the four themes colour the images people share (C is the chosen one).
-export const SHELL = { skin: 'rgb(112 152 226 / .5)', rim: 'rgb(150 185 250 / .34)', still: '#5a7ec4', hair: 'rgb(140 175 245 / .55)', idle: 'rgb(140 176 246 / .5)', line2: 'rgb(38 44 92 / .62)', rest: '#8b86ff', ready: '#22c3ff', empty: '#16264f', outline: '#ffffff', main: '#ff5490', also: '#ffcf66' };
-export const HEAT = ['#6f93d8', '#ffcf66', '#ff9b57', '#ff5490'];   // untrained, 1-7, 8-15, 16 or more sets
+export const SHELL = { skin: '#5a7ec4', rim: 'rgb(150 185 250 / .34)', still: '#5a7ec4', hair: 'rgb(140 175 245 / .55)', idle: '#6b8fd6', line2: '#5a7ec4', rest: '#8b86ff', ready: '#22c3ff', empty: '#16264f', outline: '#ffffff', main: '#22c3ff', also: '#8b86ff' };
+export const HEAT = ['#5a7ec4', '#22c3ff', '#55a4ff', '#8b86ff'];   // untrained, 1-7, 8-15, 16 or more sets
 const T = (name, c) => ({ name, c });
 export const THEMES = {
   green: T(['Zelena', 'Green'], { ground: '#14261D', skin: '#1F3A2C', rim: '#4A6B57', still: '#294838', hair: '#0B1711', idle: '#34543F', rest: '#5E8A64', ready: '#B5D99C', empty: '#14261D', outline: '#F1EFE2',
