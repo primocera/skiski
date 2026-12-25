@@ -52,7 +52,7 @@ export function groundY(x, z, pd = pathD(x, z), e = edgeD(x, z), wd = waterD(x, 
 export const spots = {
   spawn: { x: -29.5, z: 12.4 }, dock: { x: 16.1, z: 1.75, dx: 0, dz: -1 }, campfire: { ...LP.fire },
   chests: [{ x: -7.4, z: 3.3 }, { x: 15.1, z: -7.95 }, ...NSPOTS.chests],
-  beacons: [],
+  beacons: [{ x: -14, z: 8.6 }, { x: -26.5, z: -4.6 }, { x: 12.4, z: -69.6 }, { x: -2.6, z: -127.6 }], // the four flames: by the water, behind Rootback, in the yard, at the foot of the tower
   climbs: NSPOTS.climbs,
   well: NSPOTS.well, exit: { x: -32.6, z: 13.4 }, bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 },
 };
@@ -103,12 +103,16 @@ export const trees = [], bushes = [], rocks = [], solids = [];
     if (!free(x, z, 2.4) || rocks.some(b => Math.hypot(b.x - x, b.z - z) < (wet ? 4.5 : 3)) || DECKS.some(b => x > b.x0 - 1.8 && x < b.x1 + 1.8 && z > b.z0 - 3 && z < b.z1 + 1.5)) continue;
     rocks.push({ x, z, s: 0.5 + r() * 0.6, ry: r() * 6.3, wet });
   }
+  // Rootback's clearing: open grass inside, and nothing tall between it and the camera
+  const glade = (p, m) => { const x = p.x + 26.5, z = p.z - 1.5; return Math.hypot(x, z) < 9 + m || Math.abs(x) < 8.5 + m && z > 0 && z < 10 + m; };
+  for (const l of [trees, bushes, rocks]) for (let i = l.length; i--;) if (glade(l[i], l === trees ? 1.6 : -1)) l.splice(i, 1);
   for (const l of [trees, bushes, rocks]) for (let i = l.length; i--;) if (l[i].x < -33 && gorge(l[i].x, l[i].z) > (l === trees ? -1.4 : -0.8)) l.splice(i, 1);
+  for (const l of [trees, bushes, rocks]) for (let i = l.length; i--;) if (spots.beacons.some(b => Math.hypot(b.x - l[i].x, (b.z - l[i].z) * (l === trees && l[i].z > b.z ? 0.6 : 1)) < (l === trees ? 4.6 : 2))) l.splice(i, 1);
   const C = (x, z, r) => solids.push({ x, z, r }), B = (x, z, hx, hz, ry = 0) => solids.push({ x, z, hx, hz, ry });
   for (const t of trees) C(t.x, t.z, t.dy ? 1.7 * t.s : 0.42 * t.s); for (const b of bushes) C(b.x, b.z, 0.55 * b.s); for (const b of rocks) C(b.x, b.z, 0.75 * b.s);
   for (const w of walls) B(w.x, w.z, w.l / 2, w.d / 2, w.ry); for (const c of columns) C(c.x, c.z, 0.5);
   for (const f of fires) if (f.kind !== 'none' && f.kind !== 'bracket' && f.kind !== 'column') C(f.x, f.z, f.kind === 'post' ? 0.16 : 0.55);
-  for (const c of spots.chests) B(c.x, c.z, 0.5, 0.34); C(spots.well.x, spots.well.z, 1.05);
+  for (const c of spots.chests) B(c.x, c.z, 0.5, 0.34); for (const b of spots.beacons) C(b.x, b.z, 0.95); C(spots.well.x, spots.well.z, 1.05);
   for (let a = -2.35; a < 2.36; a += 0.24) if (Math.abs(a) < 2.3) C(TOWER.x - Math.sin(a) * TOWER.r, TOWER.z - Math.cos(a) * TOWER.r, 0.42); // shell of the tower, open to the south
   B(LP.tent.x, LP.tent.z + 0.36, 1.1, 1); C(LP.menhir.x, LP.menhir.z, 0.42); B(LP.bench.x, LP.bench.z, 0.85, 0.25); B(LP.box.x, LP.box.z, 0.3, 0.28); C(LP.shrine.x, LP.shrine.z, 0.55); C(LP.crag.x, LP.crag.z, 1.5); C(LP.pack.x, LP.pack.z, 0.4); B(props.cart.x, props.cart.z, 1.2, 0.8);
 }

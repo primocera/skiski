@@ -26,7 +26,7 @@ export const NFIRES = [
   { x: -7.7, z: -75.6, y: 0.35, size: 1.9, r: 11, k: 1.8, kind: 'camp', bare: 1 }, { x: 2.8, z: -126.6, y: 1.85, size: 0.8, r: 8.5, k: 1.9, kind: 'post' },
 ];
 export const NSPOTS = { chests: [{ x: -23, z: -101.4 }, { x: 20.8, z: -69.8 }, { x: 9.8, z: -131.4 }], climbs: [{ from: { x: 6.6, z: -126.6 }, to: { x: 6.9, z: -130.6 } }], well: { x: -5.5, z: -64.9 }, tower: { x: 8, z: -127.4 } };
-export const NCAMPS = [{ x: 6, z: -96.6, r: 3.5, kinds: ['husk', 'archer'] }, { x: -12, z: -52, r: 4, kinds: ['husk', 'imp', 'imp'] }, { x: 4, z: -111, r: 3.5, kinds: ['husk', 'husk'] }, { x: -22, z: -99, r: 3, kinds: ['archer', 'imp'] }, { x: 17, z: -60, r: 4, kinds: ['brute'] }];
+export const NCAMPS = [{ x: 6, z: -96.6, r: 3.5, kinds: ['husk', 'archer'] }, { x: -12, z: -52, r: 4, kinds: ['husk', 'imp', 'imp'] }, { x: 4, z: -111, r: 3.5, kinds: ['husk', 'husk'] }, { x: -22, z: -99, r: 3, kinds: ['archer', 'imp'] }];
 export const NTREES = [ // x, z, size, sunk: a sunk oak is a thicket seen from above
   [1.2, -103.4, 1.15], [9.9, -102.6, 1.15], [-13.9, -104.4, 1.1], [5.4, -106.4, 1.1], [13.4, -107.4, 1.05], [18, -101, 1.1], [-17.6, -107, 1], [19.5, -94, 1],
   [-5.4, -93.6, 0.95, -3.1], [-3, -94, 1, -3.2], [-4.4, -91.9, 1, -3.2], [-1.4, -92.2, 0.85, -3], [1.2, -90.9, 0.85, -3.3], [3.4, -91.3, 0.85, -3.2], [5.4, -90.4, 0.8, -3.3], [0, -89.2, 0.95, -3.2], [-3.6, -89.4, 0.95, -3.1],

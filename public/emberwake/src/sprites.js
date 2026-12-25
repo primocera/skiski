@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { bake, bakeGen, palette } from './sprites/raster.js';
 import { HERO } from './sprites/hero.js';
 import { imp, husk, archer, brute, boss } from './sprites/foes.js';
+import { gravewarden, rootback } from './sprites/cast.js';
 import { hare, hobb, fish, crow, frog } from './sprites/critters.js';
 import { icon, portrait } from './sprites/icons.js';
-const DEFS = { sword: HERO.sword, spear: HERO.spear, bow: HERO.bow, imp, husk, archer, brute, boss, hare, hobb, fish, crow, frog }, ROW = Object.fromEntries(Object.keys(DEFS).map((k, i) => [k, i]));
-const SIZE = 2048, LAYERS = 2, MAX = 48, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const DEFS = { sword: HERO.sword, spear: HERO.spear, bow: HERO.bow, imp, husk, archer, brute, boss, hare, hobb, fish, crow, frog, rootback, gravewarden }, SLOW = ['rootback', 'gravewarden', 'boss'], HOME = { boss: 1, rootback: 2, gravewarden: 3 }, ROW = Object.fromEntries(Object.keys(DEFS).map((k, i) => [k, i]));
+const SIZE = 2048, LAYERS = 4, MAX = 48, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // default length in seconds where the game stretches an animation, and [strike time given by the game, strike time in the drawing]
 const DUR = { atk1: .4, atk2: .4, atk3: .4, bow: .4, dodge: .4, tell: 1, tell2: 1, tell3: 1 }, WARP = { atk1: [.22, .36], atk2: [.2, .34], atk3: [.25, .5], bow: [.48, .72] };
-const ALT = { tell2: 'tell', tell3: 'tell', atk2: 'atk', atk3: 'atk', atk1: 'atk', roar: 'tell', walk: 'run', stagger: 'hurt', talk: 'idle', sit: 'idle', climb: 'idle' };
+const ALT = { tell2: 'tell', tell3: 'tell', atk2: 'atk', atk3: 'atk', atk1: 'atk', roar: 'tell', walk: 'run', windup: 'tell', cut: 'slam', sweep_w: 'windup', sweep: 'cut', plant_w: 'windup', plant: 'cut', swipe_w: 'windup', swipe: 'slam', charge_w: 'windup', charge: 'walk', call_w: 'windup', call: 'slam', stun: 'idle', sleep: 'idle', wake: 'idle', stagger: 'hurt', talk: 'idle', sit: 'idle', climb: 'idle' };
 
 const COMMON = `attribute vec4 aPos, aRect, aOff, aFx, aTint; varying vec3 vTexel; varying float vW; flat varying vec4 vRect; flat varying vec4 vFx; flat varying vec4 vTint; flat varying float vLayer, vMir;
 void card(out vec2 l) { float b = -aOff.y, t = aRect.w - aOff.y, m = clamp(0., b, t); l.x = (position.x * aRect.z - aOff.x) * aOff.z; l.y = position.y < .5 ? b : position.y < 1.5 ? m : t; vRect = aRect; vFx = aFx; vTint = aTint; vLayer = aOff.w; vMir = aOff.z; vTexel = vec3(position.x * aRect.z, l.y + aOff.y, 1.); vW = 1.; }`;
@@ -19,13 +20,13 @@ vec2 texel(ivec2 p) { ivec2 s = ivec2(vRect.zw); if (p.x < 0 || p.y < 0 || p.x >
 export function createSprites(scene, world, { mobile = false, renderer = null } = {}) {
   // ---- atlas: allocated once, each character uploaded as a block when it is first needed
   const tex = new THREE.DataArrayTexture(new Uint8Array(0), SIZE, SIZE, LAYERS); tex.format = THREE.RGFormat; tex.type = THREE.UnsignedByteType; tex.internalFormat = 'RG8'; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.unpackAlignment = 1; tex.source.dataReady = false; tex.needsUpdate = true;
-  const palData = new Uint8Array(256 * 16 * 4), pal = new THREE.DataTexture(palData, 256, 16, THREE.RGBAFormat); pal.colorSpace = THREE.SRGBColorSpace; for (const k in DEFS) palData.set(palette(DEFS[k].mats), ROW[k] * 1024); pal.needsUpdate = true;
-  const books = {}, pend = [], used = [{ y: 0, l: 0, r: 0 }, { y: 0 }];
+  const palData = new Uint8Array(256 * 32 * 4), pal = new THREE.DataTexture(palData, 256, 32, THREE.RGBAFormat); pal.colorSpace = THREE.SRGBColorSpace; for (const k in DEFS) palData.set(palette(DEFS[k].mats), ROW[k] * 1024); pal.needsUpdate = true;
+  const books = {}, pend = [], used = [{ y: 0, l: 0, r: 0 }, { y: 0 }, { y: 0 }, { y: 0 }];
   function place(k, b) {
-    let x = 0, y, layer = k === 'boss' ? 1 : 0; const u = used[layer]; if (b.W > 1024) { y = u.y; u.y += b.H; if (layer === 0) u.l = u.r = Math.max(u.l, u.r, u.y); } else { if (!u.l) u.l = u.r = u.y; if (u.l <= u.r) { y = u.l; u.l += b.H; } else { x = 1024; y = u.r; u.r += b.H; } }
+    let x = 0, y, layer = HOME[k] || 0; const u = used[layer]; if (b.W > 1024) { y = u.y; u.y += b.H; if (layer === 0) u.l = u.r = Math.max(u.l, u.r, u.y); } else { if (!u.l) u.l = u.r = u.y; if (u.l <= u.r) { y = u.l; u.l += b.H; } else { x = 1024; y = u.r; u.r += b.H; } }
     if (y + b.H > SIZE) throw new Error('sprite atlas full: ' + k); books[k] = { x, y, layer, anims: b.anims, W: b.W, H: b.H }; const src = new THREE.DataTexture(b.data, b.W, b.H, THREE.RGFormat); src.unpackAlignment = 1; pend.push({ src, x, y, layer }); return books[k];
   }
-  let bossGen = null; const book = k => { if (books[k]) return books[k]; if (k === 'boss' && bossGen) { let r; do r = bossGen.next(); while (!r.done); bossGen = null; return place(k, r.value); } return place(k, bake(DEFS[k])); };
+  const gens = {}; const book = k => { if (books[k]) return books[k]; if (gens[k]) { let r; do r = gens[k].next(); while (!r.done); delete gens[k]; return place(k, r.value); } return place(k, bake(DEFS[k])); };
   const pushUp = r => { while (pend.length) { const p = pend.shift(), v = new THREE.Vector3(p.x, p.y, p.layer); r.copyTextureToTexture(p.src, tex, null, v); p.src.dispose(); } };
   book('sword'); book('spear'); book('bow');
 
@@ -64,7 +65,7 @@ export function createSprites(scene, world, { mobile = false, renderer = null } 
     const find = n => { for (let i = 0, m = n; i < 3 && m; i++, m = ALT[m]) if (bk.anims[m]) return m; return null; };
     const pick = n => { if (isHero) { const w = books[weapon].anims[n] ? weapon : 'sword'; bk = books[w]; row = ROW[w]; } return find(n) || 'idle'; };
     const api = {
-      group, kind, alpha: 1, glow: isHero ? .5 : 0, scale: 1, get done() { return done; }, get anim() { return name; }, has: n => isHero ? !!books.sword.anims[n] : !!bk.anims[n],
+      group, kind, alpha: 1, glow: isHero ? .5 : 0, scale: 1, get done() { return done; }, get anim() { return name; }, len: n => { const r = pick(n); return bk.anims[r].n / bk.anims[r].fps; }, has: n => isHero ? !!books.sword.anims[n] : !!bk.anims[n],
       setAnim(n, o = {}) { if (typeof o !== 'object') o = { loop: !!o }; const r = pick(n), L = o.loop ?? bk.anims[r].loop; speed = o.speed ?? 1; if (n === name && L && loop) return api; name = n; an = bk.anims[r]; loop = L; t = 0; done = false; dur = (isHero || n.startsWith('tell')) && DUR[n] && r === n ? DUR[n] : an.n / an.fps; api.warp = isHero ? WARP[n] : null; if (!isHero && !L && n.startsWith('atk') && an.hit) t = an.hit * .55; return api; },
       face(dx, dz) { if (dx * dx + dz * dz < 1e-6) return; ang = Math.atan2(dx, dz); const cur = dir * Math.PI / 4 * mir, d = Math.atan2(Math.sin(ang - cur), Math.cos(ang - cur)); if (Math.abs(d) < .5) return; const k = Math.round(ang / (Math.PI / 4)); dir = Math.min(4, Math.abs(k)); if (dir > 0 && dir < 4) mir = k < 0 ? -1 : 1; },
       flash(hex = '#ffffff', k = .85) { fl.c.set(hex); fl.k = k; }, setWeapon(id) { if (books[id] && id !== weapon) { weapon = id; if (name) { const r = pick(name); an = bk.anims[r]; } } return api; }, remove() { const i = actors.indexOf(api); if (i >= 0) actors.splice(i, 1); group.removeFromParent(); },
@@ -77,14 +78,14 @@ export function createSprites(scene, world, { mobile = false, renderer = null } 
     actors.push(api); api.setAnim('idle', { loop: true }); api.face(0, 1); return api;
   }
   const hero = actor('hero'), seen = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
-  if (renderer) renderer.domElement.addEventListener('webglcontextrestored', () => { const ks = Object.keys(books); used[0] = { y: 0, l: 0, r: 0 }; used[1] = { y: 0 }; pend.length = 0; for (const k of ks) { const old = books[k]; delete books[k]; const b = place(k, bake(DEFS[k])); old.x = b.x; old.y = b.y; old.anims = b.anims; books[k] = old; } });
+  if (renderer) renderer.domElement.addEventListener('webglcontextrestored', () => { const ks = Object.keys(books); used[0] = { y: 0, l: 0, r: 0 }; used[1] = { y: 0 }; used[2] = { y: 0 }; used[3] = { y: 0 }; pend.length = 0; for (const k of ks) { const old = books[k]; delete books[k]; const b = place(k, bake(DEFS[k])); old.x = b.x; old.y = b.y; old.anims = b.anims; books[k] = old; } });
   return {
-    hero, make: actor, portrait, icon, mesh, kinds: Object.keys(DEFS), books, list: actors,
+    hero, make: actor, ready: k => !!books[k], portrait, icon, mesh, kinds: Object.keys(DEFS), books, list: actors,
     update(dt, camera) {
       age += dt; if (!sun) scene.traverse(o => { if (o.isDirectionalLight && (!sun || o.castShadow)) sun = o; if (o.isHemisphereLight) hemi = o; });
       if (sun) { U.uSun.value.copy(sun.position).sub(sun.target.position).normalize(); U.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity); U.uNight.value = clamp((2.6 - sun.intensity) / 1.2, 0, 1); }
-      // the boss is drawn in small slices long before it is met
-      if (!books.boss && age > 2) { bossGen ||= bakeGen(DEFS.boss); const e = performance.now() + (mobile ? 3 : 4); let r; do r = bossGen.next(); while (!r.done && performance.now() < e); if (r.done) { bossGen = null; place('boss', r.value); } }
+      // the great ones are drawn in small slices long before they are met
+      const k = age > 1 && SLOW.find(k => !books[k]); if (k) { const g = gens[k] ||= bakeGen(DEFS[k]), e = performance.now() + (mobile ? 5 : 4); let r; do r = g.next(); while (!r.done && performance.now() < e); if (r.done) { delete gens[k]; place(k, r.value); } }
       if (renderer) pushUp(renderer); let n = 0; for (const a of actors) { a.step(dt); if (n < MAX && a.alpha > 0 && seen(a.group)) { if (camera) { a.group.getWorldPosition(wp); if (Math.abs(wp.x - camera.position.x) > 34 || wp.z > camera.position.z + 4 || wp.z < camera.position.z - 70) continue; } a.write(n++); } }
       geo.instanceCount = n; mesh.visible = n > 0; for (const k in A) { A[k].clearUpdateRanges(); A[k].addUpdateRange(0, n * 4); A[k].needsUpdate = true; }
     }

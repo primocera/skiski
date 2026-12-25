@@ -145,12 +145,13 @@ export function* bakeGen(def, only) {
     }
     for (let i = 0; i < an.n; i++) poses.push(sample(an, def.base, timeOf(an, i)));
     out[a] = { n: an.n, fps: an.fps, loop: !!an.loop, hit: an.hit, rects: [] };
-    for (let d = 0; d < dirs.length; d++) for (let i = 0; i < an.n; i++) { const yaw = dirs[d], pose = poses[i]; yield 0;
+    for (let d = 0; d < dirs.length; d++) for (let i = 0; i < an.n; i++) { if (an.dirs && !an.dirs.includes(d)) break; const yaw = dirs[d], pose = poses[i]; yield 0;
       R.begin(yaw + (pose.spin || 0), def.view ?? .46, def.scale || 1, cx, cy); def.draw(R, pose, cloths[i] || {}, id, timeOf(an, i), a, d); R.finish(glow, def.line);
       const w = R.x1 - R.x0 + 1, h = R.y1 - R.y0 + 1, data = new Uint8Array(w * h * 2);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = (R.y1 - y) * cw + R.x0 + x, o = (y * w + x) * 2; if (R.m[s]) { data[o] = R.m[s] * 6 + R.t[s]; data[o + 1] = Math.round(R.nx[s] / 127 * 7 + 7) * 16 + Math.round(R.ny[s] / 127 * 7 + 7); } } // rows bottom up
       const c = { a, d, i, w, h, ox: cx - R.x0, oy: R.y1 + 1 - cy, data }; cells.push(c); (out[a].rects[d] ||= [])[i] = c;
     }
+    if (an.dirs) { const own = out[a].rects; out[a].rects = dirs.map((_, d) => own[an.dirs[d]]); } // an.dirs: [1, 1, 1, 3, 3] draws only SE and NE and shares them
   }
   const order = [...cells].sort((a, b) => b.h - a.h); let x = 0, y = 0, row = 0; for (const c of order) { if (x + c.w + 1 > W) { x = 0; y += row + 1; row = 0; } c.x = x; c.y = y; x += c.w + 1; row = Math.max(row, c.h); }
   const H = y + row + 1, data = new Uint8Array(W * H * 2); for (const c of cells) { for (let j = 0; j < c.h; j++) data.set(c.data.subarray(j * c.w * 2, (j + 1) * c.w * 2), ((c.y + j) * W + c.x) * 2); c.data = null; }

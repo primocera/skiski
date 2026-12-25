@@ -22,7 +22,7 @@ export function createWorld(scene, { mobile = false } = {}) {
   const sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight(), R = 21; sun.castShadow = true; sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 70 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.045; sun.shadow.radius = 1.6;
   scene.add(sun, sun.target, hemi); scene.fog = new THREE.Fog(0, 30, 74); scene.background = scene.fog.color;
   const pts = [0, 1, 2, 3, 4, 5].map(() => { const l = new THREE.PointLight('#ff8a3c', 0, 11, 1.6); scene.add(l); return { l, src: null, v: 0 }; });
-  const lamps = [0, 0, 0], lampGoal = [0, 0, 0]; let hour = 0, time = 0, goal = 0, first = true, pick = 0, gateY = 0, pulse = 0, pulseK = 1; const dirv = new THREE.Vector3(), dA = new THREE.Vector3(), dB = new THREE.Vector3();
+  const lamps = [0, 0, 0, 0], lampGoal = [0, 0, 0, 0], DYN = [0, 1, 2, 5]; let hour = 0, time = 0, goal = 0, first = true, pick = 0, gateY = 0, pulse = 0, pulseK = 1; const dirv = new THREE.Vector3(), dA = new THREE.Vector3(), dB = new THREE.Vector3();
   const apply = () => {
     const a = SKY[time < 1 ? 0 : 1], b = SKY[time < 1 ? 1 : 2], t = smooth(0, 1, time < 1 ? time : time - 1), n = 1 - Math.abs(1 - time), nn = smooth(0, 1, n); U.uNight.value = nn;
     // the sun fades out, then the moon takes over from its own side
@@ -30,7 +30,7 @@ export function createWorld(scene, { mobile = false } = {}) {
     hemi.color.copy(a.sky).lerp(b.sky, t); hemi.groundColor.copy(a.gr).lerp(b.gr, t); hemi.intensity = lerp(a.hi, b.hi, t); scene.fog.color.copy(a.fog).lerp(b.fog, t); U.uFire.value = lerp(a.fire, b.fire, t);
   };
   apply();
-  const dynB = spots.beacons.map((b, i) => new THREE.Vector4(b.x, list[nf + i].y + 1, b.z, 17)); dynB.forEach((v, i) => U.uDyn.value[i].copy(v));
+  const dynB = spots.beacons.map((b, i) => new THREE.Vector4(b.x, list[nf + i].y + 1, b.z, 17)); dynB.forEach((v, i) => U.uDyn.value[[0, 1, 2, 5][i]].copy(v));
 
   // small painted map, north at the top
   const mc = document.createElement('canvas'); mc.width = W * 2; mc.height = H * 2; { const g = mc.getContext('2d'), im = g.createImageData(mc.width, mc.height); for (let j = 0; j < mc.height; j++) for (let k = 0; k < mc.width; k++) { const x = X0 + k / 2, z = Z0 + j / 2, w = map.sample(map.water, x, z), D = map.sample(map.D, x, z), y = map.heightAt(x, z), dk = map.waterAt(x, z); let c = dk ? (w > -0.6 ? [96, 148, 140] : [52, 104, 112]) : y > 3.4 && D < 0 ? [44, 58, 40] : map.sample(map.pave, x, z) > 0.5 ? [150, 134, 112] : map.sample(map.path, x, z) > 0.5 ? [186, 142, 88] : [104, 126, 66]; if (!dk && D < 0.05 && y < 3.4 && w > 0.3) c = [70, 78, 52]; if (z < -156 && Math.abs(x) > 15) c = [38, 34, 38]; const i = (j * mc.width + k) * 4, q = ((k + j) & 1) * 4; im.data.set([c[0] + q, c[1] + q, c[2] + q, 255], i); } g.putImageData(im, 0, 0); }
@@ -51,6 +51,7 @@ export function createWorld(scene, { mobile = false } = {}) {
       goal = api.pin ?? (hour === 2 ? 2 : clamp((-34 - p.z) / 9)); if (first) { first = false; time = goal; apply(); } if (time !== goal) { time += clamp(goal - time, -dt * 0.22, dt * 0.22); apply(); }
       const nn = U.uNight.value; U.uDyn.value[3].set(p.x + 0.2, p.y + 1, p.z + 0.3, 5.2); U.uDynC.value[3].setRGB(0.62, 0.36, 0.15).multiplyScalar(nn * 0.3);
       if (pulse > 0) { pulse = Math.max(0, pulse - dt * 4); if (pulse === 0) U.uDynC.value[4].setRGB(0, 0, 0); else U.uDynC.value[4].multiplyScalar(Math.max(0, 1 - dt * 6)); }
+      for (let i = 0; i < 4; i++) { if (lamps[i] !== lampGoal[i]) lamps[i] = Math.min(lampGoal[i], lamps[i] + dt * 0.7); const v = lamps[i], pop = v > 0 && v < 1 ? v * (1.6 - 0.6 * v) : v; if (list[nf + i].v !== v) { list[nf + i].v = v; flames.set(nf + i, pop); } U.uDynC.value[DYN[i]].setRGB(1.5, 0.72, 0.27).multiplyScalar(v * U.uFire.value * (0.95 + 0.05 * Math.sin(U.uTime.value * 11))); }
       for (const c of built.chests) if (c.open && c.t < 1 || c.b.rotation.x !== -1.9 * smooth(0, 1, c.t)) { c.t = Math.min(1, c.t + dt * 2.2); c.b.rotation.x = -1.9 * smooth(0, 1, c.t); }
       U.uIn.value += ((p.x > 1.6 && p.z > -73 && p.z < -49 ? 1 : 0) - U.uIn.value) * Math.min(1, dt * 3.5); // the yard shows itself once you step in
       const tx = R * 2 / sun.shadow.mapSize.x, X = p.x, Z = p.z - 3; // move the shadow window in whole texels

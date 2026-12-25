@@ -4,6 +4,7 @@ import { WEAPONS, SKILLS, PARRY, DODGE, FOES, ITEMS, DISHES, MUSH, BUFFS, CHESTS
 import { createTells } from './game/tells.js';
 import { createFoes } from './game/foes.js';
 import { createBoss } from './game/boss.js';
+import { createGuardian } from './game/guardians.js';
 import { PASS } from './lands.js';
 
 const KEY = 'emberwake1', clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), rnd = (a, b) => a + Math.random() * (b - a);
@@ -17,7 +18,9 @@ export function createGame(X) {
   const hero = sprites.hero, inp = { mx: 0, mz: 0, keys: new Set(), stick: { x: 0, z: 0 }, atk: false, act: false, buf: null, aim: null };
   G.tells = createTells(scene, world); G.foes = createFoes(G); G.boss = createBoss(G); G.foes.list.forEach(G.foes.wrap);
   const spawn0 = G.foes.spawn; G.foes.spawn = (...a) => G.foes.wrap(spawn0(...a));
-  const { foes, boss, tells } = G;
+  const { foes, tells } = G, warden = G.boss; let boss = warden; // whoever is fighting right now
+  G.setBoss = b => { boss = G.boss = b || warden; }; const guards = G.guards = ['rootback', 'gravewarden'].map(k => createGuardian(G, k));
+  G.guardDead = (b, D) => { const n = S.guards[b.id] = (S.guards[b.id] || 0) + 1; setTimeoutG(() => { ui.banner(D.title, D.rest); audio.sfx('treasure'); for (let i = 0; i < 8; i++) addPick('ember', b.p.x, b.p.z, { pop: 1, n: Math.ceil(D.embers / 8 * (n > 1 ? .5 : 1)) }); if (n === 1) { S.maxHp += 15; H.hp = S.maxHp; setTimeoutG(() => ui.toast(D.win, 'heart'), 3); } save(true); }, 2.2); };
 
   // ---------- small helpers ----------
   let stop = 0, slowT = 0, slowK = 1, shake = 0, nudge = new THREE.Vector2(), hold = 0, scenePan = null, saveT = 0, areaId = '', areaT = 0;
@@ -32,7 +35,9 @@ export function createGame(X) {
   // The land in the east has its own chests and its own small goal. One walks there through the gorge on the right side of the lake.
   S.east ||= []; let opened = S.chests; const SIGN = { '': { x: 22.6, z: 1.6 }, east: { x: -33.2, z: 13.9 } }, WAY = { x: -40, z: 11.6 };
   const EAST = { id: 'east', text: 'Look for the chests of the Millrace', n: 5, count: () => opened.length, at: 'echest' }, HOME = { id: 'home', text: 'Explore, or take the western path home', at: 'home' };
-  const story = () => east ? (opened.length < EAST.n ? EAST : HOME) : STORY.find(q => !q.done(S));
+  const FOUR = { id: 'four', text: 'Light the four flames', n: 4, count: () => S.flames.length, at: 'flame' }, TELL = { id: 'tell', text: 'Tell Hobb about the four flames', at: 'home' }; S.flames ||= [];
+  const story = () => east ? (S.flames.length < 4 ? FOUR : S.beacons[2] && !S.f.smoke ? TELL : opened.length < EAST.n ? EAST : HOME) : STORY.find(q => !q.done(S)), burns = i => east ? S.flames.includes(i) : S.beacons[i];
+  const GUARD = { 1: 'rootback', 2: 'gravewarden' }, guardOf = i => { const g = guards.find(g => g.id === GUARD[i]); return g && !g.done() ? g : null; };
   const banks = { foes: {}, picks: {} }; let cross = null, extras = { '': [], east: [] };
   function enter(id) { // change the land under the hero's feet
     const old = east ? 'east' : ''; if (id !== old) { foes.clearShots(); tells.clear(); }
@@ -86,7 +91,7 @@ export function createGame(X) {
     if (H.hp <= 0) return fall(); if (!guarded) { H.inv = .7; if (H.mount) mount(false); cancelFish(); go('hurt'); setAnim('hurt'); }
   }
   function fall() { H.hp = 0; go('dead'); setAnim('die'); audio.sfx('fall'); G.slow(.3, .7); H.pend = null; tells.clear(); setTimeoutG(() => ui.fade(true), 1.5); setTimeoutG(rise, 2.4); }
-  function rise() { const inCourt = boss.on; boss.stop(); foes.clearShots(); world.setGate(S.beacons[1]); const r = inCourt ? { x: spots.bossGate.x, z: spots.bossGate.z + 5 } : S.rest || spots.spawn; place(r.x, r.z); H.hp = S.maxHp; S.flask = S.maxFlask; H.en = Math.max(H.en, 30); H.buffs = {}; H.inv = 1.5; go('free'); for (const f of foes.list) if (f.st !== 'die') { f.tell?.end(); f.tell = null; f.p.x = f.home.x; f.p.z = f.home.z; f.st = 'idle'; f.seen = 0; f.hp = f.max; } ui.fade(false); save(); }
+  function rise() { const inCourt = boss.on && !boss.wild; boss.stop(); foes.clearShots(); world.setGate(S.beacons[1]); const r = inCourt ? { x: spots.bossGate.x, z: spots.bossGate.z + 5 } : S.rest || spots.spawn; place(r.x, r.z); H.hp = S.maxHp; S.flask = S.maxFlask; H.en = Math.max(H.en, 30); H.buffs = {}; H.inv = 1.5; go('free'); for (const f of foes.list) if (f.st !== 'die') { f.tell?.end(); f.tell = null; f.p.x = f.home.x; f.p.z = f.home.z; f.st = 'idle'; f.seen = 0; f.hp = f.max; } ui.fade(false); save(); }
   const later = []; function setTimeoutG(fn, t) { later.push({ fn, t }); }
 
   // ---------- moves ----------
@@ -172,15 +177,16 @@ export function createGame(X) {
     add(spots.hobb, 2.4, 'Talk', talkHobb, .5); add(spots.dock, 1.9, 'Fish', startFish);
     add(spots.campfire, 2.6, 'Cook', openCook);
     spots.chests.forEach((c, i) => opened.includes(i) || add(c, 1.9, 'Open', () => chest(i)));
-    spots.beacons.forEach((b, i) => { if (!S.beacons[i]) { if (i < 2 || S.won) add(b, 3.2, 'Light the beacon', () => beacon(i), 3); } else add(b, 2.6, 'Rest', () => { go('cook'); setAnim('cook', true); H.restT = 1.1; audio.sfx('rest'); rest({ x: H.p.x, z: H.p.z }); fx.heal(H.p); ui.toast('Rested. Flasks are full.'); }); });
+    spots.beacons.forEach((b, i) => { if (!burns(i)) { if (east) add(b, 3.2, 'Light the flame', () => flame(i), 3); else if (i < 2 || S.won) add(b, 3.2, 'Light the beacon', () => beacon(i), 3); } else add(b, 2.6, 'Rest', () => { go('cook'); setAnim('cook', true); H.restT = 1.1; audio.sfx('rest'); rest({ x: H.p.x, z: H.p.z }); fx.heal(H.p); ui.toast('Rested. Flasks are full.'); }); });
     (spots.climbs || []).forEach(c => { if (Math.abs(world.heightAt(c.from.x, c.from.z) - H.p.y) < 1.4) add(c.from, 1.5, 'Climb', () => climb(c.from, c.to), .2); if (Math.abs(world.heightAt(c.to.x, c.to.z) - H.p.y) < 1.4) add(c.to, 1.3, 'Climb down', () => climb(c.to, c.from)); });
+    if (east) for (const g of guards) if (g.a && g.st === 'rest' && g.done()) add(g.p, 2.6, g.D.again, () => g.start());
     if (!S.spear && spots.spear) add(spots.spear, 1.9, 'Take the spear', () => { S.spear = true; world.takeSpear?.(); weapon('spear'); hero.setWeapon('spear'); ui.banner('Bridge spear', 'Long reach, narrow thrust'); audio.sfx('treasure'); fx.ember(H.p); if (spearPick) spearPick.visible = false; save(); }, .3);
     if (hare && !S.hare) add(spots.mount, 2.6, 'Greet the hare', greet); if (hare && S.hare && !H.mount && dist(hare.p) < 1.6) L.push({ d: 1.5, text: 'Ride', fn: () => mount(true) });
     if (spots.well) add(spots.well, 2.5, S.wishes < 3 ? `Wish  ${40 * (S.wishes + 1)} embers` : 'Listen', wish);
     if (S.beacons[2]) add(spots.bossCentre, 2.4, S.hardWon ? 'Face the Warden again' : 'Wake the Warden, hard', () => startBoss(true));
     L.sort((a, b) => a.d - b.d); return L[0] || null;
   }
-  function talkHobb() { const q = story(); mount(false); G.paused = true; ui.talk('hobb', 'Hobb', TALK[q ? q.id : 'end'], () => { G.paused = false; if (!S.f.hobb) { S.f.hobb = 1; save(); } }); }
+  function talkHobb() { const q = story(); mount(false); G.paused = true; ui.talk('hobb', 'Hobb', TALK[q ? q.id : 'end'], () => { G.paused = false; for (const k of ['east', 'smoke']) if (q && q.id === k) { S.f[k] = 1; save(); } if (!S.f.hobb) { S.f.hobb = 1; save(); } }); }
   function greet() { if (!(S.bag.herb > 0)) { ui.toast('It sniffs at your bag. It would like bitterleaf.', 'herb'); audio.sfx('hare'); return; } S.bag.herb--; S.hare = true; audio.sfx('treasure'); fx.heal(hare.p); ui.banner('Moss hare', mobile ? 'It follows you now' : 'It follows you now. H to ride'); save(); }
   function wish() { const c = 40 * (S.wishes + 1); if (S.wishes >= 3) { ui.toast('Far below, water hums a tune.'); audio.sfx('wish', { vol: .4 }); return; } if (S.embers < c) { audio.sfx('deny'); ui.toast('The well waits for more embers.', 'ember'); return; } S.embers -= c; S.wishes++; S.maxHp += 15; H.hp = S.maxHp; audio.sfx('wish'); fx.heal(H.p); ui.toast('You feel sturdier', 'heart'); save(); }
   function chest(i) { opened.push(i); world.openChest(i); audio.sfx('chest'); const c = chestInfo(i); fx.ember(at(spots.chests[i], .5)); if (c.bow) { S.bow = true; ui.banner('Willow bow', mobile ? 'Tap the weapon to change' : 'Keys 1 2 3 change weapon'); } if (c.embers) S.embers += c.embers; if (c.heart) { S.maxHp += c.heart; H.hp = S.maxHp; ui.toast(c.text, 'heart'); } if (c.flask) { S.maxFlask++; S.flask = S.maxFlask; ui.toast(c.text, 'flask'); } if (c.items) for (const k in c.items) give(k, c.items[k]); setTimeoutG(() => audio.sfx('treasure'), .3); save(); }
@@ -191,6 +197,12 @@ export function createGame(X) {
     if (i === 0) { S.time = 1; setTimeoutG(() => { world.setTime(1); ui.banner('Night falls', 'The lake burns bright. The road north is open.'); }, 1.4); setTimeoutG(() => { G.calm = false; learn('wave'); }, 3.6); }
     if (i === 1) { world.setGate(true); setTimeoutG(() => ui.banner('Two lamps burn', 'A gate groans open in the north'), 1.2); setTimeoutG(() => { G.calm = false; learn('burst'); }, 3.6); }
     if (i === 2) ending(); save();
+  }
+  function flame(i) { // one of the four in the east; two of them are guarded
+    const g = guardOf(i); if (g) { ui.toast(`Not while ${g.title.replace('The ', 'the ')} keeps it`); audio.sfx('deny'); return; } if (G.fight) { ui.toast('Not while they are near'); audio.sfx('deny'); return; }
+    mount(false); go('cast'); H.sk = null; H.stage = 1; setAnim('cast'); S.flames.push(i); const n = S.flames.length, b = spots.beacons[i], x = b.x - H.p.x, z = b.z - H.p.z, l = Math.hypot(x, z) || 1; H.dx = x / l; H.dz = z / l; world.lightBeacon(i); audio.sfx('beacon'); post.flash('#ffc060', .6); G.shake(.4); fx.ember(at(b, 2)); G.calm = true; rest({ x: H.p.x, z: H.p.z }); scenePan = { s: b, t: 0, d: 3 };
+    setTimeoutG(() => ui.banner(['', 'One flame burns', 'Two flames burn', 'Three flames burn', 'Four flames burn'][n], n < 4 ? '' : 'Far up in the hills, somebody lights a fire back'), 1.2);
+    setTimeoutG(() => { G.calm = false; if (n === 4) { S.maxFlask++; S.flask = S.maxFlask; ui.toast('One more flask', 'flask'); audio.sfx('treasure'); save(); } }, 3.4); save();
   }
   function learn(id) { const s = SKILLS[id]; ui.toast(`New skill: ${s.name}${mobile ? '' : '  (' + s.key + ')'}`, id); H.en = 100; audio.sfx('treasure'); }
   function ending() { S.time = 2; setTimeoutG(() => { world.setTime(2); audio.mood = 'dawn'; }, 1.2); const B = spots.beacons, path = [B[2], B[1], B[0]]; scenePan = { path, t: 0, d: 13 }; ui.cinema(true); setTimeoutG(() => ui.banner('Dawn', 'Every lamp in the valley burns'), 3); setTimeoutG(() => ui.ending(), 9.5); setTimeoutG(() => { ui.cinema(false); G.calm = false; H.st = 'free'; S.f.ended = 1; save(); }, 13.2); }
@@ -247,12 +259,12 @@ export function createGame(X) {
   G.project = project;
 
   // ---------- what the player reads ----------
-  const AT = { home: () => WAY, echest: () => { let b = null, d = 1e9; spots.chests.forEach((c, i) => { if (!opened.includes(i) && dist(c) < d) { d = dist(c); b = c; } }); return b; }, hobb: () => spots.hobb, dock: () => spots.dock, fire: () => spots.campfire, spear: () => spots.spear, gate: () => spots.bossGate, boss: () => spots.bossCentre, beacon0: () => spots.beacons[0], beacon1: () => spots.beacons[1], beacon2: () => spots.beacons[2], imp: () => { let b = null, d = 1e9; for (const f of foes.list) if (f.kind === 'imp' && f.st !== 'die') { const q = dist(f.p); if (q < d) { d = q; b = f.p; } } return b || spots.campfire; } };
+  const AT = { home: () => WAY, gorge: () => SIGN[''], flame: () => { let b = null, d = 1e9; spots.beacons.forEach((c, i) => { if (!burns(i) && dist(c) < d) { d = dist(c); b = c; } }); return b; }, echest: () => { let b = null, d = 1e9; spots.chests.forEach((c, i) => { if (!opened.includes(i) && dist(c) < d) { d = dist(c); b = c; } }); return b; }, hobb: () => spots.hobb, dock: () => spots.dock, fire: () => spots.campfire, spear: () => spots.spear, gate: () => spots.bossGate, boss: () => spots.bossCentre, beacon0: () => spots.beacons[0], beacon1: () => spots.beacons[1], beacon2: () => spots.beacons[2], imp: () => { let b = null, d = 1e9; for (const f of foes.list) if (f.kind === 'imp' && f.st !== 'die') { const q = dist(f.p); if (q < d) { d = q; b = f.p; } } return b || spots.campfire; } };
   let spot = null, hint = '', useT = 0;
   function hints() { if (!G.started || G.calm || G.paused || H.st === 'dead') return ''; if (!S.f.moved) return mobile ? 'Left thumb to walk' : 'W A S D to walk'; if (G.fight && !boss.on) { if (!S.f.swung) return mobile ? 'Tap the blade' : 'J or click to strike'; if (!S.f.dodged) return mobile ? 'Dodge with the boot' : 'Space to dodge'; if (!S.f.parried && S.kills.imp > 0) return mobile ? 'Shield just before the blow lands' : 'K just before the blow lands'; } if (H.hp < S.maxHp * .45 && !S.f.ate) return mobile ? 'Tap the flask to drink' : 'F to drink'; return ''; }
   function hud(dt) {
     const q = story(), t = q && AT[q.at](); ui.hud({ hp: H.hp, maxHp: S.maxHp, en: H.en, embers: S.embers, weapon: S.weapon, spear: S.spear, bow: S.bow, slot: S.slot, slotN: S.slot === 'flask' ? S.flask : S.food[S.slot] || 0, wave: S.beacons[0], burst: S.beacons[1], buffs: H.buffs, hare: S.hare, mount: H.mount, fight: G.fight || boss.on });
-    ui.objective(q ? q.text : '', q && q.n ? `${Math.min(q.n, q.count(S))} / ${q.n}` : ''); ui.boss(boss.on && boss.st !== 'die' ? { name: boss.hard ? 'Cinder Warden, white heat' : 'The Cinder Warden', hp: boss.hp / boss.max, poise: boss.stun ? 1 : 1 - boss.poise / 100, stun: boss.stun } : null);
+    ui.objective(q ? q.text : '', q && q.n ? `${Math.min(q.n, q.count(S))} / ${q.n}` : ''); ui.boss(boss.on && boss.st !== 'die' && !(boss.wild && boss.st === 'intro') ? { name: boss.title ? boss.title : boss.hard ? 'Cinder Warden, white heat' : 'The Cinder Warden', hp: boss.hp / boss.max, poise: boss.stun ? 1 : 1 - boss.poise / 100, stun: boss.stun } : null);
     if (t && !G.fight && !boss.on && !G.calm && !F.on && G.started) { const p = project(V.set(t.x, world.heightAt(t.x, t.z) + 3.1, t.z)), d = dist(t), behind = t.z > H.p.z + 22; ui.marker({ x: behind ? G.size.w / 2 + (t.x - H.p.x) * 40 : p.x, y: behind ? G.size.h * 2 : p.y, d }); } else ui.marker(null);
     ui.bars(foes.list.filter(f => f.st !== 'die' && (f.show > 0 || f.st === 'stagger') && f.hp < f.max).map(f => ({ id: f, k: f.hp / f.max, stun: f.st === 'stagger', ...project(V.set(f.p.x, f.p.y + f.h + .45, f.p.z)) })));
     spot = spotNow(); if (useT > 0) { useT -= dt; if (spot) on.use(true); } ui.prompt(spot ? spot.text : F.on && ['ready', 'done'].includes(F.ph) ? 'Leave' : null); const h = hints(); if (h !== hint) { hint = h; ui.hint(h); }
@@ -266,7 +278,7 @@ export function createGame(X) {
     stick(x, z) { inp.stick.x = x; inp.stick.z = z; }, attack(d, aimAt) { if (F.on) return fishPress(d); inp.atk = d; if (d) { inp.atkT = 0; inp.aim = aimAt || null; press('attack'); } }, parry() { press('parry'); }, dodge() { if (F.on) return cancelFish(); press('dodge'); }, skill(k) { press(k); },
     use(d = true) { if (F.on) { if (F.ph === 'ready' && d === 'leave') cancelFish(); else fishPress(d); return; } if (d && !G.paused) { if (spot) { audio.sfx('ui'); const s = spot; spot = null; useT = 0; s.fn(); } else useT = .45; } }, leave() { if (F.on) cancelFish(); else on.use(true); }, eat() { if (['free', 'atk', 'dodge'].includes(H.st) && !G.calm) eat(); }, slot(n) { cycleSlot(n); }, weapon(w) { if (H.st !== 'atk' || H.t > .2) weapon(w ?? 0); }, mount() { if (S.hare) mount(!H.mount); },
     pause(b) { G.paused = b; if (b) { inp.atk = false; inp.keys.clear(); inp.stick.x = inp.stick.z = 0; } }, sound(b) { S.sound = b; audio.setSound(b); save(); }, music(b) { S.music = b; audio.setMusic(b); save(); }, again() { try { localStorage.removeItem(KEY); } catch { /* nothing saved */ } G.noSave = true; location.reload(); },
-    get state() { return S; }, get fishing() { return F.on; }, map() { return { canvas: world.minimap, hero: H.p, dir: [H.dx, H.dz], goal: (q => q && AT[q.at]())(story()), beacons: spots.beacons.map((b, i) => ({ ...b, on: S.beacons[i] })), dock: spots.dock, fire: spots.campfire, chests: opened.map(i => spots.chests[i]), name: east ? 'The east' : 'The valley' }; },
+    get state() { return S; }, get fishing() { return F.on; }, map() { return { canvas: world.minimap, hero: H.p, dir: [H.dx, H.dz], goal: (q => q && AT[q.at]())(story()), beacons: spots.beacons.map((b, i) => ({ ...b, on: burns(i) })), dock: spots.dock, fire: spots.campfire, chests: opened.map(i => spots.chests[i]), name: east ? 'The east' : 'The valley' }; },
   };
   const MOVE = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
   G.key = (c, d) => { if (d) audio.unlock(); if (ui.key(c, d)) return; if (d && inp.keys.has(c)) return; if (d) { inp.keys.add(c); if (!G.started) on.start(); } else inp.keys.delete(c); if (G.paused) return;
@@ -278,7 +290,7 @@ export function createGame(X) {
     const p = pad(); inp.mx = inp.stick.x + (p ? p.x : 0); inp.mz = inp.stick.z + (p ? p.z : 0); for (const k of inp.keys) if (MOVE[k]) { inp.mx += MOVE[k][0]; inp.mz += MOVE[k][1]; } if (inp.atk) inp.atkT += real; if (!S.f.moved && G.started && Math.hypot(inp.mx, inp.mz) > .3) S.f.moved = 1;
     let dt = real; if (stop > 0) { stop -= real; dt = 0; } else if (slowT > 0) { slowT -= real; dt *= slowK; } G.T += dt;
     if (!G.paused && dt > 0) {
-      const n = Math.max(1, Math.ceil(dt / .0168)), h = dt / n; for (let i = 0; i < n; i++) { step(h); G.fight = foes.update(h); boss.update(h); }
+      const n = Math.max(1, Math.ceil(dt / .0168)), h = dt / n; for (let i = 0; i < n; i++) { step(h); G.fight = foes.update(h); warden.update(h); for (const g of guards) g.update(h, east); }
       if (!east && !S.won && !boss.on && S.beacons[1] && H.st !== 'dead' && Math.hypot(H.p.x - spots.bossCentre.x, H.p.z - spots.bossCentre.z) < 13.5 && H.p.z < spots.bossGate.z - 2.5) startBoss(false);
       for (let i = later.length; i--;) if ((later[i].t -= dt) <= 0) { const l = later.splice(i, 1)[0]; l.fn(); }
       updateHare(dt); updateCross(dt); updatePicks(dt); tells.update(dt); if ((saveT += dt) > 8) { saveT = 0; if (!G.noSave && G.started && !G.fight) save(); }
@@ -287,7 +299,7 @@ export function createGame(X) {
     const hp = project(V.set(H.p.x, H.p.y + 1, H.p.z)); post.setFocus(clamp(1 - hp.y / G.size.h, .1, .9)); audio.music({ mood: S.time, area: areaId, fight: G.fight ? 1 : 0, boss: boss.on && boss.st !== 'die' ? boss.phase : 0, quiet: H.st === 'dead' });
   }
   function init() {
-    const rest0 = S.rest; enter(''); opened.forEach(i => world.openChest(i, true)); S.east.forEach(i => lands.of('east').openChest(i, true)); enter('east'); if (!first) enter(''); S.rest = rest0; const p = S.pos || [spots.spawn.x, spots.spawn.z]; place(p[0], p[1]); hero.setWeapon(S.weapon); { const w = lands.of(''); S.beacons.forEach((b, i) => b && w.lightBeacon(i, true)); w.setTime(S.time, true); w.setGate(S.beacons[1], true); if (S.spear) w.takeSpear?.(true); } audio.setSound(S.sound); audio.setMusic(S.music); ui.title(true, !!S.f.hobb);
+    const rest0 = S.rest; enter(''); opened.forEach(i => world.openChest(i, true)); S.east.forEach(i => lands.of('east').openChest(i, true)); S.flames.forEach(i => lands.of('east').lightBeacon(i, true)); enter('east'); if (!first) enter(''); S.rest = rest0; const p = S.pos || [spots.spawn.x, spots.spawn.z]; place(p[0], p[1]); hero.setWeapon(S.weapon); { const w = lands.of(''); S.beacons.forEach((b, i) => b && w.lightBeacon(i, true)); w.setTime(S.time, true); w.setGate(S.beacons[1], true); if (S.spear) w.takeSpear?.(true); } audio.setSound(S.sound); audio.setMusic(S.music); ui.title(true, !!S.f.hobb);
     { const h = lands.of('').spots.hobb; hobb.group.position.set(h.x, lands.of('').heightAt(h.x, h.z), h.z); hobb.setAnim('idle', { loop: true }); hobb.face(0, 1); } moveCamera(1);
   }
   const hobb = sprites.make('hobb'); extras[''].push(hobb.group); let spearPick = null; if (!world.takeSpear && spots.spear) { spearPick = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex('spear'), alphaTest: .4 })); spearPick.scale.setScalar(1.3); spearPick.position.copy(at(spots.spear, 1)); spearPick.visible = !S.spear; scene.add(spearPick); }

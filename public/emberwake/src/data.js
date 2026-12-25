@@ -75,6 +75,9 @@ export const STORY = [
   { id: 'gate', text: 'Enter the Kiln Court', at: 'gate', done: s => s.f.court },
   { id: 'boss', text: 'Break the Cinder Warden', at: 'boss', done: s => s.won },
   { id: 'lamp3', text: 'Light the last beacon', at: 'beacon2', done: s => s.beacons[2] },
+  { id: 'east', text: 'Talk to Hobb by the water', at: 'hobb', done: s => s.f.east },
+  { id: 'flames', text: 'Go east and light the four flames', n: 4, count: s => (s.flames || []).length, at: 'gorge', done: s => (s.flames || []).length >= 4 },
+  { id: 'smoke', text: 'Tell Hobb about the four flames', at: 'hobb', done: s => s.f.smoke },
 ];
 export const TALK = {
   hobb: ['You are the lamplighter? Good. The whole valley went dark in one night.', 'Three beacons need lighting. Start with ours, but nobody wakes a beacon hungry.', 'Imps came with the dark. When the ground glows amber you can parry. When it glows red, step aside.'],
@@ -87,5 +90,8 @@ export const TALK = {
   gate: ['The Warden sits in the Kiln Court. It took the light because it was cold.'],
   boss: ['When it raises both arms, do not be there.'],
   lamp3: ['Is it done? Then light the last one!'],
+  east: ['You did it. Listen, frogs again!', 'But the east is still black. Four flames stood there: by the water, in the forest, in the bell yard and at the old tower.', 'Two of them have something big sleeping next to them. Go through the gorge and light all four.'],
+  flames: ['Through the gorge, right side of the lake. By the water, in the forest, in the bell yard, at the tower.', 'The hill in the forest is not a hill. Take soup.'],
+  smoke: ['All four? I saw it from here. The whole sky went gold.', 'And look up there, over the ruins. Smoke, on the hills. Somebody lit a fire back.', 'Nobody has lived in those hills since I was a boy.'],
   end: ['Listen. Frogs again. You did that.'],
 };
