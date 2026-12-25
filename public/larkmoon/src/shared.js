@@ -80,6 +80,8 @@ function gridHeight(d, x, z) {
 // line: world points { x, z, y, half (width to each side), s (metres from the start) }; rocks: what the camera must not enter up there
 export const CLIMB = { on: false, line: null, rocks: [], posts: [], len: 0, uS: { value: 0 }, uOn: { value: 0 } }; // uS, uOn: where the hero is on it, for the light under his feet
 export function setClimb(pts, rocks, posts = []) { let s = 0; CLIMB.line = pts.map(([x, z, y, half], i) => { if (i) s += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]); return { x, z, y, half, s }; }); CLIMB.len = s; CLIMB.rocks = rocks; CLIMB.posts = posts; }
+/** the great hall of the castle, see inside.js: on while the hero is in it; x and z are its middle */
+export const IN = { on: false, x: 600, z: -520, h: null, confine: null, rock: null };
 const CP = { d: 0, x: 0, z: 0, y: 0, half: 0, s: 0, tx: 0, tz: 0, before: false };
 /** the nearest place on the steps; before: it lies in front of the first one */
 export function climbAt(x, z) {
@@ -87,7 +89,7 @@ export function climbAt(x, z) {
     const a = l[i], b = l[i + 1], dx = b.x - a.x, dz = b.z - a.z, q = ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), t = clamp(q), px = a.x + dx * t, pz = a.z + dz * t, d = Math.hypot(x - px, z - pz); if (d >= CP.d) continue;
     const n = Math.hypot(dx, dz); CP.d = d; CP.x = px; CP.z = pz; CP.y = lerp(a.y, b.y, t); CP.half = lerp(a.half, b.half, t); CP.s = lerp(a.s, b.s, t); CP.tx = dx / n; CP.tz = dz / n; CP.before = !i && q < 0; } return CP;
 }
-export function heightAt(x, z) { x += OX; z += OZ; if (CLIMB.on) { const p = climbAt(x, z); if (p.d < p.half + 1.2) return p.y; } const d = LANDS[landAt(z)]; return d.grid ? gridHeight(d, x, z) : rawHeight(x, z); }
+export function heightAt(x, z) { if (IN.on) return IN.h(x, z); x += OX; z += OZ; if (CLIMB.on) { const p = climbAt(x, z); if (p.d < p.half + 1.2) return p.y; } const d = LANDS[landAt(z)]; return d.grid ? gridHeight(d, x, z) : rawHeight(x, z); }
 export function walkable(x, z) { const l = LANDS[landAt(z + OZ)].low; return l === undefined || heightAt(x, z) > l; }
 /** the edge of the world: three round lands and the passes between them. Gives back the nearest place inside, in world coordinates */
 const EDGE = { x: 0, z: 0 };

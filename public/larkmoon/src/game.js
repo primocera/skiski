@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { LAYOUT, REGION, LANDS, BORDER, W, landAt, landDist, landMix, setRegion, insideWorld, CLIMB, climbAt, MOBILE, MORE_LANDS, QUALITY, U, env, applyClock, walkable, heightAt, clamp, lerp, smooth, damp, dist2d, angleDelta } from './shared.js';
+import { createInside } from './inside.js';
+import { IN, LAYOUT, REGION, LANDS, BORDER, W, landAt, landDist, landMix, setRegion, insideWorld, CLIMB, climbAt, MOBILE, MORE_LANDS, QUALITY, U, env, applyClock, walkable, heightAt, clamp, lerp, smooth, damp, dist2d, angleDelta } from './shared.js';
 import { SKILLS, ITEMS, POTIONS, FOES, REGION_CAMPS, QUESTS, ROWAN, ROWAN_WAIT, MATS, UPGRADES, LOW, CHARMS } from './data.js';
 import { REGION_INFO, Q, settleSave } from './quests.js';
 import { createBrains } from './foes.js';
@@ -31,7 +32,7 @@ const ZONES = {
 export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   const R = fx.R;
   // ---------- state ----------
-  const fresh = () => ({ level: 1, xp: 0, points: 0, str: 0, vit: 0, spi: 0, agi: 0, coins: 0, hpPots: 3, mpPots: 3, items: ['dawnsteel'], weapon: 'dawnsteel', twin: false, stage: 0, count: 0, turnin: false, won: false, region: 'meadow', mats: {}, charms: [], charm: null, up: {}, gifts: [], side: {}, chests: [], tablets: [], kills: {}, track: 'main', qd: {} });
+  const fresh = () => ({ level: 1, xp: 0, points: 0, str: 0, vit: 0, spi: 0, agi: 0, coins: 0, hpPots: 3, mpPots: 3, items: ['dawnsteel'], weapon: 'dawnsteel', twin: false, stage: 0, count: 0, turnin: false, won: false, region: 'meadow', mats: {}, charms: [], charm: null, up: {}, gifts: [], side: {}, chests: [], tablets: [], kills: {}, track: 'main', qd: {}, hall: 0 }); // hall: saved inside the castle
   let S = fresh();
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.level) { settleSave(s); S = { ...S, ...s }; if (s.quest && Q[s.quest] !== undefined) S.stage = Q[s.quest]; } } catch {}
   const cfg = { sound: true, music: true, shake: true, quality: 'auto', cycle: true };
@@ -146,7 +147,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
     return true;
   }
   function respawn() {
-    ui.death(false); H.dead = false; hero.dead = false; H.hp = D.maxHp; H.mp = D.maxMp; H.inv = 2; CLIMB.on = false; pos.set(LAYOUT.spawn.x, heightAt(LAYOUT.spawn.x, LAYOUT.spawn.z), LAYOUT.spawn.z); H.vel.set(0, 0, 0); cam.yaw = 0; H.yaw = Math.PI; hero.play('revive', 1);
+    ui.death(false); if (IN.on) inside.out(); H.dead = false; hero.dead = false; H.hp = D.maxHp; H.mp = D.maxMp; H.inv = 2; CLIMB.on = false; pos.set(LAYOUT.spawn.x, heightAt(LAYOUT.spawn.x, LAYOUT.spawn.z), LAYOUT.spawn.z); H.vel.set(0, 0, 0); cam.yaw = 0; H.yaw = Math.PI; hero.play('revive', 1);
     fx.beam(pos, 1.6, 9, '#8ff3ff', 1.6); endBoss(); foes.forEach(e => { e.aggro = false; e.state = 'idle'; e.fl = null; e.air = 0; });
   }
   function gainXp(n) {
@@ -327,6 +328,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   // ---------- quests, talking, shop ----------
   const OLD = { x: 0, z: 0, title: '', text: '', progress: [] };
   function goal() { // compass, map and quest box all read this one answer
+    if (IN.on) return inside.goal();
     if (S.stage >= 5) return story.view(); const L = W('meadow'), q = QUESTS[S.stage], p = S.turnin ? L.rowan : L[q.at]; OLD.x = p.x; OLD.z = p.z; OLD.title = q.title; OLD.text = S.turnin ? 'Return to Rowan' : q.text; OLD.progress = S.turnin ? [{ label: 'Done', n: q.of, of: q.of }] : q.of ? [{ label: q.label, n: S.count, of: q.of }] : []; return story.lead(OLD);
   }
   function refreshQuest() { const g = goal(); ui.setQuest({ title: g.title, text: g.text, progress: g.progress }); }
@@ -351,6 +353,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   async function interact() { if (!started || talking || H.dead || !hot) return; const r = hot.act(); if (r && r.then) { talking = true; inp.held = false; H.vel.set(0, 0, 0); promptOn = null; ui.setPrompt(null); await r; talking = false; } }
   let hot = null, promptOn = null, appleT = 0;
   function findHot() {
+    if (IN.on) return inside.hot();
     for (const n of npcs) if (dist2d(pos.x, pos.z, n.group.position.x, n.group.position.z) < 3.2) return { text: 'Talk to ' + n.name, act: () => { talk(n); } };
     for (const n of story.npcs) if (dist2d(pos.x, pos.z, n.group.position.x, n.group.position.z) < 3 && !(n.id === 'pip' && S.stage === Q.escort && !S.turnin)) return { text: 'Talk to ' + n.name, act: () => { talk(n); } };
     const sp = story.hot(); if (sp) return sp;
@@ -395,13 +398,14 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
     tmp.x = x; tmp.z = z; return tmp;
   }
   /** how far one gets on a straight line before water, a cliff or a closed door */
-  function reachable(x0, z0, x, z) { if (CLIMB.on) { const p = climbAt(x, z), k = Math.min(1, (p.half - 0.5) / (p.d || 1)); return { x: p.x + (x - p.x) * k, z: p.z + (z - p.z) * k }; } const d = dist2d(x0, z0, x, z), n = Math.max(1, Math.ceil(d / 0.6)), free = can(x0, z0); let k = free ? 0 : 1; if (free) for (let i = 1; i <= n; i++) { if (!can(x0 + (x - x0) * i / n, z0 + (z - z0) * i / n)) break; k = i / n; } const bx = x0 + (x - x0) * k, bz = z0 + (z - z0) * k, c = confine(bx, bz, 0.5, bx, bz); return { x: c.x, z: c.z }; }
+  function reachable(x0, z0, x, z) { if (IN.on) { const c = IN.confine(x, z, tmp); return { x: c.x, z: c.z }; } if (CLIMB.on) { const p = climbAt(x, z), k = Math.min(1, (p.half - 0.5) / (p.d || 1)); return { x: p.x + (x - p.x) * k, z: p.z + (z - p.z) * k }; } const d = dist2d(x0, z0, x, z), n = Math.max(1, Math.ceil(d / 0.6)), free = can(x0, z0); let k = free ? 0 : 1; if (free) for (let i = 1; i <= n; i++) { if (!can(x0 + (x - x0) * i / n, z0 + (z - z0) * i / n)) break; k = i / n; } const bx = x0 + (x - x0) * k, bz = z0 + (z - z0) * k, c = confine(bx, bz, 0.5, bx, bz); return { x: c.x, z: c.z }; }
   /** the nearest free ground around a point */
   function settle(x, z) { for (let r = 0; r < 9; r += 0.6) for (let a = 0; a < 6.28; a += 0.5) { const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (!walkable(px, pz)) continue; let ok = true; for (const c of world.colliders) if (dist2d(px, pz, c.x, c.z) < c.r + 0.7) { ok = false; break; } if (ok) return { x: px, z: pz }; } return { x, z }; }
   // ---------- the path of moonlight up to the castle ----------
   let stepsHint = 0;
   /** the hero's next place. Up there nothing can push him over the edge; low down he may simply step off */
   function tread(x, z) {
+    if (IN.on) return IN.confine(x, z, tmp);
     if (REGION.id !== 'hang') return confine(x, z);
     if (CLIMB.on) {
       let p = climbAt(x, z); const m = p.half - 0.35; if (p.before || (p.d > m && p.s < 9 && climbLow(x, z, p.y))) { CLIMB.on = false; return confine(x, z); }
@@ -474,41 +478,43 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
     if (!started) { const a = time * 0.09 + 0.5; cl.set(pos.x, pos.y + 1.7, pos.z); cp.set(pos.x + Math.sin(a) * 8.5, 0, pos.z + Math.cos(a) * 8.5); cp.y = Math.max(pos.y + 2.4, heightAt(cp.x, cp.z) + 1.4); camera.position.copy(cp); camera.lookAt(cl); cam.look.copy(cl); return; }
     if (CLIMB.on) { if (inp.mag > 0.1 && cam.idle > 0.7) { const p = climbAt(pos.x, pos.z); if (p.s > CLIMB.len - 13) { const d = LAYOUT.door, dx = d.x - pos.x, dz = d.z - 2 - pos.z, l = Math.hypot(dx, dz) || 1; p.tx = dx / l; p.tz = dz / l; } const ahead = Math.sin(cam.yaw) * p.tx + Math.cos(cam.yaw) * p.tz < 0 ? 1 : -1; cam.yaw += angleDelta(cam.yaw, Math.atan2(-p.tx * ahead, -p.tz * ahead)) * (1 - Math.exp(-2.2 * raw)); } } // up there the view follows the path, and at the top it turns to the door
     else if (inp.mag > 0.1 && cam.idle > 0.7 && MOBILE) cam.yaw -= clamp(inp.x, -1, 1) * raw * 0.9; // phones: the view leans into the turn
-    { cam.high = damp(cam.high || 0, CLIMB.on ? 0.2 : 0, 2.5, raw); const b = lean(pos.z) + cam.high; cam.pitch += b - cam.base; cam.base = b; }
+    { cam.high = damp(cam.high || 0, CLIMB.on ? 0.2 : 0, 2.5, raw); const b = IN.on ? 0.12 : lean(pos.z) + cam.high; cam.pitch += b - cam.base; cam.base = b; }
     let yaw = cam.yaw, pitch = cam.pitch, dist = cam.dist * (port ? 1.18 : 1) + (boss ? (boss.big === 2 ? 2.8 : 1.6) : 0) + U.uEclipse.value * 4;
     const lx = pos.x + H.vel.x * 0.12, lz = pos.z + H.vel.z * 0.12; cam.look.x = damp(cam.look.x, lx, 11, raw); cam.look.z = damp(cam.look.z, lz, 11, raw); cam.look.y = damp(cam.look.y, pos.y + (port ? 1.2 : 1.7), 9, raw);
     cam.d = damp(cam.d, dist, 3.5, raw); cl.copy(cam.look);
     if (cine && boss) { cine.t += raw; const k = smooth(0, 0.6, cine.t) * (1 - smooth(cine.d - 0.7, cine.d, cine.t)); cl.lerp(sp.set(boss.p.x, boss.p.y + Math.min(4, boss.body.height * 0.55), boss.p.z), k * 0.85); pitch = lerp(pitch, 0.12, k); if (cine.t > cine.d) cine = null; }
-    cp.set(cl.x + Math.sin(yaw) * Math.cos(pitch) * cam.d, cl.y + Math.sin(pitch) * cam.d, cl.z + Math.cos(yaw) * Math.cos(pitch) * cam.d); if (REGION.cliff || CLIMB.on) { // cliffs, and the towers beside the steps: come closer instead of looking at rock
-      let k = 1; for (let i = 2; i <= 14; i++) { const t = i / 14; if (CLIMB.on ? inRock(cl.x + (cp.x - cl.x) * t, cl.y + (cp.y - cl.y) * t, cl.z + (cp.z - cl.z) * t) : heightAt(cl.x + (cp.x - cl.x) * t, cl.z + (cp.z - cl.z) * t) + 0.55 > cl.y + (cp.y - cl.y) * t) { k = Math.max(0.26, (i - 1.5) / 14); break; } }
+    cp.set(cl.x + Math.sin(yaw) * Math.cos(pitch) * cam.d, cl.y + Math.sin(pitch) * cam.d, cl.z + Math.cos(yaw) * Math.cos(pitch) * cam.d); if (REGION.cliff || CLIMB.on || IN.on) { // cliffs, and the towers beside the steps: come closer instead of looking at rock
+      let k = 1; for (let i = 2; i <= 14; i++) { const t = i / 14; if (IN.on ? IN.rock(cl.x + (cp.x - cl.x) * t, cl.z + (cp.z - cl.z) * t) : CLIMB.on ? inRock(cl.x + (cp.x - cl.x) * t, cl.y + (cp.y - cl.y) * t, cl.z + (cp.z - cl.z) * t) : heightAt(cl.x + (cp.x - cl.x) * t, cl.z + (cp.z - cl.z) * t) + 0.55 > cl.y + (cp.y - cl.y) * t) { k = Math.max(0.26, (i - 1.5) / 14); break; } }
       cam.k = damp(cam.k, k, k < cam.k ? 14 : 2.2, raw); if (cam.k < 0.995) { cp.lerpVectors(cl, cp, cam.k); cp.y += (1 - cam.k) * 1.5; }
     } else cam.k = 1;
     cp.y = Math.max(cp.y, heightAt(cp.x, cp.z) + 0.7);
     if (blend < 1) { blend = Math.min(1, blend + raw / 1.5); const k = 1 - Math.pow(1 - blend, 3); camera.position.lerpVectors(from, cp, k); } else camera.position.copy(cp);
+    if (IN.on) { IN.eye(camera.position); cl.y += cam.d * cam.k * 0.2; if (cam.show > 0) { cam.show -= raw / 3.4; const k = 1 - smooth(0, 1, clamp(cam.show * 1.25)); hallEye.set(IN.x + 1.6, 4.4, IN.z + 26.5); hallAt.set(IN.x - 0.2, 13.4, IN.z - 19); camera.position.lerpVectors(hallEye, camera.position, k); cl.lerpVectors(hallAt, cl, k); } } // in the hall the eye looks up a little; on arrival it first takes in the whole room
     camera.lookAt(cl); const s = trauma * trauma, t = time * 38; camera.position.x += Math.sin(t * 1.1) * s * 0.35; camera.position.y += Math.sin(t * 1.7 + 2) * s * 0.3; camera.rotation.z += Math.sin(t * 1.3 + 4) * s * 0.03;
-    const fov = (port ? 62 : 50) + (H.dashT > 0 ? 6 : 0) + kick * 3; cam.fov = damp(cam.fov, fov, 9, raw); if (Math.abs(camera.fov - cam.fov) > 0.01) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
+    const fov = (port ? 62 : 50) + (IN.on ? 4 : 0) + (H.dashT > 0 ? 6 : 0) + kick * 3; cam.fov = damp(cam.fov, fov, 9, raw); if (Math.abs(camera.fov - cam.fov) > 0.01) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
   }
-  let blend = 1; const from = V();
+  let blend = 1; const from = V(), hallEye = V(), hallAt = V();
   const look = (dx, dy) => { const k = MOBILE ? 0.0062 : 0.0042; cam.yaw -= dx * k; cam.pitch = clamp(cam.pitch + dy * k * 0.8, -0.05, 1.15); cam.idle = -1.2; };
 
   // ---------- time ----------
   function skipTime() { if (!started || skipTo !== null) return; skipTo = env.clock > 0.28 && env.clock < 0.7 ? 0.95 : 0.4; audio.sfx('skip'); }
+  const nightIn = () => { U.uNight.value = 0.85; U.uDusk.value = 0; }; // in the hall it is always the same night
   function updateClock(dt, raw) {
     if (skipTo !== null) { const d = ((skipTo - env.clock) % 1 + 1) % 1; const st = raw * 0.24; if (d <= st || d > 0.999) { env.clock = skipTo; skipTo = null; } else env.clock += st; }
     else if (cfg.cycle && started && !boss) env.clock += dt / 420;
-    eclipseT -= dt; U.uEclipse.value = damp(U.uEclipse.value, eclipseT > 0 ? 1 : 0, eclipseT > 0 ? 7 : 2.2, dt); if (U.uEclipse.value < 0.002) U.uEclipse.value = 0; applyClock();
+    eclipseT -= dt; U.uEclipse.value = damp(U.uEclipse.value, eclipseT > 0 ? 1 : 0, eclipseT > 0 ? 7 : 2.2, dt); if (U.uEclipse.value < 0.002) U.uEclipse.value = 0; applyClock(); if (IN.on) nightIn();
   }
 
   let zone = '';
-  function blips() { const b = []; for (const e of foes) if (!e.dead && dist2d(e.p.x, e.p.z, pos.x, pos.z) < 60) b.push({ x: e.p.x, z: e.p.z, kind: e.at ? 'boss' : 'enemy' }); for (const n of npcs) b.push({ x: n.group.position.x, z: n.group.position.z, kind: 'npc' }); for (const n of story.npcs) b.push({ x: n.group.position.x, z: n.group.position.z, kind: 'npc' }); for (const g of story.signs) b.push({ x: g.x, z: g.z, kind: 'gate' }); story.blips(b); for (const p of petals) if (p.g.visible) b.push({ x: p.x, z: p.z, kind: 'loot' }); const g = goal(); b.push({ x: g.x, z: g.z, kind: 'quest' }); return b; }
+  function blips() { const b = []; if (IN.on) { const g = goal(); return [{ x: g.x, z: g.z, kind: 'quest' }]; } for (const e of foes) if (!e.dead && dist2d(e.p.x, e.p.z, pos.x, pos.z) < 60) b.push({ x: e.p.x, z: e.p.z, kind: e.at ? 'boss' : 'enemy' }); for (const n of npcs) b.push({ x: n.group.position.x, z: n.group.position.z, kind: 'npc' }); for (const n of story.npcs) b.push({ x: n.group.position.x, z: n.group.position.z, kind: 'npc' }); for (const g of story.signs) b.push({ x: g.x, z: g.z, kind: 'gate' }); story.blips(b); for (const p of petals) if (p.g.visible) b.push({ x: p.x, z: p.z, kind: 'loot' }); const g = goal(); b.push({ x: g.x, z: g.z, kind: 'quest' }); return b; }
   let slowTick = 0, bl = [], maps = [];
   function updateUi(raw) {
     ui.setHero({ name: TITLE, level: S.level, hp: Math.round(H.hp), maxHp: D.maxHp, mp: Math.floor(H.mp), maxMp: D.maxMp, xp: S.xp, xpNext: D.xpNext, points: S.points, coins: S.coins, hpPots: S.hpPots, mpPots: S.mpPots, twin: S.twin });
     for (const s of SKILLS) if (ready(s)) ui.skillState(s.id, { cdLeft: cds[s.id], cdMax: s.cd, locked: S.level < s.lv, usable: H.mp >= s.mp });
-    if ((slowTick -= raw) < 0) { slowTick = 0.12; bl = blips(); maps = world.maps(); refreshQuest(); const me = REGION_INFO[REGION.id]; let z = REGION.id === 'meadow' && Math.hypot(pos.x, pos.z - 12) <= 38 ? ['Larkmoon Village', 'Safe'] : [me.name, me.lv]; for (const [k, n, l] of ZONES[REGION.id]) if (dist2d(pos.x, pos.z, LAYOUT[k].x, LAYOUT[k].z) < (LAYOUT[k].r || 12) + 4) { z = [n, l]; break; } if (z[0] !== zone) { zone = z[0]; ui.setZone(z[0], z[1]); } const h = talking || H.dead || ui.panelOpen ? null : findHot(); const pt = h ? h.text : null; if (pt !== promptOn) { promptOn = pt; ui.setPrompt(pt); } hot = h; }
+    if ((slowTick -= raw) < 0) { slowTick = 0.12; bl = blips(); maps = IN.on ? [] : world.maps(); refreshQuest(); const me = REGION_INFO[REGION.id]; let z = REGION.id === 'meadow' && Math.hypot(pos.x, pos.z - 12) <= 38 ? ['Larkmoon Village', 'Safe'] : [me.name, me.lv]; for (const [k, n, l] of ZONES[REGION.id]) if (dist2d(pos.x, pos.z, LAYOUT[k].x, LAYOUT[k].z) < (LAYOUT[k].r || 12) + 4) { z = [n, l]; break; } if (IN.on) z = ['The Great Hall', 'Quiet']; if (z[0] !== zone) { zone = z[0]; ui.setZone(z[0], z[1]); } const h = talking || H.dead || ui.panelOpen ? null : findHot(); const pt = h ? h.text : null; if (pt !== promptOn) { promptOn = pt; ui.setPrompt(pt); } hot = h; }
     ui.minimap(maps, { x: pos.x, z: pos.z, yaw: cam.yaw + Math.PI, heroYaw: H.yaw, blips: bl, night: U.uNight.value });
     for (const n of npcs) tagNpc(n); for (const n of story.npcs) tagNpc(n); for (const g of story.signs) tagSign(g);
-    const g = goal(), gd = dist2d(g.x, g.z, pos.x, pos.z), lens = boss && dark > 0; fx.beacon.visible = lens ? gd > 2.6 : gd > 13 && !boss; if (fx.beacon.visible) fx.beacon.position.set(g.x, heightAt(g.x, g.z), g.z);
+    const g = goal(), gd = dist2d(g.x, g.z, pos.x, pos.z), lens = boss && dark > 0; fx.beacon.visible = IN.on ? false : lens ? gd > 2.6 : gd > 13 && !boss; if (fx.beacon.visible) fx.beacon.position.set(g.x, heightAt(g.x, g.z), g.z);
   }
   /** a name that floats over a signpost, like the ones over people */
   function tagSign(g) { const d = dist2d(g.x, g.z, pos.x, pos.z), s = started && d < 30 && d > 3 && !talking && !boss && project(g.x, g.y, g.z); if (s && s.ok) ui.tag(g.id, { x: clamp(s.x, 110, size.w - 110), y: Math.max(s.y, size.w < 700 ? 205 : 60), visible: true, text: g.text, sub: g.sub, kind: 'npc' }); else ui.untag(g.id); }
@@ -525,17 +531,17 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
     upgrade: id => { const n = S.up[id] || 0, u = UPGRADES[n]; if (!u || S.coins < u.coins || common() < u.low) { audio.sfx('deny'); return; } S.coins -= u.coins; for (let c = u.low; c > 0; c--) { let b = LOW[0]; for (const k of LOW) if ((S.mats[k] || 0) > (S.mats[b] || 0)) b = k; S.mats[b]--; } S.up[id] = n + 1; audio.sfx('clack', { pitch: 0.6 }); audio.sfx('levelup', { pitch: 1.4 }); ui.toast(forged(id).name + ' is ready', 'loot'); save(); ui.openPanel('forge', data('forge')); },
     track: id => { S.track = id; audio.sfx('ui'); save(); refreshQuest(); ui.openPanel('journal', data('journal')); },
     setting: (k, v) => { if (k === 'reset') { try { localStorage.removeItem(KEY); } catch {} location.reload(); return; } cfg[k] = v; applyCfg(); save(); }, close() {},
-    start: () => { if (started) return; audio.unlock(); audio.sfx('open'); from.copy(camera.position); cam.yaw = 0; cam.look.set(pos.x, pos.y + 1.4, pos.z); started = true; blend = 0; ui.hideTitle(); refreshQuest(); ui.log('general', MOBILE ? 'Welcome to Larkmoon' : 'WASD to move, click to attack, Shift to dash'); if (!MOBILE) ui.log('general', 'T turns the sky from day to night'); },
+    start: () => { if (started) return; audio.unlock(); audio.sfx('open'); from.copy(camera.position); cam.yaw = 0; cam.look.set(pos.x, pos.y + 1.4, pos.z); started = true; blend = 0; ui.hideTitle(); refreshQuest(); ui.log('general', MOBILE ? 'Welcome to Larkmoon' : 'WASD to move, click to attack, Shift to dash'); if (!MOBILE) ui.log('general', 'T turns the sky from day to night'); if (S.hall && S.region === 'hang') { blend = 1; inside.enter(); } }, // saved in the hall, so back into the hall
   };
   function applyCfg() { audio.setSound(cfg.sound); audio.setMusic(cfg.music); game.onQuality?.(cfg.quality); }
 
-  function place(x, z, yaw = 0) { CLIMB.on = false; pos.set(x, heightAt(x, z), z); H.vel.set(0, 0, 0); H.yaw = Math.PI + yaw; cam.yaw = yaw; cam.pitch = cam.base = lean(z); setLand(); cam.look.set(pos.x, pos.y + 1.4, pos.z); U.uPlayer.value.copy(pos); hero.group.rotation.y = H.yaw; }
+  function place(x, z, yaw = 0) { if (IN.on) inside.out(); CLIMB.on = false; pos.set(x, heightAt(x, z), z); H.vel.set(0, 0, 0); H.yaw = Math.PI + yaw; cam.yaw = yaw; cam.pitch = cam.base = lean(z); setLand(); cam.look.set(pos.x, pos.y + 1.4, pos.z); U.uPlayer.value.copy(pos); hero.group.rotation.y = H.yaw; }
   const G = { goal, pos, H, D, fx, ui, audio, after, foes, scene, camera, world, pan, hurt, hostile, strikeZone, face, shake, spawn, removeFoe, step, reachable, settle, confine, gainMat, getItem, gainXp, save, refreshQuest, startBoss, get S() { return S; }, get boss() { return boss; }, get time() { return time; },
-    skipTo(t) { if (Math.abs(((t - env.clock) % 1 + 1.5) % 1 - 0.5) < 0.02) return; skipTo = t; audio.sfx('skip'); }, dim(k) { dark = k; }, refreshSkills() { ui.setSkills(SKILLS.filter(ready).map(skillView)); }, lenses: null, lensesLit: () => 0, rays() {}, place, endBoss, get dark() { return dark; }, cds };
-  const brains = createBrains(G), story = createStory(G);
+    skipTo(t) { if (Math.abs(((t - env.clock) % 1 + 1.5) % 1 - 0.5) < 0.02) return; skipTo = t; audio.sfx('skip'); }, dim(k) { dark = k; }, refreshSkills() { ui.setSkills(SKILLS.filter(ready).map(skillView)); }, lenses: null, lensesLit: () => 0, rays() {}, place, endBoss, get dark() { return dark; }, cds, cam, hero, shell, nightIn, goInside: () => inside.enter() };
+  const brains = createBrains(G), story = createStory(G), inside = createInside(G);
 
   const game = {
-    G, story, world, quests: QUESTS, get hot() { return hot; }, get boss() { return boss; }, on, cfg, hero, pos, H, cam, size, foes, data, inp, applyCfg, get S() { return S; }, D, get started() { return started; }, wakeBoss, gainXp, damage, can, setQuestStage(n) { S.stage = n; S.count = 0; S.turnin = false; S.qd = {}; refreshQuest(); },
+    G, story, inside, world, quests: QUESTS, get hot() { return hot; }, get boss() { return boss; }, on, cfg, hero, pos, H, cam, size, foes, data, inp, applyCfg, get S() { return S; }, D, get started() { return started; }, wakeBoss, gainXp, damage, can, setQuestStage(n) { S.stage = n; S.count = 0; S.turnin = false; S.qd = {}; refreshQuest(); },
     init() { G.refreshSkills(); refreshQuest(); applyClock(); applyCfg(); ui.showTitle(); },
     key(code, down) {
       if (!down) { inp.keys.delete(code); return; } if (inp.keys.has(code)) return; inp.keys.add(code); if (!started) { if (code === 'Enter' || code === 'Space') { inp.keys.delete(code); on.start(); } return; }
@@ -548,7 +554,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
       const ps = ui.panelOpen && !MOBILE ? 1 : 1; time += raw; if (slowT > 0) { slowT -= raw; if (slowT <= 0) slow = 1; } let dt = raw * slow * ps; if (stop > 0) { stop -= raw; dt *= 0.06; }
       U.uTime.value += dt; readInput(); updateClock(dt, raw);
       for (let i = timers.length - 1; i >= 0; i--) { const t = timers[i]; if ((t.t -= dt) <= 0) { timers.splice(i, 1); t.f(); } }
-      updateHero(dt); cross(); updateFoes(dt); brains.update(dt); updatePetals(dt); for (const n of npcs) n.update(dt, pos); story.update(dt); if (!QUALITY) thin(); for (const id in wild) { const w = wild[id], near = landDist(w.i, pos.z) < 60; w.group.visible = near; if (near) w.update(dt, pos, QUALITY ? undefined : seen); } post.grade.uDark.value = damp(post.grade.uDark.value, dark, 3, dt);
+      updateHero(dt); if (!IN.on) { cross(); updateFoes(dt); brains.update(dt); updatePetals(dt); for (const n of npcs) n.update(dt, pos); story.update(dt); if (!QUALITY) thin(); } if (!IN.on) for (const id in wild) { const w = wild[id], near = landDist(w.i, pos.z) < 60; w.group.visible = near; if (near) w.update(dt, pos, QUALITY ? undefined : seen); } post.grade.uDark.value = damp(post.grade.uDark.value, dark, 3, dt);
       fx.updateLoot(dt, pos, k => { if (k) audio.sfx('pickup', { vol: 0.25, pitch: R(1.3, 1.7) }); else { S.coins += S.charm === 'bell' ? 2 : 1; audio.sfx('coin', { vol: 0.5, pitch: R(0.95, 1.1) }); } });
       fx.update(dt); updateCamera(dt, raw); camera.updateMatrixWorld(); world.setRingLit(ring = damp(ring, boss && boss.big === 2 ? 1 : 0, 2, dt)); world.update(dt, pos, camera, started ? 4 : 10); if (started) updateUi(raw);
       audio.music({ night: U.uNight.value, combat: clamp(H.combat / 2), boss: boss ? 1 : 0, land: REGION.i });

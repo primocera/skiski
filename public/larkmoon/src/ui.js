@@ -181,6 +181,8 @@ export function createUI(root, handlers = {}) {
   // ---------- toasts, banner, flashes ----------
   const toasts = $('.toasts'), bans = $('.bans'), fl = $('.flash'), hurtEl = $('.hurt');
   function toast(text, kind = 'info') { const t = make('div', `toast ${kind}`, text); toasts.append(t); while (toasts.children.length > 3) toasts.firstChild.remove(); setTimeout(() => t.remove(), 2950); }
+  /** the picture goes black and comes back, under the buttons; resolves when it is there */
+  const shade = make('div', 'shade'); root.prepend(shade); const dark = b => new Promise(r => { shade.classList.toggle('on', b); setTimeout(r, 340); });
   function banner(title, sub = '') { const b = make('div', 'banner'); b.append(make('h2', '', title)); if (sub) b.append(make('p', '', sub)); bans.replaceChildren(b); setTimeout(() => b.remove(), 3000); }
   const flash = (color = '#fff', ms = 250) => { fl.style.background = color; fl.animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' }); };
   const hurt = (k = 1) => hurtEl.animate([{ opacity: clamp(0.35 + k * 0.65) }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
@@ -350,7 +352,7 @@ export function createUI(root, handlers = {}) {
   }
 
   return {
-    setHero, setSkills, skillState, setZone, setQuest, setPrompt, setBoss, toast, banner, log, tag, untag, damage, dialogue, closeDialogue,
+    dark, setHero, setSkills, skillState, setZone, setQuest, setPrompt, setBoss, toast, banner, log, tag, untag, damage, dialogue, closeDialogue,
     advanceDialogue: () => dlg?.next(false), openPanel, togglePanel, closePanel, minimap, showTitle, hideTitle, death, hurt, flash, mobile: touch,
     get panel() { return open; }, get dialogueOpen() { return !!dlg; }, get panelOpen() { return !!(open || dlg); },
   };

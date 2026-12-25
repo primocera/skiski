@@ -1,7 +1,7 @@
 // The world: three lands in a row, one coordinate system. Each land is built in short slices while the hero is still far away, shown
 // when it is complete, and given back when he is long gone. Everything the player does happens in world coordinates.
 import * as THREE from 'three';
-import { LAYOUT, REGION, LANDS, BORDER, QUALITY, bakeLands, inLand, asLand, landAt, landDist, regionOf, setRegion, smooth } from './shared.js';
+import { IN, LAYOUT, REGION, LANDS, BORDER, QUALITY, bakeLands, inLand, asLand, landAt, landDist, regionOf, setRegion, smooth } from './shared.js';
 import './regions/toad.js'; import { HC, farCastle, HAZE } from './regions/hang.js';
 import { canvas, Kit } from './world/util.js';
 import { createGround, createWater, createLake, paintGround, sample } from './world/ground.js';
@@ -93,7 +93,10 @@ export function createWorld(scene, renderer, camera, first) {
     async boot(z) { let t = performance.now(); for (const l of [...lands].sort((a, b) => landDist(a.i, z) - landDist(b.i, z))) if (landDist(l.i, z) < WANT) { for (const _ of build(l)) if (performance.now() - t > 40) { await breathe(); t = performance.now(); } } live = true; },
     /** people, creatures and quests move into the lands that were built before the game was there */
     settle(content) { world.content = content; for (const l of lands) if (l.state === 2) for (const _ of open(l)); },
+    exposure(v) { if (v !== undefined) renderer.toneMappingExposure = v; return renderer.toneMappingExposure; },
+    compile(o) { const old = renderer.getRenderTarget(); renderer.setRenderTarget(target); const p = renderer.compileAsync(o, camera, scene); renderer.setRenderTarget(old); return p; },
     update(dt, player, camera, budget = 4) {
+      if (IN.on) return; // nobody can see the lands from the hall
       if (camera.far < 900) { camera.far = 900; camera.updateProjectionMatrix(); }
       cool(); let next = null; for (const l of lands) { const d = landDist(l.i, player.z); if (d > KEEP && l.state) drop(l); else if (l.state < 2 && d < HURRY) { finish(l); } else if (!l.state && d < WANT && (!next || d < landDist(next.i, player.z))) next = l; }
       if (!job && next) job = { l: next, it: build(next) };
