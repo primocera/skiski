@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { heightAt, REGION, WORLD_R, QUALITY, U, env, mulberry, lerp, clamp, smooth, LAYOUT, dist2d } from '../shared.js';
+import { heightAt, REGION, WORLD_R, LANDS, landMix, landAt, QUALITY, U, env, mulberry, lerp } from '../shared.js';
 import { canvas, detailTexture, fbm, noise, lin } from './util.js';
 
 function cloudTexture() { // 360 degrees wide, horizon to 60 degrees up; puffs painted back to front
@@ -16,7 +16,7 @@ const BASE = {
   zen: key('#1169dc', '#4866b8', '#0c1640'), mid: key('#4a9fee', '#d88ab0', '#182a62'), haze: key('#a4dcf2', '#ffc088', '#2e5088'), fog: key('#7cc0c9', '#f2b494', '#1f3464'),
   sun: key('#ffe9bd', '#ffb46e', '#b4ccff'), hs: key('#b9d8ff', '#f0c4d0', '#8597e0'), hg: key('#b4c48c', '#c08a5c', '#54509a'), cl: key('#ffffff', '#ffb9a0', '#33488f'),
 };
-const K = { ...BASE };
+const K = {}; for (const k in BASE) K[k] = { d: new THREE.Color(), s: new THREE.Color(), n: new THREE.Color() }; // what the sky wears right now, melted together from the lands around
 const col = (out, k, dusk, night) => out.copy(k.d).lerp(k.s, dusk).lerp(k.n, night);
 export const MOON = new THREE.Vector3(-0.34, 0.36, -1).normalize();
 
@@ -81,26 +81,32 @@ export function createSky(scene, renderer) {
     }` })); mount.frustumCulled = false; scene.add(mount);
 
   // Fireflies at night, pollen by day
-  const N = QUALITY ? 4200 : 1900, fp = new Float32Array(N * 3), fs = new Float32Array(N * 4);
-  const scatter = () => { const r = mulberry(8); for (let i = 0; i < N; i++) { const a = r() * 6.283, d = (WORLD_R + 4) * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d; fp.set([x, Math.max(heightAt(x, z), REGION.water ?? -1.1) + 0.3 + r() * r() * 3.2, z], i * 3); const big = r(); fs.set([r(), big > 0.93 ? 2.3 : 0.6 + big * 0.8, r() < 0.42 ? 1 : 0, r()], i * 4); } }; scatter();
-  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3)); fg.setAttribute('aS', new THREE.BufferAttribute(fs, 4)); const uPx = { value: 700 };
-  const flies = new THREE.Points(fg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: U.uTime, uNight: U.uNight, uPx },
+  const N = QUALITY ? 4200 : 1900;
+  const uPx = { value: 700 }; let flyMat = null;
+  /** the lights of one land, in its own coordinates */
+  function* flies(root) { const fp = new Float32Array(N * 3), fs = new Float32Array(N * 4), r = mulberry(8); for (let i = 0; i < N; i++) { if (i % 300 === 299) yield; const a = r() * 6.283, d = (WORLD_R + 4) * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d; fp.set([x, Math.max(heightAt(x, z), REGION.water ?? -1.1) + 0.3 + r() * r() * 3.2, z], i * 3); const big = r(); fs.set([r(), big > 0.93 ? 2.3 : 0.6 + big * 0.8, r() < 0.42 ? 1 : 0, r()], i * 4); }
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3)); fg.setAttribute('aS', new THREE.BufferAttribute(fs, 4));
+  const pts = new THREE.Points(fg, flyMat ||= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: U.uTime, uNight: U.uNight, uPx },
     vertexShader: /* glsl */`attribute vec4 aS; uniform float uTime, uNight, uPx; varying vec3 vC; varying float vA;
     void main(){ vec3 p = position; float t = uTime * .5 + aS.x * 60.; p += vec3(sin(t * .7) * 1.2 + sin(t * 1.9) * .3, sin(t * 1.1 + aS.w * 9.) * .5, cos(t * .6 + 2.) * 1.2); vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
       float bl = .35 + .65 * pow(.5 + .5 * sin(uTime * (.8 + aS.w * 1.6) + aS.x * 40.), 1.5); vA = mix(.10 * step(aS.w, .5), bl, uNight) * smoothstep(75., 45., -mv.z) * smoothstep(.8, 2.5, -mv.z);
       vC = mix(vec3(1., .97, .8), mix(vec3(.25, .95, 1.), vec3(1., .78, .28), aS.z), uNight); gl_PointSize = min(uPx * mix(.05, .42, uNight) * aS.y / -mv.z + 1., 70.); }`,
     fragmentShader: `varying vec3 vC; varying float vA; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; float g = pow(1. - d, 2.6), k = smoothstep(.26, .08, d); gl_FragColor = vec4((vC * g * .75 + (vC * .6 + .6) * k * 1.6) * vA, 1.);\n#include <colorspace_fragment>\n}` }));
-  flies.frustumCulled = false; flies.renderOrder = 5; scene.add(flies);
+  fg.computeBoundingSphere(); pts.renderOrder = 5; pts.userData.lim = 74; root.add(pts); }
 
   const sun = new THREE.DirectionalLight('#fff', 3); sun.castShadow = true; const ext = QUALITY ? 34 : 26, sm = QUALITY ? 2048 : 1024;
   sun.shadow.mapSize.set(sm, sm); Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 1, far: 170 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; sun.shadow.radius = 3;
   const hemi = new THREE.HemisphereLight('#fff', '#888', 1); scene.add(sun, sun.target, hemi); scene.fog = new THREE.Fog('#9cf', 34, 300);
   const dir = new THREE.Vector3(), snap = 2 * ext / sm * 8, size = new THREE.Vector2();
-  const setRegion = () => {
-    const o = REGION.sky || {}; for (const k in BASE) K[k] = o[k] ? key(...o[k]) : BASE[k]; uAurora.value = o.aurora || 0; uPeak.value = o.peaks || 0; mount.scale.y = o.tall || 1;
-    scene.fog.near = o.fogNear || 34; scene.fog.far = o.fogFar || 300; scatter(); fg.attributes.position.needsUpdate = fg.attributes.aS.needsUpdate = true;
+  const looks = LANDS.map(d => { const o = d.sky || {}, l = { aurora: o.aurora || 0, peaks: o.peaks || 0, near: o.fogNear || 34, far: o.fogFar || 300 }; for (const k in BASE) l[k] = o[k] ? key(...o[k]) : BASE[k]; return l; }), mixed = [0, 0, 0]; let at = null;
+  /** light and haze follow the place, so nothing changes from one step to the next */
+  const blend = z => {
+    if (at === z) return; at = z; landMix(z, mixed); let a = 0, p = 0, near = 0, far = 0; for (const k in K) for (const t in K[k]) K[k][t].setRGB(0, 0, 0);
+    looks.forEach((l, i) => { const w = mixed[i]; if (!w) return; a += l.aurora * w; p += l.peaks * w; near += l.near * w; far += l.far * w; for (const k in K) for (const t in K[k]) { const c = K[k][t], q = l[k][t]; c.r += q.r * w; c.g += q.g * w; c.b += q.b * w; } });
+    uAurora.value = a; uPeak.value = p; scene.fog.near = near; scene.fog.far = far;
   };
-  return { ...u, sun, setRegion, update(player, camera) {
+  return { ...u, sun, flies, update(player, camera) {
+    blend(player.z);
     const n = U.uNight.value, ds = U.uDusk.value, a = (env.clock - 0.25) * 6.283185;
     u.uSun.value.set(Math.cos(a) * 0.85, Math.sin(a) * 0.95, -0.42).normalize();
     col(u.uZen.value, K.zen, ds * 0.8, n); col(u.uMid.value, K.mid, ds, n); col(u.uHaze.value, K.haze, ds, n); col(u.uCl.value, K.cl, ds, n); col(scene.fog.color, K.fog, ds, n);
@@ -112,6 +118,6 @@ export function createSky(scene, renderer) {
     // look a little ahead of the player, where the camera sees most of the shadow map
     camera.getWorldDirection(sun.target.position); const fx = sun.target.position.x, fz = sun.target.position.z, fl = Math.hypot(fx, fz) || 1, ah = ext * 0.45, ax = Math.round(fx / fl * ah / snap) * snap, az = Math.round(fz / fl * ah / snap) * snap;
     sun.target.position.set(px + ax, py, pz + az); sun.position.copy(sun.target.position).addScaledVector(dir, 80);
-    renderer.toneMappingExposure = lerp(1.12 + ds * 0.1, 1.3, n); renderer.getDrawingBufferSize(size); uPx.value = size.y; mount.position.set(player.x * 0.75, 0, player.z * 0.75);
+    renderer.toneMappingExposure = lerp(1.12 + ds * 0.1, 1.3, n); renderer.getDrawingBufferSize(size); uPx.value = size.y; mount.position.set(player.x * 0.75, 0, player.z * 0.93); // the hills stay far away on the whole walk
   } };
 }

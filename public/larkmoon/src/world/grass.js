@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { heightAt, normalAt, LAYOUT, REGION, WORLD_R, QUALITY, U, mulberry, clamp, smooth, dist2d } from '../shared.js';
+import { heightAt, normalAt, landAt, LAYOUT, REGION, WORLD_R, QUALITY, U, mulberry, clamp, smooth, dist2d } from '../shared.js';
 import { fbm, noise, NIGHT_GLSL, CLOUD_GLSL, baseUniforms } from './util.js';
 import { goldAt, sample } from './ground.js';
 
 const REACH = QUALITY ? 74 : 42;
-const THIN = QUALITY ? [12, 0.75, 0.26] : [6, 0.52, 0.16]; // from here to there (of REACH) the grass thins out, to this share
+const THIN = QUALITY ? [12, 0.75, 0.26] : [6, 0.46, 0.14]; // from here to there (of REACH) the grass thins out, to this share
 
 function tuftGeometry() {
   const r = mulberry(5), p = [], idx = [], blades = QUALITY ? 7 : 5;
@@ -75,23 +75,23 @@ function bladeMaterial(flower) {
       uniform float uTime, uWind, uNight; uniform vec3 uPlayer; varying vec3 vCol; varying float vTip; ${CLOUD_GLSL}`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(vec3(iCol.a * 2. - 1., 1.6, iRot.w));')
       .replace('#include <begin_vertex>', /* glsl */`
-      float dc = distance(iPos.xz, cameraPosition.xz);
+      vec3 wo = vec3(modelMatrix[3].x, 0., modelMatrix[3].z), ip = iPos.xyz + wo; float dc = distance(ip.xz, cameraPosition.xz);
       float thr = ${flower ? (QUALITY ? '1.' : 'mix(1., .45, smoothstep(16., 34., dc))') : `mix(1., ${THIN[2]}, smoothstep(${THIN[0]}., ${(REACH * THIN[1]).toFixed(1)}, dc))`} * (1. - smoothstep(${(REACH * 0.8).toFixed(1)}, ${REACH}., dc)) * 1.09;
-      float s = smoothstep(0., .09, thr - iPos.w) * smoothstep(1.6, 3.6, distance(iPos.xyz, cameraPosition));
+      float s = smoothstep(0., .09, thr - iPos.w) * smoothstep(1.6, 3.6, distance(ip, cameraPosition));
       vec3 q = position; q.xz *= ${flower ? '1.' : `1. + ${QUALITY ? '.9' : '1.3'} * smoothstep(${THIN[0]}., ${QUALITY ? '50.' : '34.'}, dc)`};
       vec3 transformed = vec3(q.x * iRot.x - q.z * iRot.y, q.y, q.x * iRot.y + q.z * iRot.x) * iRot.z * s;
       float hh = position.y * position.y;
-      float gust = sin(dot(iPos.xz, vec2(.17, .11)) - uTime * 1.5 + sin(iPos.z * .09 + uTime * .3) * 2.);
+      float gust = sin(dot(ip.xz, vec2(.17, .11)) - uTime * 1.5 + sin(ip.z * .09 + uTime * .3) * 2.);
       float flut = sin(uTime * 3.4 + iPos.x * 1.7 + iPos.z * 2.3);
       transformed.xz += vec2(.8, .55) * hh * iRot.z * uWind * (.10 + .17 * gust + .05 * flut);
-      vec2 away = iPos.xz - uPlayer.xz; float pl = length(away);
+      vec2 away = ip.xz - uPlayer.xz; float pl = length(away);
       float push = (1. - smoothstep(.25, 1.25, pl)) * position.y * iRot.z;
       transformed.xz += away / max(pl, .05) * push * .75; transformed.y *= 1. - push * .55;
       transformed += iPos.xyz;
       vTip = position.y;
       vec3 base = pow(iCol.rgb, vec3(2.2));
       ${flower ? 'vCol = aCol * (.8 + .35 * fract(iPos.w * 17.));' : 'vCol = base * mix(vec3(.42, .56, .52), vec3(1.42, 1.36, 1.02), position.y) * (.84 + .3 * fract(iPos.w * 37.)) * (1. + .16 * max(gust, 0.) * position.y);'}
-      vCol *= mix(cloudShade(iPos.xz, uTime), 1., uNight * .6);`);
+      vCol *= mix(cloudShade(ip.xz, uTime), 1., uNight * .6);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCol; varying float vTip;\n${NIGHT_GLSL}`)
       .replace('#include <color_fragment>', flower ? 'diffuseColor.rgb = nightTone(vCol, vec3(.4, .5, 1.1), .75);' : 'diffuseColor.rgb = nightTone(vCol, mix(vec3(.08, .22, .44), vec3(.17, .46, .74), vTip), .26);')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
@@ -100,12 +100,13 @@ function bladeMaterial(flower) {
   return mat;
 }
 
-function field(scene, geo, mat, items, always) {
+function* field(scene, geo, mat, items, always) {
   const CELL = QUALITY || always ? 20 : 14; // small squares fit the picture better, big ones need fewer draws
   const cells = new Map(), chunks = [];
   for (const it of items) { const k = Math.floor(it.x / CELL) + ',' + Math.floor(it.z / CELL); (cells.get(k) || cells.set(k, []).get(k)).push(it); }
-  const nv = new THREE.Vector3();
+  const nv = new THREE.Vector3(), ox = REGION.ox, oz = REGION.oz; let left = 1500; yield;
   for (const list of cells.values()) {
+    if ((left -= list.length) < 0) { left = 1500; yield; }
     list.sort((a, b) => a.w - b.w);
     const n = list.length, P = new Float32Array(n * 4), R = new Float32Array(n * 4), K = new Uint8Array(n * 4); let y0 = 1e9, y1 = -1e9;
     list.forEach((t, i) => {
@@ -117,27 +118,28 @@ function field(scene, geo, mat, items, always) {
     g.setAttribute('iPos', new THREE.InstancedBufferAttribute(P, 4)); g.setAttribute('iRot', new THREE.InstancedBufferAttribute(R, 4)); g.setAttribute('iCol', new THREE.InstancedBufferAttribute(K, 4, true));
     const cx = (Math.floor(list[0].x / CELL) + 0.5) * CELL, cz = (Math.floor(list[0].z / CELL) + 0.5) * CELL;
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, (y0 + y1) / 2 + 0.5, cz), CELL * 0.72 + (y1 - y0) / 2 + 0.8);
-    g.instanceCount = n; const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); chunks.push({ m, g, n, cx, cz });
+    g.instanceCount = n; const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.userData.grass = true; scene.add(m); chunks.push({ m, g, n, cx, cz });
   }
   return cam => {
-    for (const c of chunks) {
-      const dx = Math.max(0, Math.abs(cam.x - c.cx) - CELL / 2), dz = Math.max(0, Math.abs(cam.z - c.cz) - CELL / 2), d = Math.hypot(dx, dz);
+    const X = cam.x - ox, Z = cam.z - oz; for (const c of chunks) {
+      const dx = Math.max(0, Math.abs(X - c.cx) - CELL / 2), dz = Math.max(0, Math.abs(Z - c.cz) - CELL / 2), d = Math.hypot(dx, dz);
       c.m.visible = d < REACH; if (!c.m.visible || (always && QUALITY)) continue;
       const thr = (always ? 1 - 0.55 * smooth(16, 34, d) : 1 - (1 - THIN[2]) * smooth(THIN[0], REACH * THIN[1], d)) * (1 - smooth(REACH * 0.8, REACH, d)) * 1.09;
-      c.g.instanceCount = Math.min(c.n, Math.ceil(c.n * thr) + 1);
-      if (!QUALITY && !always) c.g.setDrawRange(0, d > 22 ? 27 : d > 12 ? 36 : 45); // phones: fewer blades per tuft further out
+      const n = Math.min(c.n, Math.ceil(c.n * thr)); c.g.instanceCount = n; c.m.visible = n > 2;
+      if (!QUALITY && !always) c.g.setDrawRange(0, d > 15 ? 27 : d > 8 ? 36 : 45); // phones: fewer blades per tuft further out
     }
   };
 }
 
-export function createGrass(scene, colliders) {
-  if (REGION.flora) return createFlora(scene, colliders);
+const mine = z => landAt(z + REGION.oz) === REGION.i;
+export function* createGrass(scene, colliders) {
+  if (REGION.flora) return yield* createFlora(scene, colliders);
   const r = mulberry(99), s = [0, 0, 0, 0], items = [], step = QUALITY ? 0.37 : 0.53, L = LAYOUT;
   const solid = colliders.filter(c => c.r > 1.2 && c !== colliders.pond);
   const blocked = (x, z) => { for (const c of solid) if (dist2d(x, z, c.x, c.z) < c.r - 0.2) return true; return dist2d(x, z, L.pond.x, L.pond.z) < L.pond.r - 0.4; };
-  for (let z = -WORLD_R - 8; z < WORLD_R + 8; z += step) for (let x = -WORLD_R - 8; x < WORLD_R + 8; x += step) {
+  let row = 0; for (let z = -WORLD_R - 8; z < WORLD_R + 8; z += step) { if (++row % 6 === 0) yield; for (let x = -WORLD_R - 8; x < WORLD_R + 8; x += step) {
     const X = x + (r() - 0.5) * step * 1.5, Z = z + (r() - 0.5) * step * 1.5, w = r(), a = r() * 6.283, k = r();
-    if (X * X + Z * Z > (WORLD_R + 7) ** 2) continue;
+    if (X * X + Z * Z > (WORLD_R + 7) ** 2 || !mine(Z)) continue;
     sample(X, Z, s); if (s[3] > 0.35 + k * 0.3) continue;
     const ad = dist2d(X, Z, L.arena.x, L.arena.z); if (ad < 15 && k > 0.12) continue;
     const clump = noise(X * 0.55, Z * 0.55); if (clump < 0.24 && k > 0.35) continue;
@@ -148,35 +150,35 @@ export function createGrass(scene, colliders) {
     if (gold > 0.25 && k < gold * 0.85) { const o = noise(X * 0.2, Z * 0.2); c[0] = 214; c[1] = 138 + o * 56; c[2] = 78; }
     else { const v = noise(X * 0.9 + 7, Z * 0.9), t = r(); if (t < 0.05) { c[0] = 206; c[1] = 178; c[2] = 96; } else if (v > 0.62) { c[0] *= 1.16; c[1] *= 1.08; } else if (v < 0.36) { c[0] *= 0.78; c[1] *= 0.92; c[2] *= 1.12; } }
     items.push({ x: X, z: Z, w, a, h, c });
-  }
-  const t = tuftGeometry(), updates = [field(scene, t, bladeMaterial(false), items)];
+  } }
+  const t = tuftGeometry(), updates = [yield* field(scene, t, bladeMaterial(false), items)];
 
   const fm = bladeMaterial(true), F = { lavender: [], daisy: [], poppy: [], pink: [] }, dens = QUALITY ? 1 : 0.6;
-  const put = (kind, x, z, h) => { if (x * x + z * z > (WORLD_R + 4) ** 2) return; sample(x, z, s); if (s[3] > 0.25 || blocked(x, z) || dist2d(x, z, L.arena.x, L.arena.z) < 16) return; F[kind].push({ x, z, w: r() * 0.98, a: r() * 6.283, h, c: [255, 255, 255] }); };
+  const put = (kind, x, z, h) => { if (x * x + z * z > (WORLD_R + 4) ** 2 || !mine(z)) return; sample(x, z, s); if (s[3] > 0.25 || blocked(x, z) || dist2d(x, z, L.arena.x, L.arena.z) < 16) return; F[kind].push({ x, z, w: r() * 0.98, a: r() * 6.283, h, c: [255, 255, 255] }); };
   const patch = (kind, cx, cz, R, n) => { for (let i = 0; i < n * dens; i++) { const a = r() * 6.283, d = R * Math.sqrt(r()) * (0.7 + 0.5 * noise(a * 2, cx)); put(kind, cx + Math.cos(a) * d * 1.35, cz + Math.sin(a) * d * 0.8, 0.8 + r() * 0.5); } };
   // the same fields that tint the ground far away
-  for (let i = 0; i < (QUALITY ? 26000 : 9000); i++) { const a = r() * 6.283, d = 116 * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d; if (fbm(x * 0.07 + 90, z * 0.12 + 33) > 0.59) put('lavender', x, z, 0.65 + r() * 0.45); else if (fbm(x * 0.08 + 17, z * 0.13 + 71) > 0.6) put('daisy', x, z, 0.7 + r() * 0.45); else if (goldAt(x, z) > 0.5 && r() < 0.4) put('poppy', x, z, 0.75 + r() * 0.4); }
+  for (let i = 0; i < (QUALITY ? 26000 : 9000); i++) { const a = r() * 6.283, d = 116 * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d; if (fbm(x * 0.07 + 90, z * 0.12 + 33) > 0.59) put('lavender', x, z, 0.65 + r() * 0.45); else if (fbm(x * 0.08 + 17, z * 0.13 + 71) > 0.6) put('daisy', x, z, 0.7 + r() * 0.45); else if (goldAt(x, z) > 0.5 && r() < 0.4) put('poppy', x, z, 0.75 + r() * 0.4); if (i % 900 === 899) yield; }
   const kinds = ['lavender', 'daisy', 'poppy', 'pink', 'daisy', 'lavender'];
   for (let i = 0; i < 90; i++) { const a = r() * 6.283, d = 110 * Math.sqrt(r()), k = kinds[i % 6]; patch(k, Math.cos(a) * d, Math.sin(a) * d, 2 + r() * 3.5, k === 'daisy' ? 55 : k === 'lavender' ? 48 : 38); }
   // Dressed by hand around the first view.
   patch('lavender', 8, 24, 3, 60); patch('lavender', -9, 17, 3, 45); patch('daisy', 5.5, 29, 2.6, 50); patch('poppy', -7, 21, 2.6, 45); patch('daisy', -5, 33, 2.5, 40); patch('pink', 4.5, 21, 2, 36); patch('lavender', 14, 14, 4, 60); patch('poppy', 10, 32, 3, 40);
   for (let i = 0; i < 1500 * dens; i++) { const a = r() * 6.283, d = 116 * Math.sqrt(r()); put(kinds[i % 6], Math.cos(a) * d, Math.sin(a) * d, 0.6 + r() * 0.45); }
-  for (const k in F) updates.push(field(scene, flowerGeometry(k), fm, F[k], true));
+  for (const k in F) updates.push(yield* field(scene, flowerGeometry(k), fm, F[k], true));
   return cam => { for (const u of updates) u(cam); };
 }
 
 // Later regions describe their plants: flora.grass(x, z, k, s, out) sets out.h and out.c (false = bare), flora.flowers(tools) places the rest.
-function createFlora(scene, colliders) {
+function* createFlora(scene, colliders) {
   const r = mulberry(99), s = [0, 0, 0, 0], items = [], step = QUALITY ? 0.38 : 0.56, F = {}, dens = QUALITY ? 1 : 0.6, spec = REGION.flora, out = { h: 0, c: [0, 0, 0] };
   const solid = colliders.filter(c => c.r > 1.2 && !c.soft), blocked = (x, z) => { for (const c of solid) if (dist2d(x, z, c.x, c.z) < c.r - 0.2) return true; return false; };
-  for (let z = -WORLD_R - 10; z < WORLD_R + 10; z += step) for (let x = -WORLD_R - 10; x < WORLD_R + 10; x += step) {
+  let row = 0; for (let z = -WORLD_R - 10; z < WORLD_R + 10; z += step) { if (!mine(z)) continue; if (++row % 6 === 0) yield; for (let x = -WORLD_R - 10; x < WORLD_R + 10; x += step) {
     const X = x + (r() - 0.5) * step * 1.5, Z = z + (r() - 0.5) * step * 1.5, w = r(), a = r() * 6.283, k = r(); if (X * X + Z * Z > (WORLD_R + 9) ** 2) continue;
     sample(X, Z, s); if (s[3] > 0.35 + k * 0.3) continue; out.c[0] = s[0]; out.c[1] = s[1]; out.c[2] = s[2];
     if (!spec.grass(X, Z, k, s, out) || blocked(X, Z)) continue; items.push({ x: X, z: Z, w, a, h: out.h, c: [out.c[0], out.c[1], out.c[2]] });
-  }
-  const updates = [field(scene, tuftGeometry(), bladeMaterial(false), items)], fm = bladeMaterial(true);
-  const put = (kind, x, z, h, over) => { if (x * x + z * z > (WORLD_R + 6) ** 2) return; sample(x, z, s); if (!over && (s[3] > 0.25 || blocked(x, z))) return; (F[kind] ||= []).push({ x, z, w: r() * 0.98, a: r() * 6.283, h, c: [255, 255, 255] }); };
+  } }
+  const updates = [yield* field(scene, tuftGeometry(), bladeMaterial(false), items)], fm = bladeMaterial(true);
+  const put = (kind, x, z, h, over) => { if (x * x + z * z > (WORLD_R + 6) ** 2 || !mine(z)) return; sample(x, z, s); if (!over && (s[3] > 0.25 || blocked(x, z))) return; (F[kind] ||= []).push({ x, z, w: r() * 0.98, a: r() * 6.283, h, c: [255, 255, 255] }); };
   const patch = (kind, cx, cz, R, n, over) => { for (let i = 0; i < n * dens; i++) { const a = r() * 6.283, d = R * Math.sqrt(r()) * (0.7 + 0.5 * noise(a * 2, cx)); put(kind, cx + Math.cos(a) * d * 1.3, cz + Math.sin(a) * d * 0.85, 0.8 + r() * 0.5, over); } };
-  spec.flowers({ put, patch, r, dens }); for (const k in F) updates.push(field(scene, flowerGeometry(k), fm, F[k], true));
+  yield; spec.flowers({ put, patch, r, dens }); yield; for (const k in F) updates.push(yield* field(scene, flowerGeometry(k), fm, F[k], true));
   return cam => { for (const u of updates) u(cam); };
 }

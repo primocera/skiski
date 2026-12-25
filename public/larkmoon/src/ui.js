@@ -11,9 +11,9 @@ const iconBtn = (cls, svg, label, fn) => { const b = btn(cls, null, fn); b.inner
 const PANELS = { stats: 'Stats', bag: 'Bag', skills: 'Skills', map: 'Map', settings: 'Settings', shop: "Tilda's stall", journal: 'Journal', forge: "Bram's forge" };
 const TRAY = [['journal', 'J'], ['stats', 'C'], ['bag', 'I'], ['skills', 'K'], ['map', 'M'], ['settings', 'Esc']];
 const PLACES = { // names on the big map: [name, layout key or point]
-  meadow: [['Windmill', 'windmill'], ['Orchard', 'orchard'], ['Moon Pond', 'pond'], ['Shroom Hollow', 'hollow'], ['Boar Field', 'boarfield'], ['Standing Stones', 'arena'], ['Village', { x: -12, z: 0 }], ['Moon gate', 'gate']],
-  toad: [['Village gate', 'gate'], ['The brook', 'brook'], ['Spore Glen', 'glen'], ['Wisp Ring', 'ring'], ['The Pink House', 'pink'], ['Castle gate', 'up']],
-  hang: [['Moon gate', 'gate'], ['West Meadow', 'west'], ['East Meadow', 'east'], ['Courtyard', 'court'], ['The castle, above', 'lake']],
+  meadow: [['Windmill', 'windmill'], ['Orchard', 'orchard'], ['Moon Pond', 'pond'], ['Shroom Hollow', 'hollow'], ['Boar Field', 'boarfield'], ['Standing Stones', 'arena'], ['Village', { x: -12, z: 0 }], ['To the Toadstool Wood', { x: -10, z: -112 }]],
+  toad: [['To the Fields', { x: 0, z: 100 }], ['The brook', 'brook'], ['Spore Glen', 'glen'], ['Wisp Ring', 'ring'], ['The Pink House', 'pink'], ['To the castle', { x: 4, z: -100 }]],
+  hang: [['To the Toadstool Wood', { x: 0, z: 100 }], ['West Meadow', 'west'], ['East Meadow', 'east'], ['Courtyard', 'court'], ['The castle, above', 'lake']],
   mere: [['Camp', { x: 0, z: 72 }], ['Shell Beach', 'beach'], ['Croaker Pools', 'den'], ['Willow Grove', 'grove'], ['Lotus Bay', 'lotus'], ['Royal Pool', 'king'], ['Moon Well', 'well'], ['Shrine', 'shrine'], ['Moon gate', 'gate']],
   heights: [['Star Camp', 'camp'], ['Fox Hollow', 'hollow'], ['Star Field', 'starfield'], ['Four Stones', 'choir'], ['Old Court', 'court'], ['Garden', 'garden'], ['Observatory', 'arena'], ['Moon gate', 'gate']],
 };
@@ -228,13 +228,14 @@ export function createUI(root, handlers = {}) {
     g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -s); g.lineTo(s * 0.7, s * 0.8); g.lineTo(0, s * 0.42); g.lineTo(-s * 0.7, s * 0.8); g.closePath();
     g.lineWidth = s * 0.35; g.lineJoin = 'round'; g.strokeStyle = '#173f4c'; g.stroke(); g.fillStyle = '#d8fffb'; g.fill(); g.restore();
   }
-  function minimap(canvas, { x, z, yaw, heroYaw, blips = [], night = 0 }) {
+  function drawMaps(g, maps) { for (const m of maps) { const y = (m.z0 - m.z + 128) * 2, h = (m.z1 - m.z0) * 2; g.drawImage(m.canvas, 0, y, 512, h, m.x - 128, m.z0 - 0.2, 256, m.z1 - m.z0 + 0.4); } } // each land draws only the strip that is its own
+  function minimap(maps, { x, z, yaw, heroYaw, blips = [], night = 0 }) {
     if (touch && frame++ % 2) return;
     css ||= mc.clientWidth || 100; const D = Math.round(css * Math.min(devicePixelRatio || 1, 2)); if (mc.width !== D) mc.width = mc.height = D;
     const c = D / 2, k = c / (touch ? 28 : 36), rot = yaw - Math.PI, cr = Math.cos(rot), sr = Math.sin(rot);
     mg.setTransform(1, 0, 0, 1, 0, 0); mg.fillStyle = '#5b8f55'; mg.fillRect(0, 0, D, D);
     mg.translate(c, c); mg.rotate(rot); mg.scale(k, k); mg.translate(-x, -z);
-    if (canvas) mg.drawImage(canvas, -128, -128, 256, 256);
+    drawMaps(mg, maps);
     mg.setTransform(1, 0, 0, 1, 0, 0);
     if (night > 0.01) { mg.globalCompositeOperation = 'multiply'; mg.globalAlpha = night; mg.fillStyle = '#4a5fd0'; mg.fillRect(0, 0, D, D); mg.globalCompositeOperation = 'source-over'; mg.globalAlpha = 1; }
     const s = D * (touch ? 0.034 : 0.023), rim = c - s * 2.6, now = performance.now();
@@ -247,12 +248,12 @@ export function createUI(root, handlers = {}) {
     const r = css / 2 - 3; nEl.style.transform = `translate(${(sr * r).toFixed(1)}px,${(-cr * r).toFixed(1)}px)`;
   }
   function drawBigMap(cv, d) {
-    const S = cv.width = cv.height = 900, g = cv.getContext('2d'), k = S / 256, X = v => (v + 128) * k;
-    g.fillStyle = '#6a9d5c'; g.fillRect(0, 0, S, S); if (d.canvas) g.drawImage(d.canvas, 0, 0, S, S);
-    for (const b of d.blips || []) blip(g, X(b.x), X(b.z), b.kind, 10, 0);
+    const S = cv.width = cv.height = 900, g = cv.getContext('2d'), k = S / 256, mid = d.mid || { x: 0, z: 0 }, X = v => (v - mid.x + 128) * k, Z = v => (v - mid.z + 128) * k;
+    g.fillStyle = '#6a9d5c'; g.fillRect(0, 0, S, S); g.save(); g.scale(k, k); g.translate(128 - mid.x, 128 - mid.z); drawMaps(g, d.maps || []); g.restore();
+    for (const b of d.blips || []) { const x = X(b.x), y = Z(b.z); if (x > 0 && y > 0 && x < S && y < S) blip(g, x, y, b.kind, 10, 0); }
     g.font = '600 30px Fredoka,Nunito,sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = '#2b2430d9'; g.fillStyle = '#fff6df';
-    for (const [n, at] of PLACES[d.region] || PLACES.meadow) { const p = typeof at === 'string' ? regionOf(d.region || 'meadow').layout[at] : at, x = clamp(X(p.x), 125, S - 125), y = X(p.z) - 20; g.strokeText(n, x, y); g.fillText(n, x, y); }
-    if (d.x != null) arrow(g, X(d.x), X(d.z), Math.PI - (d.heroYaw || 0), 22);
+    for (const [n, at] of PLACES[d.region] || PLACES.meadow) { const p = typeof at === 'string' ? regionOf(d.region || 'meadow').layout[at] : at, x = clamp((p.x + 128) * k, 125, S - 125), y = clamp((p.z + 128) * k - 20, 34, S - 16); g.strokeText(n, x, y); g.fillText(n, x, y); }
+    if (d.x != null) arrow(g, X(d.x), Z(d.z), Math.PI - (d.heroYaw || 0), 22);
   }
 
   // ---------- panels ----------
@@ -335,14 +336,6 @@ export function createUI(root, handlers = {}) {
   }
   const closeDialogue = () => dlg?.finish(undefined);
 
-  // ---------- curtain between regions ----------
-  let cur = null;
-  /** a name draws the curtain, null opens it; resolves when it is fully drawn */
-  function fade(name, sub = '') {
-    if (!name) { const c = cur; cur = null; if (c) { c.classList.add('off'); setTimeout(() => c.remove(), 700); } return Promise.resolve(); }
-    closePanel(true); cur?.remove(); cur = make('div', 'curtain'); cur.append(make('i'), make('h2', '', name), make('p', '', sub)); root.append(cur); return new Promise(res => setTimeout(res, 420));
-  }
-
   // ---------- title and death ----------
   let title = null, dead = null;
   function showTitle() {
@@ -358,7 +351,7 @@ export function createUI(root, handlers = {}) {
 
   return {
     setHero, setSkills, skillState, setZone, setQuest, setPrompt, setBoss, toast, banner, log, tag, untag, damage, dialogue, closeDialogue,
-    advanceDialogue: () => dlg?.next(false), openPanel, togglePanel, closePanel, minimap, showTitle, hideTitle, death, hurt, flash, fade, mobile: touch,
+    advanceDialogue: () => dlg?.next(false), openPanel, togglePanel, closePanel, minimap, showTitle, hideTitle, death, hurt, flash, mobile: touch,
     get panel() { return open; }, get dialogueOpen() { return !!dlg; }, get panelOpen() { return !!(open || dlg); },
   };
 }

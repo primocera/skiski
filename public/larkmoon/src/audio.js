@@ -1,5 +1,5 @@
 // All sound is synthesised here: short layered one-shots plus a small generative score that follows night, combat and boss.
-const rnd = (a = 0, b = 1) => a + Math.random() * (b - a), hz = m => 440 * 2 ** ((m - 69) / 12);
+const rnd = (a = 0, b = 1) => a + Math.random() * (b - a), hz = m => 440 * 2 ** ((m + key - 69) / 12); let key = 0; // each land sings the same tune in its own key
 
 export function createAudio() {
   let ctx = null, master, sfxBus, wet, musicBus, duck, amb, noiseBuf, soundOn = true, musicOn = true, live = 0;
@@ -106,7 +106,7 @@ export function createAudio() {
   const CALM = [[50, [62, 66, 69, 73]], [49, [61, 64, 69, 71]], [47, [59, 62, 66, 69]], [43, [59, 62, 67, 69]], [54, [62, 66, 69, 74]], [43, [59, 62, 66, 71]], [52, [59, 64, 67, 74]], [45, [61, 64, 69, 74]]];
   const FIGHT = [[47, [59, 62, 66, 71]], [43, [59, 62, 67, 71]], [52, [59, 64, 67, 71]], [42, [58, 61, 66, 70]]];
   const SCALE = [74, 76, 78, 81, 83, 86, 88, 90], PICK = [2, 4, 7, 10, 12, 14], BOSS_ARP = [0, 2, 3, 2, 1, 2, 3, 1], M = { day: 0, night: 0, combat: 0, boss: 0 };
-  let step = 0, next = 0, deg = 3, motif = [], ambNext = 0;
+  let place = 0, step = 0, next = 0, deg = 3, motif = [], ambNext = 0;
   const pluck = (o, t, f, v, d = 0.55) => { tone(o, t, f, d, v, { type: 'triangle', a: 0.003 }); tone(o, t, f * 2, d * 0.35, v * 0.35, { a: 0.002 }); tone(o, t, f * 3, d * 0.12, v * 0.2, { a: 0.001 }); };
   const flute = (o, t, f, d, v) => { tone(o, t, f, d, v, { a: 0.07 }); tone(o, t, f * 2, d * 0.7, v * 0.14, { a: 0.09 }); noise(o, t, 0.1, v * 0.25, f * 2, { q: 4, a: 0.03 }); };
   function newMotif() { // a short wandering phrase, repeated for two bars so it reads as a tune
@@ -114,7 +114,7 @@ export function createAudio() {
   }
   function tick(t, s, sx) {
     const bar = Math.floor(s / 16), i = s % 16, prog = M.boss > 0.4 ? FIGHT : CALM, [root, ch] = prog[bar % prog.length], singing = bar % 8 < 6; if (i % 2) t += sx * 0.1;
-    if (i === 0 && bar % 2 === 0) newMotif();
+    if (i === 0) key = [0, -3, -5][place] || 0; if (i === 0 && bar % 2 === 0) newMotif();
     if (M.day > 0.03) { const o = L.day;
       if (i % 8 === 0) pluck(o, t, hz(i ? root + 7 : root), 0.22, 0.9);
       if (PICK.includes(i) && Math.random() < 0.88) pluck(o, t, hz(ch[(i * 3 + bar) % 4]), rnd(0.07, 0.12));
@@ -147,7 +147,7 @@ export function createAudio() {
     if (v === M[k] || (Math.abs(v - M[k]) <= 0.01 && v !== 0 && v !== 1)) return;
     M[k] = v; L[k].gain.setTargetAtTime(v, t, k === 'combat' || k === 'boss' ? 0.5 : 1.4);
   }
-  function music({ night = 0, combat = 0, boss = 0 } = {}) {
+  function music({ night = 0, combat = 0, boss = 0, land = 0 } = {}) { place = land;
     if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime, calm = 1 - Math.max(combat * 0.35, boss * 0.85);
     layer('day', (1 - night) * calm, t); layer('night', night * calm, t); layer('combat', Math.max(combat, boss), t); layer('boss', boss, t);

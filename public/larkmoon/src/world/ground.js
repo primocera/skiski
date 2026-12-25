@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { heightAt, normalAt, pathDist, LAYOUT, REGION, GRID_N, GRID_STEP, GRID_HALF, PATH_HALF, QUALITY, U, clamp, lerp, smooth, POND_Y } from '../shared.js';
+import { heightAt, normalAt, pathDist, LAYOUT, REGION, LANDS, BORDER, inLand, landAt, GRID_N, GRID_STEP, GRID_HALF, PATH_HALF, QUALITY, U, clamp, lerp, smooth, POND_Y } from '../shared.js';
 import { fbm, noise, detailTexture, NIGHT_GLSL, CLOUD_GLSL, baseUniforms } from './util.js';
 
 export const MAP = 300; // metres covered by the painted ground texture
 const S = 768;
-const px = new Uint8Array(S * S * 4);
+let px = null; // the painting of the land that is being built
 export const mix = (a, b, t) => { a[0] = lerp(a[0], b[0], t); a[1] = lerp(a[1], b[1], t); a[2] = lerp(a[2], b[2], t); };
 const C = { deep: [58, 116, 74], mid: [100, 150, 80], lite: [152, 182, 100], gold: [214, 164, 66], rust: [204, 112, 54], path: [212, 176, 128], path2: [182, 138, 96], sand: [206, 180, 124], lav: [142, 116, 200], cream: [226, 222, 176], moss: [54, 92, 78], stone: [142, 140, 126] };
 
@@ -35,10 +35,19 @@ function paint(x, z) {
   mix(c, path, p);
   return p;
 }
-export function paintGround() { // the loaded region's own painter, or the meadow's
-  const f = REGION.paint; for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-    const x = (i / S - 0.5) * MAP, z = (j / S - 0.5) * MAP, p = f ? f(x, z, tmp) : paint(x, z), k = (j * S + i) * 4;
-    px[k] = clamp(tmp[0], 0, 255); px[k + 1] = clamp(tmp[1], 0, 255); px[k + 2] = clamp(tmp[2], 0, 255); px[k + 3] = p * 255;
+const other = [0, 0, 0], painted = (d, x, z, c) => d.paint ? d.paint(x, z, c) : (d.i === 0 ? paint(x, z) : 0);
+/** the land's own painter, or the meadow's; near a border the two lands' colours melt into each other */
+export function* paintGround() {
+  px = new Uint8Array(S * S * 4); const me = REGION, f = me.paint;
+  for (let j = 0; j < S; j++) {
+    const z = (j / S - 0.5) * MAP, wz = z + me.oz; let nb = null, t = 0; if (me.i > 0 && wz > BORDER[me.i - 1] - 16) { nb = LANDS[me.i - 1]; t = smooth(-16, 16, wz - BORDER[me.i - 1]); } else if (me.i < LANDS.length - 1 && wz < BORDER[me.i] + 16) { nb = LANDS[me.i + 1]; t = smooth(16, -16, wz - BORDER[me.i]); }
+    for (let i = 0; i < S; i++) {
+      const x = (i / S - 0.5) * MAP, k = (j * S + i) * 4; let p = 0;
+      if (t < 1) p = f ? f(x, z, tmp) : paint(x, z);
+      if (t > 0 && Math.abs(x) < 130) { const a = tmp[0], b = tmp[1], c = tmp[2], q = inLand(nb, () => painted(nb, x + me.ox - nb.ox, wz - nb.oz, tmp)); other[0] = tmp[0]; other[1] = tmp[1]; other[2] = tmp[2]; tmp[0] = a; tmp[1] = b; tmp[2] = c; mix(tmp, other, t); p = lerp(p, q, t); }
+      px[k] = clamp(tmp[0], 0, 255); px[k + 1] = clamp(tmp[1], 0, 255); px[k + 2] = clamp(tmp[2], 0, 255); px[k + 3] = p * 255;
+    }
+    if (j % 6 === 5) yield;
   }
 }
 // Soft contact shade painted under trunks and houses, before the texture is uploaded.
@@ -54,58 +63,55 @@ export function sample(x, z, out) {
   out[0] = px[k]; out[1] = px[k + 1]; out[2] = px[k + 2]; out[3] = px[k + 3] / 255; return out;
 }
 
-// One material for every region: its program is compiled once, only the painted texture and a few numbers change.
-const GU = { uGround: { value: null }, uRim: { value: new THREE.Vector2(122, 146) }, uRimA: { value: new THREE.Vector3() }, uRimB: { value: new THREE.Vector3() }, uRock: { value: 0 }, uSnow: { value: new THREE.Vector2(1e4, 1e4 + 1) }, uNightA: { value: new THREE.Vector3() } };
-let groundMat = null;
-function groundMaterial() {
-  if (groundMat) return groundMat; const mat = groundMat = new THREE.MeshLambertMaterial();
+// One material per land, one program for all: only the painting and the place differ. The rim colours follow the place in the world, so they never jump at a border.
+const RIM = { uRimA: { value: [] }, uRimB: { value: [] }, uNightA: { value: [] } }, v3 = a => new THREE.Vector3(...a);
+function groundMaterial(tex, d) {
+  if (!RIM.uRimA.value.length) for (const l of LANDS) { const o = l.ground || {}; RIM.uRimA.value.push(v3(o.rimA || [.07, .2, .045])); RIM.uRimB.value.push(v3(o.rimB || [.2, .38, .07])); RIM.uNightA.value.push(v3(o.night || [.13, .30, .56])); }
+  const GU = { ...RIM, uGround: { value: tex }, uOff: { value: new THREE.Vector2(d.ox, d.oz) } }, mat = new THREE.MeshLambertMaterial(); mat.userData.own = true; mat.customProgramCacheKey = () => 'ground';
   mat.onBeforeCompile = s => {
     baseUniforms(s); Object.assign(s.uniforms, GU, { uDetail: { value: detailTexture() } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying float vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = position; vUp = normal.y;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; varying float vUp; uniform sampler2D uGround, uDetail; uniform vec2 uRim, uSnow; uniform vec3 uRimA, uRimB, uNightA; uniform float uRock;\n${NIGHT_GLSL}${CLOUD_GLSL}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform sampler2D uGround, uDetail; uniform vec2 uOff; uniform vec3 uRimA[3], uRimB[3], uNightA[3];\n${NIGHT_GLSL}${CLOUD_GLSL}`)
       .replace('#include <color_fragment>', /* glsl */`
       vec3 d1 = texture2D(uDetail, vWP.xz * .09).rgb, d2 = texture2D(uDetail, vWP.zx * .021 + .3).rgb, d3 = texture2D(uDetail, vWP.xz * .31).rgb;
       vec4 g = texture2D(uGround, vWP.xz / ${MAP}. + .5 + (d1.rb - .5) * .0035);
-      float r = length(vWP.xz), out_ = smoothstep(uRim.x, uRim.y, r);
-      vec3 rim = mix(uRimA, uRimB, smoothstep(.3, .7, d2.r));
+      vec2 wp = vWP.xz + uOff; float out_ = ${LANDS.reduce((a, l) => { const r = l.ground?.rim || [122, 146], e = `smoothstep(${r[0]}., ${r[1]}., length(wp - vec2(${l.ox}., ${l.oz}.)))`; return a ? `min(${a}, ${e})` : e; }, '')};
+      float b0 = 1. - smoothstep(${BORDER[0] - 16}., ${BORDER[0] + 16}., wp.y), b1 = 1. - smoothstep(${BORDER[1] - 16}., ${BORDER[1] + 16}., wp.y); vec3 rA = mix(mix(uRimA[0], uRimA[1], b0), uRimA[2], b1), rB = mix(mix(uRimB[0], uRimB[1], b0), uRimB[2], b1);
+      vec3 rim = mix(rA, rB, smoothstep(.3, .7, d2.r));
       g.rgb = mix(g.rgb, rim, out_); g.a *= 1. - out_;
       float str = mix(d1.g, d3.g, .5);
-      vec3 nt = uNightA;
-      float st = 0.; if (uRock > 0.) { // steep ground turns to layered, brushy stone, and high ground carries snow
-        st = smoothstep(.86, .70, vUp + (d1.r - .5) * .16) * uRock; vec2 cq = vec2(vWP.x * .8 - vWP.z * .6 + vWP.x * vWP.z * .004, vWP.y);
-        float big = texture2D(uDetail, cq * vec2(.022, .05)).r, bed = texture2D(uDetail, vec2(vWP.y * .045 + big * .22, cq.x * .011)).g, chip = texture2D(uDetail, cq * vec2(.13, .19) + big * .2).r;
-        float v = smoothstep(.22, .80, big * .55 + bed * .30 + chip * .28 - .06); vec3 rk = mix(vec3(.10, .125, .22), vec3(.40, .41, .47), v); rk = mix(rk, vec3(.62, .52, .44), smoothstep(.55, .8, chip) * v * .45); rk = mix(rk, vec3(.13, .23, .11), smoothstep(.5, .66, big) * smoothstep(.52, .78, vUp + .12) * .6);
-        g.rgb = mix(g.rgb, rk, st); g.a *= 1. - st;
-        float sn = smoothstep(uSnow.x, uSnow.y, vWP.y + (d1.r - .5) * 5.) * smoothstep(.60, .82, vUp + (d3.r - .5) * .2); g.rgb = mix(g.rgb, vec3(.80, .88, 1.), sn * .92); g.a = max(g.a * (1. - sn), sn * .7);
-      }
-      g.rgb *= mix(mix(.46 + .92 * str, 1.02, st), .8 + .4 * mix(d1.r, d3.b, .4), g.a) * (.86 + .28 * d2.r);
+      vec3 nt = mix(mix(uNightA[0], uNightA[1], b0), uNightA[2], b1);
+      g.rgb *= mix(.46 + .92 * str, .8 + .4 * mix(d1.r, d3.b, .4), g.a) * (.86 + .28 * d2.r);
       nt = mix(nt, vec3(.44, .33, .86), g.a);
-      diffuseColor.rgb = nightTone(g.rgb, nt, .3) * mix(cloudShade(vWP.xz, uTime), 1., uNight * .6);`);
+      diffuseColor.rgb = nightTone(g.rgb, nt, .3) * mix(cloudShade(wp, uTime), 1., uNight * .6);`);
   };
   return mat;
 }
-export function createGround(scene) {
+/** the ground of one land, cut off exactly at its borders; everything beyond the round land is coarse */
+export function* createGround(scene) {
   const tex = new THREE.DataTexture(px, S, S); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 8; tex.needsUpdate = true;
-  GU.uGround.value = tex; const o = REGION.ground || {}; GU.uRim.value.set(...(o.rim || [122, 146])); GU.uRimA.value.set(...(o.rimA || [.07, .2, .045])); GU.uRimB.value.set(...(o.rimB || [.2, .38, .07])); GU.uRock.value = o.rock || 0; GU.uSnow.value.set(...(o.snow || [1e4, 1e4 + 1])); GU.uNightA.value.set(...(o.night || [.13, .30, .56]));
-  const mat = groundMaterial(), v = new THREE.Vector3(), far = (x, z) => heightAt(x, z) + smooth(150, 200, Math.hypot(x, z)) * (fbm(x * 0.02, z * 0.02) - 0.5) * 26;
-  const mesh = (pos, nor, idx) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); g.setIndex(idx); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m; };
-  if (REGION.grid) { // tiles, so only the ones in view are drawn
-    const T = 6, C = GRID_N / T;
+  const me = REGION, mat = groundMaterial(tex, me), v = new THREE.Vector3(), z0 = (me.i < BORDER.length ? BORDER[me.i] - 0.25 : -1e4) - me.oz, z1 = (me.i ? BORDER[me.i - 1] + 0.25 : 1e4) - me.oz, end = LANDS.at(-1).oz;
+  const far = (x, z) => { const X = x + me.ox, Z = z + me.oz, D = Math.hypot(X, Z - clamp(Z, end, 0)); return heightAt(x, z) + smooth(150, 200, D) * (fbm(X * 0.02, Z * 0.02) - 0.5) * 26; };
+  const mesh = (pos, nor, idx, all) => { // points beyond a border were pulled back onto it, so whole triangles there are flat and can go
+    const keep = all ? idx : []; if (!all) for (let i = 0; i < idx.length; i += 3) { const a = pos[idx[i] * 3 + 2], b = pos[idx[i + 1] * 3 + 2], c = pos[idx[i + 2] * 3 + 2]; if (a === b && b === c) continue; keep.push(idx[i], idx[i + 1], idx[i + 2]); } if (!keep.length) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); g.setIndex(keep); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.userData.lim = 330; scene.add(m); return m; };
+  const put = (pos, nor, x, z, y) => { z = clamp(z, z0, z1); pos.push(x, (y || far)(x, z), z); normalAt(x, z, v); nor.push(v.x, v.y, v.z); };
+  if (me.grid) { // tiles, so only the ones in view are drawn
+    const T = 6, C = GRID_N / T, near = (x, z) => heightAt(Math.min(x, GRID_HALF - 1e-3), Math.min(z, GRID_HALF - 1e-3));
     for (let b = 0; b < T; b++) for (let a = 0; a < T; a++) {
       const pos = [], nor = [], idx = [];
-      for (let j = 0; j <= C; j++) for (let i = 0; i <= C; i++) { const x = (a * C + i) * GRID_STEP - GRID_HALF, z = (b * C + j) * GRID_STEP - GRID_HALF, k = j * (C + 1) + i; pos.push(x, heightAt(Math.min(x, GRID_HALF - 1e-3), Math.min(z, GRID_HALF - 1e-3)), z); normalAt(x, z, v); nor.push(v.x, v.y, v.z); if (i < C && j < C) idx.push(k, k + C + 1, k + 1, k + C + 1, k + C + 2, k + 1); }
-      mesh(pos, nor, idx);
+      for (let j = 0; j <= C; j++) for (let i = 0; i <= C; i++) { const x = (a * C + i) * GRID_STEP - GRID_HALF, z = (b * C + j) * GRID_STEP - GRID_HALF, k = j * (C + 1) + i; put(pos, nor, x, z, near); if (i < C && j < C) idx.push(k, k + C + 1, k + 1, k + C + 1, k + C + 2, k + 1); }
+      const m = mesh(pos, nor, idx); if (m) m.name = 'tile'; yield;
     }
+    { const pos = [], nor = [], idx = [], q = 4, n = GRID_N / q; // the same ground in one coarse piece, for eyes in another land
+      for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const k = j * (n + 1) + i; put(pos, nor, i * q * GRID_STEP - GRID_HALF, j * q * GRID_STEP - GRID_HALF, near); if (i < n && j < n) idx.push(k, k + n + 1, k + 1, k + n + 1, k + n + 2, k + 1); } mesh(pos, nor, idx).name = 'plain'; yield; }
     const pos = [], nor = [], idx = [], E = 36, L = [GRID_HALF - 2, 124, 136, 150, 168, 190, 220, 255, 290]; // the land beyond, square loop after square loop
-    L.forEach((h, l) => { for (let k = 0; k < E * 4; k++) { const s = k % E / E * 2 - 1, q = k / E | 0, x = q === 0 ? s * h : q === 1 ? h : q === 2 ? -s * h : -h, z = q === 0 ? -h : q === 1 ? s * h : q === 2 ? h : -s * h; pos.push(x, far(x, z) - (l ? 0 : 0.5), z); normalAt(x, z, v); nor.push(v.x, v.y, v.z); if (l) { const w = E * 4, A = (l - 1) * w + k, B = (l - 1) * w + (k + 1) % w; idx.push(A, B, A + w, B, B + w, A + w); } } });
+    for (const [l, h] of L.entries()) { for (let k = 0; k < E * 4; k++) { const s = k % E / E * 2 - 1, q = k / E | 0, x = q === 0 ? s * h : q === 1 ? h : q === 2 ? -s * h : -h, z = q === 0 ? -h : q === 1 ? s * h : q === 2 ? h : -s * h; put(pos, nor, x, z, l ? far : (x, z) => far(x, z) - 0.5); if (l) { const w = E * 4, A = (l - 1) * w + k, B = (l - 1) * w + (k + 1) % w; idx.push(A, B, A + w, B, B + w, A + w); } } yield; }
     mesh(pos, nor, idx); return tex;
   }
   const n = QUALITY ? 168 : 116, R = 290, w = u => R * (0.52 * u + 0.48 * u * u * u), pos = [], nor = [], idx = [];
-  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
-    const x = w(i / n * 2 - 1), z = w(j / n * 2 - 1); pos.push(x, far(x, z), z); normalAt(x, z, v); nor.push(v.x, v.y, v.z);
-    if (i < n && j < n) { const a = j * (n + 1) + i, b = a + n + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
-  }
+  for (let j = 0; j <= n; j++) { for (let i = 0; i <= n; i++) { put(pos, nor, w(i / n * 2 - 1), w(j / n * 2 - 1)); if (i < n && j < n) { const a = j * (n + 1) + i, b = a + n + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); } } if (j % 8 === 7) yield; }
   mesh(pos, nor, idx); return tex;
 }
 
@@ -113,7 +119,7 @@ export function createGround(scene) {
 const LU = {}; let lakeMat = null;
 export function createLake(scene, sky, y) {
   const pos = [], dep = [], idx = [], n = GRID_N + 1, id = new Int32Array(n * n).fill(-1), at = (i, j) => { const k = j * n + i; if (id[k] < 0) { id[k] = pos.length / 3; const x = i * GRID_STEP - GRID_HALF, z = j * GRID_STEP - GRID_HALF; pos.push(x, 0, z); dep.push(y - heightAt(Math.min(x, GRID_HALF - 1e-3), Math.min(z, GRID_HALF - 1e-3))); } return id[k]; };
-  for (let j = 0; j < GRID_N; j += 2) for (let i = 0; i < GRID_N; i += 2) { let wet = false; for (const [a, b] of [[0, 0], [2, 0], [0, 2], [2, 2], [1, 1]]) if (REGION.grid[(j + b) * n + i + a] < y + 0.05) wet = true; if (wet) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const A = at(i + a, j + b), B = at(i + a, j + b + 1), C = at(i + a + 1, j + b), D = at(i + a + 1, j + b + 1); idx.push(A, B, C, B, D, C); } }
+  for (let j = 0; j < GRID_N; j += 2) for (let i = 0; i < GRID_N; i += 2) { if (landAt(j * GRID_STEP - GRID_HALF + REGION.oz) !== REGION.i) continue; let wet = false; for (const [a, b] of [[0, 0], [2, 0], [0, 2], [2, 2], [1, 1]]) if (REGION.grid[(j + b) * n + i + a] < y + 0.05) wet = true; if (wet) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const A = at(i + a, j + b), B = at(i + a, j + b + 1), C = at(i + a + 1, j + b), D = at(i + a + 1, j + b + 1); idx.push(A, B, C, B, D, C); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(dep, 1)); g.setIndex(idx);
   if (!lakeMat) {
     Object.assign(LU, { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uDetail: { value: detailTexture() }, uTime: U.uTime, uNight: U.uNight, uPlayer: U.uPlayer, uLight: sky.uLight, uZen: sky.uZen, uHaze: sky.uHaze, uLightCol: sky.uLightCol });
@@ -139,7 +145,7 @@ export function createLake(scene, sky, y) {
         #include <colorspace_fragment>
       }` });
   }
-  const m = new THREE.Mesh(g, lakeMat); m.position.y = y; m.renderOrder = 1; scene.add(m); return m;
+  const m = new THREE.Mesh(g, lakeMat); m.userData.lim = 260; g.computeBoundingSphere(); m.position.y = y; m.renderOrder = 1; scene.add(m); return m;
 }
 
 let pondMat = null;

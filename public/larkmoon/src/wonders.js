@@ -1,16 +1,16 @@
 // The great ones of Larkmoon Fields that belong to no quest: the Old Cairn by the south road, and the Moon Dragon in the courtyard of the upside-down castle.
 import * as THREE from 'three';
-import { heightAt, dist2d, U } from './shared.js';
+import { heightAt, dist2d, smooth, U } from './shared.js';
 import { createEnemy } from './creatures.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), T = Math.PI * 2;
-export function createWonders({ G, piece, spot, ticks, bin, give }) {
+export function createWonders({ G, piece, spot, tick, bin, give }) {
   const { pos, H, fx, ui, audio, after } = G, R = fx.R, S = () => G.S, won = k => (S().kills[k] || 0) > 0; let gone = 0; // seconds until the stones find each other again
   /** An ordinary pile of stones with a little tree, until somebody comes close. */
-  function cairn(at) {
-    const y = heightAt(at.x, at.z), yaw = -1.1, boss = at.boss = { x: at.x, z: at.z, r: 14, still: true, yaw }, wall = { x: at.x, z: at.z, r: 2 }, body = createEnemy('cairnboss'); let armed = true, near = false, tick = 0;
-    body.group.position.set(at.x, y, at.z); body.group.rotation.y = yaw; G.scene.add(body.group); body.play('rest'); body.update(0.5); G.world.colliders.push(wall); bin.push({ dispose() { body.dispose(); } });
-    piece(at.x, at.z, k => { // small piles left by travellers, and worn stones that lead here from the road
+  function* cairn(at) {
+    const y = heightAt(at.x, at.z), yaw = -1.1, boss = at.boss = { x: at.x, z: at.z, r: 14, still: true, yaw }, wall = { x: at.x, z: at.z, r: 2 }, body = createEnemy('cairnboss'); let armed = true, near = false, beat = 0;
+    body.group.position.set(at.x, y, at.z); body.group.rotation.y = yaw; G.scene.add(body.group); body.play('rest'); body.update(0.5); G.world.solid('meadow', wall); bin({ dispose() { body.group.removeFromParent(); body.dispose(); } });
+    yield; piece(at.x, at.z, k => { // small piles left by travellers, and worn stones that lead here from the road
       for (const [a, d, n] of [[0.7, 5.6, 4], [2.2, 6.6, 3], [3.7, 5.9, 5], [5.1, 6.8, 3]]) { const x = Math.cos(a) * d, z = Math.sin(a) * d; let h = heightAt(at.x + x, at.z + z) - y; for (let i = 0; i < n; i++) { const r = 0.42 - i * 0.07; k.ball(r, i & 1 ? '#8d93ac' : '#b9b4c8', { x: x + Math.sin(i * 2 + a) * 0.05, z: z + Math.cos(i * 3) * 0.05, y: h + r * 0.5, sy: 0.55, vary: 0.1 }); h += r * 0.92; } }
       for (let i = 0; i < 6; i++) { const d = 4.2 + i * 1.5, a = 3.35 + Math.sin(i * 2) * 0.06, x = Math.cos(a) * d, z = Math.sin(a) * d; k.ball(0.55, '#9a97a8', { x, z, y: heightAt(at.x + x, at.z + z) - y + 0.02, sy: 0.16, vary: 0.15 }); }
     });
@@ -18,11 +18,11 @@ export function createWonders({ G, piece, spot, ticks, bin, give }) {
     const sapling = piece(at.x, at.z, k => { k.cyl(0.07, 0.13, 1.1, '#7a5638', { y: 0.55 }, 7); for (const s of [-1, 1]) { k.cyl(0.04, 0.06, 0.6, '#7a5638', { x: s * 0.2, y: 1.2, rz: -s * 0.8 }, 6); for (let i = 0; i < 4; i++) k.ball(0.34 - i * 0.05, i & 1 ? '#a8d64a' : '#86b83c', { x: s * (0.42 + i * 0.24), y: 1.4 + i * 0.12, z: (i % 2) * 0.1, sy: 0.7 }); } k.ball(0.5, '#9a97a8', { x: 0.5, y: 0.1, z: 0.3, sy: 0.45 }).ball(0.36, '#8d93ac', { x: -0.5, y: 0.08, z: 0.4, sy: 0.5 }); }, { s: 1.3 });
     const wake = () => { armed = false; G.startBoss('cairnboss', boss); };
     spot({ x: at.x, z: at.z, r: 5.4, text: 'Wake the Great Cairnling', when: () => !G.boss && won('cairnboss') && gone <= 0, act: wake });
-    ticks.push(dt => {
+    tick(dt => {
       const d = dist2d(pos.x, pos.z, at.x, at.z), here = !(G.boss && G.boss.kind === 'cairnboss') && gone <= 0;
       if (gone > 0 && !G.boss && (gone -= dt) <= 0) { if (d < 60) audio.sfx('clack', { pitch: 0.6 }); fx.burst(V(at.x, y + 1, at.z), 30, '#cfc6b4', { speed: 5, up: 3, gain: 0.8, size: 0.6 }); body.play('spawn', 0.01); body.play('rest'); armed = d > 9; }
       sapling.visible = gone > 0 && !(G.boss && G.boss.kind === 'cairnboss'); wall.r = here ? 2 : -9; const show = here && d < 90; body.group.visible = show; if (!show) return;
-      if ((tick -= dt) < 0) { tick = 0.2; body.update(0.2); body.glow.value = 0.12; }
+      if ((beat -= dt) < 0) { beat = 0.2; body.update(0.2); body.glow.value = 0.12; }
       if (d > 17) armed = true; const n = d < 12; if (n !== near) { near = n; if (n && !won('cairnboss')) { audio.sfx('clack', { pitch: 0.5, vol: 0.5 }); fx.burst(V(at.x, y + 4, at.z), 8, '#ffb45a', { speed: 1.5, g: 0 }); } }
       if (d < 9 && Math.random() < dt * 5) fx.spark(at.x + R(1.6), y + R(1.5, 5), at.z + R(1.6), 0, R(0.3, 0.8), 0, '#ffb45a', 1.5, 1.2, 0.22);
       if (armed && d < 6 && !won('cairnboss') && !G.boss && !H.dead && !ui.dialogueOpen) wake();
@@ -30,7 +30,7 @@ export function createWonders({ G, piece, spot, ticks, bin, give }) {
   }
   /** A stone with a sleeping moon in it. Asked nicely, it calls the Moon Dragon down; nothing comes by itself. */
   function moonstone(at) {
-    const x = at.x + at.sx, z = at.z + at.sz, y = heightAt(x, z), ry = Math.atan2(at.px - at.sx, at.pz - at.sz), lift = (px, pz) => heightAt(x + px * Math.cos(ry) + pz * Math.sin(ry), z - px * Math.sin(ry) + pz * Math.cos(ry)) - y; G.world.colliders.push({ x, z, r: 0.95 }); let calling = 0;
+    const x = at.x + at.sx, z = at.z + at.sz, y = heightAt(x, z), ry = Math.atan2(at.px - at.sx, at.pz - at.sz), lift = (px, pz) => heightAt(x + px * Math.cos(ry) + pz * Math.sin(ry), z - px * Math.sin(ry) + pz * Math.cos(ry)) - y; G.world.solid('hang', { x, z, r: 0.95 }); let calling = 0;
     piece(x, z, k => {
       k.ball(1.25, '#6f7696', { y: 0.15, sy: 0.42, vary: 0.12 }).ball(0.95, '#8d93ac', { x: 0.25, y: 0.42, sy: 0.4, vary: 0.12 }); k.ball(0.8, '#7d84a4', { y: 1.35, sy: 1.5, sz: 0.62, vary: 0.08 }).ball(0.66, '#9aa1bd', { x: 0.08, y: 2.15, sy: 0.85, sz: 0.6, vary: 0.08 });
       for (let i = 0; i < 7; i++) { const a = i / 7 * T + 0.4, d = 2.1 + (i % 2) * 0.3, px = Math.cos(a) * d, pz = Math.sin(a) * d; k.ball(0.26 + (i % 3) * 0.06, i & 1 ? '#8d93ac' : '#b9c0dc', { x: px, z: pz, y: lift(px, pz) + 0.08, sy: 0.6, vary: 0.12 }); }
@@ -43,11 +43,22 @@ export function createWonders({ G, piece, spot, ticks, bin, give }) {
       after(2.6, () => { if (!H.dead && !G.boss && dist2d(pos.x, pos.z, at.x, at.z) < 34) G.startBoss('moondragon', { x: at.x, z: at.z, r: 16, still: true, yaw: Math.atan2(pos.x - at.x, pos.z - at.z) }); });
     }
     spot({ x, z, r: 3.6, text: 'Call the moon', when: () => !G.boss && calling <= 0, blip: () => !won('moondragon') && !G.boss, act: call });
-    ticks.push(dt => { calling -= dt; const d = dist2d(pos.x, pos.z, x, z); if (d > 60) return; const up = G.boss && G.boss.kind === 'moondragon'; face.lit.value += ((up ? 0.05 : calling > 0 ? 2.2 : 0.45 + U.uNight.value * 0.75 + Math.sin(G.time * 1.6) * 0.12) - face.lit.value) * Math.min(1, dt * 3); if (!up && d < 26 && Math.random() < dt * (calling > 0 ? 40 : 4)) { const a = R(0, T); fx.spark(x + Math.cos(a) * 1.1, y + R(0.4, 2.4), z + Math.sin(a) * 1.1, 0, R(0.4, 1), 0, Math.random() < 0.5 ? '#ffe9b0' : '#a9ccff', 1.5, 1.4, 0.22); } });
+    tick(dt => { calling -= dt; const d = dist2d(pos.x, pos.z, x, z); if (d > 60) return; const up = G.boss && G.boss.kind === 'moondragon'; face.lit.value += ((up ? 0.05 : calling > 0 ? 2.2 : 0.45 + U.uNight.value * 0.75 + Math.sin(G.time * 1.6) * 0.12) - face.lit.value) * Math.min(1, dt * 3); if (!up && d < 26 && Math.random() < dt * (calling > 0 ? 40 : 4)) { const a = R(0, T); fx.spark(x + Math.cos(a) * 1.1, y + R(0.4, 2.4), z + Math.sin(a) * 1.1, 0, R(0.4, 1), 0, Math.random() < 0.5 ? '#ffe9b0' : '#a9ccff', 1.5, 1.4, 0.22); } });
+    return () => calling;
+  }
+  /** Until it is called, the Moon Dragon sleeps on the air between the courtyard and the castle, where everybody on the road can see it. */
+  function dragon(at, calling) {
+    const body = createEnemy('moondragon'), g = body.group, home = V(at.x, heightAt(at.x, at.z) + 11, at.z - 30); let away = 0, k = 1; G.scene.add(g); g.position.copy(home); body.update(0.5); bin({ dispose() { g.removeFromParent(); body.dispose(); } });
+    tick(dt => {
+      const up = G.boss && G.boss.kind === 'moondragon', d = dist2d(pos.x, pos.z, home.x, home.z); if (up) { away = 9; k = 0; } else if (away > 0) away -= dt; // it needs a while to get back up
+      g.visible = !up && away <= 0 && d < 190; if (!g.visible) return; if (calling() <= 0) k = Math.min(1, k + dt / 5);
+      const t = G.time, c = calling() > 0 ? smooth(4, 1.4, calling()) : 0, rise = (1 - smooth(0, 1, k)) * 34; g.scale.setScalar(1.25 - 0.25 * c);
+      g.position.set(home.x + Math.sin(t * 0.21) * 3 * (1 - c), home.y + Math.sin(t * 0.55) * 0.9 + rise + (heightAt(at.x, at.z) - home.y) * c, home.z + (at.z - home.z) * c); g.rotation.y = Math.sin(t * 0.17) * 0.35 * (1 - c) + Math.atan2(pos.x - g.position.x, pos.z - g.position.z) * c; body.update(dt, { speed: 0 });
+    });
   }
   return {
-    meadow(L) { gone = 0; cairn(L.cairn); },
-    castle(L) { moonstone(L.moonstone); },
+    * meadow(L) { gone = 0; yield* cairn(L.cairn); },
+    * castle(L) { const calling = moonstone(L.moonstone); yield; dragon(L.moonstone, calling); },
     killed(e, first) { if (e.kind === 'moondragon') { if (first) after(4.2, () => { give({ charm: 'scale', coins: 200, hp: 2, mp: 2 }); G.save(); }, true); return; } if (e.kind !== 'cairnboss') return; gone = 75; if (first) after(2.8, () => { give({ charm: 'stone', coins: 120, hp: 2 }); G.save(); }, true); },
   };
 }

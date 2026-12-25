@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { heightAt, pathDist, LAYOUT, REGION, WORLD_R, QUALITY, U, mulberry, dist2d, lerp } from '../shared.js';
+import { heightAt, pathDist, LAYOUT, REGION, WORLD_R, QUALITY, U, mulberry, dist2d, lerp, LANDS, BORDER, PASS, landAt, nearLine } from '../shared.js';
 import { canvas, lin, NIGHT_GLSL, baseUniforms } from './util.js';
 import { shadeSpot } from './ground.js';
 
@@ -88,8 +88,17 @@ function pineGeometry(tiers, cards) {
   return finish(P, N, T, K, L);
 }
 
-export function placeTrees(colliders) { // positions first: the ground, grass and minimap need them
-  if (REGION.trees) return shadeTrees(REGION.trees(colliders), colliders);
+// The rings of trees round each land would stand in the neighbour's country and across the pass. Those go, and the pass gets trees of its own.
+function trim(list) {
+  const me = REGION, out = list.filter(t => { if (t.y !== undefined) return true; const x = t.x + me.ox, z = t.z + me.oz; if (landAt(z) !== me.i) return false; for (const d of LANDS) if (d !== me && Math.hypot(x - d.ox, z - d.oz) < d.R + 2) return false; return Math.hypot(t.x, t.z) < me.R - 4 || !PASS.some(p => nearLine(p, x, z).d < (t.kind === 'far' || t.kind === 'pinefar' ? 26 : 6)); });
+  const r = mulberry(9), LOOK = [['#5a9440', '#2f86d8'], ['#4a9a6a', '#8a3ee0'], ['#4b8c86', '#6a4cf0']];
+  PASS.forEach((p, b) => { for (let k = 0; k < 2; k++) for (let i = 0; i < 9; i++) { // two loose rows along the road, thicker behind
+    const z = BORDER[b] + 27 - i * 6.4 + (r() - .5) * 3, line = nearLine(p, 0, z), side = k ? 1 : -1, off = 8.5 + r() * 3 + (i % 3 === 1 ? 8 : 0), x = line.x + side * off, s = 0.95 + r() * 0.5, ry = r() * 6.283, far = off > 14, mix = r() < 0.5; if (landAt(z) !== me.i || nearLine(p, x, z).d < 7.5) continue;
+    const X = x - me.ox, Z = z - me.oz; if (out.some(t => t.y === undefined && dist2d(t.x, t.z, X, Z) < 6)) continue; const c = LOOK[b + (mix ? 1 : 0)]; out.push({ x: X, z: Z, kind: far ? 'far' : b ? 'birch' : 'wide', s: far ? s * 1.1 : s, ry, day: c[0], night: c[1] });
+  } }); return out;
+}
+export function placeTrees(colliders) { return shadeTrees(trim(REGION.trees ? REGION.trees(colliders) : meadowTrees()), colliders); }
+function meadowTrees() { // positions first: the ground, grass and minimap need them
   const r = mulberry(321), L = LAYOUT, list = [];
   const greens = ['#5a9440', '#79a63a', '#468a4c', '#92b03c', '#569450'], reds = ['#e2405c', '#d8365a', '#ee5a66'], blues = ['#2f86d8', '#2a9fd6', '#3a72d2', '#27b2d8'], violets = ['#a03ad8', '#8a3ee0', '#c044cc'];
   const pick = a => a[r() * a.length | 0];
@@ -106,7 +115,7 @@ export function placeTrees(colliders) { // positions first: the ground, grass an
   for (let i = 0, n = 0; i < 900 && n < 52; i++) { const a = r() * 6.283, d = 112 * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d; if (clear(x, z, 4.6)) { put(x, z, r() < 0.5 ? 'big' : 'wide', 0.8 + r() * 0.5); n++; } }
   for (let i = 0; i < 64; i++) { const a = i / 64 * 6.283 + r() * 0.07, d = 124 + r() * 48; put(Math.cos(a) * d, Math.sin(a) * d, 'far', 1.05 + r() * 0.7); }
   for (let i = 0, n = 0; i < 300 && n < 34; i++) { const a = r() * 6.283, d = 112 * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d; if (clear(x, z, 3.2)) { put(x, z, 'bush', 0.8 + r() * 0.7); n++; } }
-  return shadeTrees(list, colliders);
+  return list;
 }
 function shadeTrees(list, colliders) {
   for (const t of list) {
@@ -145,7 +154,8 @@ function treeMaterial() {
   return mat;
 }
 
-export function createTrees(scene, list) {
+const geos = {};
+export function* createTrees(scene, list) {
   const q = QUALITY ? 1 : 0;
   const base = { h: 7.2, w: 3.1, trunk: 0.5, arms: q ? 6 : 4, blob: 1.9, cards: q ? 34 : 13, leaf: q ? 1 : 1.4 };
   const make = {
@@ -154,16 +164,16 @@ export function createTrees(scene, list) {
     far: () => treeGeometry(5, { ...base, arms: 4, cards: q ? 12 : 8, leaf: 1.5, blob: 2.4 }),
     willow: () => treeGeometry(31, { ...base, h: 6.6, w: 2.9, blob: 1.75, trunk: 0.62, cards: q ? 24 : 9, hang: q ? 46 : 26 }), birch: () => treeGeometry(37, { ...base, h: 8, w: 1.7, blob: 1.25, trunk: 0.26, arms: q ? 5 : 4, cards: q ? 26 : 11, bark: true }),
     pine: () => pineGeometry(q ? 7 : 5, q ? 11 : 8), pinefar: () => pineGeometry(4, 6),
-  }, geos = {};
+  };
   const mat = treeMaterial();
   const cells = new Map(), m4 = new THREE.Matrix4(), e = new THREE.Euler(), Q = new THREE.Quaternion();
-  for (const t of list) { const c = t.kind === 'far' || t.kind === 'pinefar' ? 110 : 62, k = t.kind + Math.floor((t.x + 31) / c) + ',' + Math.floor((t.z + 31) / c); (cells.get(k) || cells.set(k, []).get(k)).push(t); }
+  for (const t of list) { const c = t.kind === 'far' || t.kind === 'pinefar' ? 110 : QUALITY ? 62 : 46, k = t.kind + Math.floor((t.x + 31) / c) + ',' + Math.floor((t.z + 31) / c); (cells.get(k) || cells.set(k, []).get(k)).push(t); }
   for (const l of cells.values()) {
     const kind = l[0].kind, src = geos[kind] ||= make[kind](), g = new THREE.BufferGeometry(); for (const a in src.attributes) g.setAttribute(a, src.attributes[a]);
     g.boundingSphere = src.boundingSphere; g.boundingBox = src.boundingBox;
     const D = new Float32Array(l.length * 3), N = new Float32Array(l.length * 3), m = new THREE.InstancedMesh(g, mat, l.length);
     l.forEach((t, i) => { lin(t.day).toArray(D, i * 3); lin(t.night).toArray(N, i * 3); m.setMatrixAt(i, m4.compose(V(t.x, t.y ?? heightAt(t.x, t.z) - 0.1, t.z), Q.setFromEuler(e.set(t.flip || 0, t.ry, 0)), V(t.s, t.s, t.s))); });
     g.setAttribute('iDay', new THREE.InstancedBufferAttribute(D, 3)); g.setAttribute('iNight', new THREE.InstancedBufferAttribute(N, 3));
-    m.computeBoundingSphere(); const far = kind === 'far' || kind === 'pinefar'; m.castShadow = !far; m.receiveShadow = !far; scene.add(m);
+    m.computeBoundingSphere(); const far = kind === 'far' || kind === 'pinefar'; m.castShadow = !far; m.receiveShadow = !far; m.userData.lim = far ? 330 : QUALITY ? 260 : 150; scene.add(m); yield;
   }
 }

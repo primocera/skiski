@@ -48,14 +48,14 @@ function herd(scene, geo, mat, n, shadow) {
 }
 const mats = [], SEE_B = (QUALITY ? 90 : 34) ** 2, SEE_D = (QUALITY ? 110 : 56) ** 2;
 export function createWildlife(scene) {
-  const rnd = mulberry(77), o = new THREE.Object3D(), W = REGION.wild, blocked = W ? W.blocked : [...LAYOUT.cottages, LAYOUT.windmill, LAYOUT.pond, LAYOUT.cart, { x: LAYOUT.arena.x, z: LAYOUT.arena.z, r: 15 }];
+  const rnd = mulberry(77), o = new THREE.Object3D(), W = REGION.wild, ox = REGION.ox, oz = REGION.oz, R0 = WORLD_R, blocked = W ? W.blocked.map(b => ({ x: b.x + ox, z: b.z + oz, r: b.r })) : [...LAYOUT.cottages, LAYOUT.windmill, LAYOUT.pond, LAYOUT.cart, { x: LAYOUT.arena.x, z: LAYOUT.arena.z, r: 15 }];
   const solid = mats[0] ||= critterMat(), wings = mats[1] ||= critterMat(THREE.DoubleSide), list = [], hostScene = scene; scene = new THREE.Group(); hostScene.add(scene);
-  const push = c => { for (const b of blocked) { const dx = c.x - b.x, dz = c.z - b.z, d = Math.hypot(dx, dz) || 1, r = b.r + 1.2; if (d < r) { c.x = b.x + dx / d * r; c.z = b.z + dz / d * r; } } const R = Math.hypot(c.x, c.z); if (R > WORLD_R - 4) { c.x *= (WORLD_R - 4) / R; c.z *= (WORLD_R - 4) / R; } };
+  const push = c => { for (const b of blocked) { const dx = c.x - b.x, dz = c.z - b.z, d = Math.hypot(dx, dz) || 1, r = b.r + 1.2; if (d < r) { c.x = b.x + dx / d * r; c.z = b.z + dz / d * r; } } const R = Math.hypot(c.x - ox, c.z - oz); if (R > R0 - 4) { c.x = ox + (c.x - ox) * (R0 - 4) / R; c.z = oz + (c.z - oz) * (R0 - 4) / R; } };
   const mk = (x, z, r, deer) => { const c = { hx: x, hz: z, x: x + (rnd() - .5) * r, z: z + (rnd() - .5) * r, yaw: rnd() * 6.28, goal: 0, t: rnd() * 3, hop: 0, len: 0, sp: 0, ph: rnd() * 6, neck: 0, nk: 0, s: .85 + rnd() * .35, scared: 0, deer, y: 0 }; push(c); list.push(c); return c; };
   const spots = W ? W.bunnies : [[-7, 37], [5, 43], [-9, 1], [9, -6], [-29, 40], [22, 27], [7, -42], [-44, -6]], per = QUALITY ? 4 : 3;
-  const bunnies = spots.flatMap(s => Array.from({ length: per }, () => mk(s[0], s[1], 5, false))), deer = (W ? W.deer : [[20, 46], [23, 43], [-34, 62], [-31, 65], [30, -58], [-46, -48], [-43, -46]]).map(s => mk(s[0], s[1], 4, true));
+  const bunnies = spots.flatMap(s => Array.from({ length: per }, () => mk(s[0] + ox, s[1] + oz, 5, false))), deer = (W ? W.deer : [[20, 46], [23, 43], [-34, 62], [-31, 65], [30, -58], [-46, -48], [-43, -46]]).map(s => mk(s[0] + ox, s[1] + oz, 4, true));
   const B = herd(scene, bunnyGeo(), solid, bunnies.length, !!QUALITY), D = herd(scene, deerGeo(), solid, deer.length, true);
-  const flies = Array.from({ length: QUALITY ? 48 : 24 }, () => { let x, z; do { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 80; x = Math.cos(a) * r; z = Math.sin(a) * r; } while (pathDist(x, z) > 16); return { x, z, p: rnd() * 60, r: 1 + rnd() * 2, h: .7 + rnd() * 1.1, s: .8 + rnd() * .6 }; });
+  const flies = Array.from({ length: QUALITY ? 48 : 24 }, () => { let x, z; do { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 80; x = ox + Math.cos(a) * r; z = oz + Math.sin(a) * r; } while (pathDist(x, z) > 16); return { x, z, p: rnd() * 60, r: 1 + rnd() * 2, h: .7 + rnd() * 1.1, s: .8 + rnd() * .6 }; });
   const F = herd(scene, flyGeo(), wings, flies.length, false), cols = W?.flies || [0xffffff, 0xffd34d, 0x7cc8ff, 0xff9ac4, 0xffa04d]; flies.forEach((f, i) => F.m.setColorAt(i, new THREE.Color(cols[i % 5])));
   const birds = Array.from({ length: 14 }, (_, i) => ({ f: i % 2, a: rnd() * .5 + (i % 2) * 2, r: 30 + rnd() * 9 + (i % 2) * 22, h: 17 + rnd() * 5 + (i % 2) * 6, p: rnd() * 9 })), V = herd(scene, birdGeo(), wings, birds.length, false);
   let t = 0;
@@ -75,7 +75,7 @@ export function createWildlife(scene) {
   }
   const put = (H, i, x, y, z, w) => { o.updateMatrix(); H.m.setMatrixAt(i, o.matrix); H.a.setXYZW(i, x, y, z, w); };
   o.rotation.order = 'YXZ';
-  return { dispose() { scene.removeFromParent(); for (const H of [B, D, F, V]) { H.m.geometry.dispose(); H.m.dispose(); } }, update(dt, pp, seen = () => true) {
+  return { group: scene, dispose() { scene.removeFromParent(); for (const H of [B, D, F, V]) { H.m.geometry.dispose(); H.m.dispose(); } }, update(dt, pp, seen = () => true) {
     t += dt; const day = clamp(1 - U.uNight.value * 1.3);
     for (const c of list) walk(c, dt, pp);
     let nb = 0, nd = 0, close = !!QUALITY; // only the ones close enough to be seen are drawn
@@ -83,7 +83,7 @@ export function createWildlife(scene) {
     for (let i = 0; i < deer.length; i++) { const c = deer[i]; if ((c.x - pp.x) ** 2 + (c.z - pp.z) ** 2 > SEE_D || !seen(c.x, c.z)) continue; if (Math.hypot(c.x - pp.x, c.z - pp.z) < 16) close = true; o.position.set(c.x, heightAt(c.x, c.z) + c.y, c.z); o.rotation.set(c.y ? Math.cos(c.ph) * -.08 : 0, c.yaw, 0); o.scale.setScalar(c.s); put(D, nd++, c.ph, clamp(c.sp * .5) * (.35 + clamp(c.sp / 7) * .45), c.neck, 0); }
     B.m.count = nb; D.m.count = nd; D.m.castShadow = close; B.m.visible = nb > 0; D.m.visible = nd > 0;
     F.m.visible = day > .02; if (F.m.visible) for (let i = 0; i < flies.length; i++) { const f = flies[i], a = t * .45 + f.p, x = f.x + Math.sin(a) * f.r + Math.sin(a * 2.7) * .5, z = f.z + Math.cos(a * 1.3) * f.r + Math.sin(a * 3.1) * .4; o.position.set(x, heightAt(x, z) + f.h + Math.sin(a * 4.3) * .25, z); o.rotation.set(-.25, Math.atan2(Math.cos(a) * f.r, -Math.sin(a * 1.3) * 1.3 * f.r), 0); o.scale.setScalar(f.s * day * 1.25 + .001); put(F, i, t * 17 + f.p * 5, .95, .35, 0); }
-    V.m.visible = day > .02; if (V.m.visible) for (let i = 0; i < birds.length; i++) { const b = birds[i], a = t * (b.f ? -.13 : .17) + b.a, cx = b.f ? 20 : -15, cz = b.f ? -20 : 8; o.position.set(cx + Math.cos(a) * b.r, b.h + Math.sin(t * .6 + b.p) * 1.2 + 4, cz + Math.sin(a) * b.r); o.rotation.set(0, b.f ? -a + Math.PI : -a, b.f ? .28 : -.28); o.scale.setScalar(1.3 * day + .001); put(V, i, t * 7 + b.p, .6 * clamp(Math.sin(t * .7 + b.p) + .75), .12, 0); }
+    V.m.visible = day > .02; if (V.m.visible) for (let i = 0; i < birds.length; i++) { const b = birds[i], a = t * (b.f ? -.13 : .17) + b.a, cx = ox + (b.f ? 20 : -15), cz = oz + (b.f ? -20 : 8); o.position.set(cx + Math.cos(a) * b.r, b.h + Math.sin(t * .6 + b.p) * 1.2 + 4, cz + Math.sin(a) * b.r); o.rotation.set(0, b.f ? -a + Math.PI : -a, b.f ? .28 : -.28); o.scale.setScalar(1.3 * day + .001); put(V, i, t * 7 + b.p, .6 * clamp(Math.sin(t * .7 + b.p) + .75), .12, 0); }
     for (const H of [B, D, F, V]) { H.m.instanceMatrix.needsUpdate = true; H.a.needsUpdate = true; }
   } };
 }

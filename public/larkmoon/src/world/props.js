@@ -61,16 +61,26 @@ export function moonGate(k, x, z, ry, colliders) {
   k.box(0.9, 0.6, 0.8, S, { x: 3.9, y: 0.2, z: 1.5, ry: 0.7, rz: 0.4 }).pop(); shadeSpot(x, z, 6, 0.5);
   for (const s of [-1, 1]) colliders.push({ x: x + Math.cos(ry) * s * 2.3, z: z - Math.sin(ry) * s * 2.3, r: 0.8 });
 }
+/** The road north, for people who cannot read: a mushroom, and under it a tower that hangs head down. dir says which way the arrows point. */
+export function signpost(k, { x, z, ry, dir }, colliders) {
+  k.push(x, ground(x, z), z, ry); k.cyl(0.13, 0.19, 4.1, W.dark, { y: 1.9 }, 8).ball(0.42, W.stone, { x: 0.25, y: 0.1, z: 0.1, sy: 0.6 }).ball(0.34, W.stone, { x: -0.3, y: 0.06, z: 0.12, sy: 0.6 });
+  k.box(0.4, 0.5, 0.4, '#ffd27a', { y: 4.12, glow: 1, vary: 0 }).box(0.5, 0.08, 0.5, W.dark, { y: 3.84 }).add(new THREE.ConeGeometry(0.42, 0.34, 4), W.dark, { y: 4.52, ry: 0.785 });
+  for (const [y, w] of [[3.15, 2.5], [2.1, 2.3]]) { const c = dir * 0.35; k.box(w, 0.82, 0.14, W.wood, { x: c, y, z: 0.2, vary: 0.04 }).box(0.58, 0.58, 0.139, W.wood, { x: c + dir * w / 2, y, z: 0.2, rz: 0.785, vary: 0.04 }).box(w - 0.1, 0.06, 0.15, W.dark, { x: c, y: y - 0.38, z: 0.2 }).box(w - 0.1, 0.06, 0.15, W.dark, { x: c, y: y + 0.38, z: 0.2 }); }
+  const a = dir * 0.35; k.cyl(0.09, 0.12, 0.34, W.cream, { x: a, y: 3.0, z: 0.31 }, 8).ball(0.31, '#e0455a', { x: a, y: 3.16, z: 0.3, sy: 0.72, sz: 0.35, glow: 0.25, vary: 0 }, 2); for (const [dx, dy] of [[-0.13, 0.05], [0.02, 0.13], [0.15, 0.04]]) k.ball(0.05, W.cream, { x: a + dx, y: 3.18 + dy, z: 0.41, sz: 0.5, glow: 0.3 });
+  k.box(0.62, 0.12, 0.08, '#a9a4c8', { x: a, y: 2.36, z: 0.31 }).box(0.26, 0.34, 0.08, '#a9a4c8', { x: a, y: 2.15, z: 0.31, glow: 0.25 }).add(new THREE.ConeGeometry(0.2, 0.3, 4), '#7a5ac0', { x: a, y: 1.85, z: 0.31, rx: Math.PI, sz: 0.4, glow: 0.35 });
+  k.pop(); colliders.push({ x, z, r: 0.4 }); shadeSpot(x, z, 1.6, 0.5); glows.push({ x, z, r: 5, c: '#ff9a3c' });
+}
 export function campfire(k, x, z, colliders) {
   const y = ground(x, z); k.push(x, y, z); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; k.ball(0.26, '#8f9290', { x: Math.cos(a) * 0.85, z: Math.sin(a) * 0.85, y: 0.1, sy: 0.75, vary: 0.2 }, 0); }
   for (let i = 0; i < 4; i++) k.cyl(0.09, 0.11, 1.25, W.dark, { y: 0.32, rx: 0.95, ry: i * 1.571 + 0.4, z: 0 }, 6); k.pop();
   for (const [a, l] of [[0.6, 1.7], [2.9, 1.5], [4.6, 1.8]]) { const X = x + Math.cos(a) * 2.6, Z = z + Math.sin(a) * 2.6; k.cyl(0.3, 0.32, l, W.wood, { x: X, y: ground(X, Z) + 0.24, z: Z, rx: 1.571, ry: -a, vary: 0.1 }, 9); }
   colliders.push({ x, z, r: 0.9 }); shadeSpot(x, z, 2, 0.6); glows.push({ x, z, r: 7, c: '#ff8a2c' });
 }
-function propShader(s, ring) {
-  baseUniforms(s); s.uniforms.uPlayer = U.uPlayer; s.uniforms.uRing = ring;
+function propShader(s, ring, far) {
+  baseUniforms(s); s.uniforms.uPlayer = U.uPlayer; s.uniforms.uRing = ring; s.uniforms.uFar = { value: far };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aGlow; varying vec2 vGlow; varying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow; vWP = (modelMatrix * vec4(position, 1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uPlayer; varying vec2 vGlow; varying vec3 vWP; uniform float uRing;\n${NIGHT_GLSL}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uPlayer; varying vec2 vGlow; varying vec3 vWP; uniform float uRing, uFar;\n${NIGHT_GLSL}`)
+      .replace('#include <fog_fragment>', '#ifdef USE_FOG\ngl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(uFar, smoothstep(fogNear, fogFar, vFogDepth)));\n#endif')
       .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 raw = diffuseColor.rgb; diffuseColor.rgb = nightTone(raw, vec3(.52, .60, .98), .6);')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       { float hd = distance(cameraPosition, uPlayer + vec3(0., 1., 0.)), dn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
@@ -78,25 +88,27 @@ function propShader(s, ring) {
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += raw * (vGlow.x * uNight * (1.9 + .25 * sin(uTime * 5. + vWP.x * 3. + vWP.z)) + vGlow.y * uRing * (2.6 + .8 * sin(uTime * 3. + vWP.x)));');
 }
 const ringOf = { value: 0 }; let propMat = null; // sibling materials that share the program but not the ring light
-export const propMaterial = ring => {
-  if (!ring && propMat) return propMat; const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); mat.customProgramCacheKey = () => 'prop';
-  mat.onBeforeCompile = s => propShader(s, ring || ringOf); if (!ring) propMat = mat; return mat;
+/** far: how much of it the haze may take, so that a landmark never disappears */
+export const propMaterial = (ring, far = 1) => {
+  if (!ring && far === 1 && propMat) return propMat; const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); mat.customProgramCacheKey = () => 'prop';
+  mat.onBeforeCompile = s => propShader(s, ring || ringOf, far); if (!ring && far === 1) propMat = mat; return mat;
 };
 
 // One big mesh cut into squares of ground, so the parts out of view are skipped.
-function cells(geo, size) {
+function* cells(geo, size) {
   const g = geo.index ? geo.toNonIndexed() : geo, P = g.attributes.position, by = new Map();
   for (let i = 0; i < P.count; i += 3) { const k = Math.floor((P.getX(i) + size / 2) / size) + ',' + Math.floor((P.getZ(i) + size / 2) / size); (by.get(k) || by.set(k, []).get(k)).push(i); }
-  return [...by.values()].map(l => { const o = new THREE.BufferGeometry(); for (const n in g.attributes) { const A = g.attributes[n], c = A.itemSize, d = new A.array.constructor(l.length * 3 * c); l.forEach((i, j) => d.set(A.array.subarray(i * c, (i + 3) * c), j * 3 * c)); o.setAttribute(n, new THREE.BufferAttribute(d, c, A.normalized)); } o.computeBoundingSphere(); return o; });
+  const out = []; for (const l of by.values()) { yield; const o = new THREE.BufferGeometry(); for (const n in g.attributes) { const A = g.attributes[n], c = A.itemSize, d = new A.array.constructor(l.length * 3 * c); l.forEach((i, j) => d.set(A.array.subarray(i * c, (i + 3) * c), j * 3 * c)); o.setAttribute(n, new THREE.BufferAttribute(d, c, A.normalized)); } o.computeBoundingSphere(); out.push(o); } return out;
 }
 
-export function createProps(scene, colliders) {
-  glows = []; if (REGION.props) return regionProps(scene, colliders);
+export function* createProps(scene, colliders) {
+  glows = []; if (REGION.props) return yield* regionProps(scene, colliders);
   const k = new Kit(), r = mulberry(55); let y;
   cottage(k, L.cottages[0], W.red); cottage(k, L.cottages[1], W.teal); cottage(k, L.cottages[2], '#b8693f');
   for (const c of L.cottages) colliders.push({ x: c.x, z: c.z, r: 3.1 });
   const sail = windmill(k); colliders.push({ x: L.windmill.x, z: L.windmill.z, r: 4 });
 
+  yield;
   // Fruit cart
   y = ground(L.cart.x, L.cart.z); k.push(L.cart.x, y, L.cart.z, 0.7);
   k.box(2.3, 0.14, 1.5, W.wood, { y: 0.85 }); for (const z of [-0.75, 0.75]) for (const h of [1.03, 1.27]) k.box(2.4, 0.2, 0.09, W.wood, { y: h, z }); for (const x of [-1.17, 1.17]) for (const h of [1.03, 1.27]) k.box(0.09, 0.2, 1.5, W.wood, { y: h, x });
@@ -105,6 +117,7 @@ export function createProps(scene, colliders) {
   for (let i = 0; i < 48; i++) k.ball(0.17, ['#ff8a26', '#f6b52c', '#e84a2a', '#c9d23c'][i & 3], { x: -0.95 + (i % 8) * 0.27, z: -0.55 + (i / 8 | 0) * 0.22, y: 1.3 + r() * 0.12 }, QUALITY ? 1 : 0); k.pop();
   colliders.push({ x: L.cart.x, z: L.cart.z, r: 1.5 }); shadeSpot(L.cart.x, L.cart.z, 2.6, 0.5);
 
+  yield;
   // Merchant stall behind Tilda
   const sx = L.tilda.x - 1.3, sz = L.tilda.z - 1.9; y = ground(sx, sz); k.push(sx, y, sz, 0.6);
   for (const x of [-1.6, 1.6]) for (const z of [-0.9, 0.9]) k.cyl(0.08, 0.09, 2.7, W.dark, { x, y: 1.35, z }, 6);
@@ -114,6 +127,7 @@ export function createProps(scene, colliders) {
   k.box(0.8, 0.7, 0.8, W.wood, { x: 2.3, y: 0.35, z: 0.3, ry: 0.3 }).cyl(0.42, 0.36, 0.9, W.wood, { x: -2.3, y: 0.42, z: 0.4 }, 10).cyl(0.44, 0.44, 0.08, W.dark, { x: -2.3, y: 0.6, z: 0.4 }, 10); k.pop();
   colliders.push({ x: sx, z: sz, r: 1.45 }); shadeSpot(sx, sz, 3.2, 0.5);
 
+  yield;
   // Hives and haystacks
   const hive = (x, z, s) => { k.push(x, ground(x, z), z, r() * 6, 0, 0, s); k.cyl(0.95, 1, 0.25, W.wood, { y: 0.15 }, 10); for (let i = 0; i < 7; i++) { const a = i / 7, q = 0.88 * Math.cos(a * a * 1.35); k.add(new THREE.TorusGeometry(q, 0.15, 5, 14), i & 1 ? '#d9a441' : W.straw, { y: 0.4 + i * 0.2, rx: 1.571 }); } k.ball(0.8, '#d9a441', { y: 0.75, sy: 1.1 }).ball(0.2, W.dark, { y: 0.62, z: 0.86, sz: 0.4 }).pop(); colliders.push({ x, z, r: s }); shadeSpot(x, z, 2, 0.5); };
   hive(-9.2, 30, 1); hive(29, 29, 0.9); hive(31, 30.5, 0.75);
@@ -123,13 +137,15 @@ export function createProps(scene, colliders) {
   const fence = (x, z, ry, n) => { for (let i = 0; i < n; i++) { const X = x + Math.cos(ry) * i * 1.9, Z = z - Math.sin(ry) * i * 1.9; if (pathDist(X, Z) < 2.3) continue; k.push(X, ground(X, Z), Z, ry + (r() - 0.5) * 0.08); for (const a of [-0.9, -0.45, 0, 0.45]) k.box(0.16, 1.1 + r() * 0.18, 0.1, '#7b4a30', { x: a, y: 0.45, rz: (r() - 0.5) * 0.12 }); for (const h of [0.4, 0.8]) k.box(1.95, 0.12, 0.08, W.dark, { y: h, z: 0.08, rz: (r() - 0.5) * 0.05 }); k.pop(); colliders.push({ x: X, z: Z, r: 0.75 }); } };
   fence(7, 36, 1.3, 4); fence(-9, 43, 0.15, 4); fence(-28, -2, 0.7, 4); fence(24, 12, 0.35, 5); fence(24, 30, -0.3, 5); fence(-7, -14, 1.4, 5); fence(40, 52, 0.2, 5);
 
-  for (const [x, z] of [[3.4, 25], [-3.4, 9], [-8.6, 10], [5.6, -6], [-20, -5], [-33, -15.6], [21, 26.5], [0, -34], [-27, 43], [3.2, 51], [27, 61], [3.6, -57]]) { lantern(k, x, z); colliders.push({ x, z, r: 0.3 }); }
+  for (const [x, z] of [[3.4, 25], [-4, 12], [-8.6, 10], [5.6, -6], [-20, -5], [-33, -15.6], [21, 26.5], [3.2, -34], [-27, 43], [3.2, 51], [27, 61], [3.6, -57], [-14, -61.2], [-27.9, -94.9], [-12.6, -111.2]]) { lantern(k, x, z); colliders.push({ x, z, r: 0.3 }); }
 
+  yield;
   // Mushroom hollow
   const caps = [['#e8485a', '#fff3e0'], ['#5b7be8', '#b9f3ff'], ['#9a55dd', '#ffd0ff'], ['#27a7a8', '#d5fff2']], h = L.hollow;
   for (let i = 0; i < 13; i++) { const a = i * 2.4 + 0.4, d = 5.5 + 11 * Math.sqrt(i / 13), x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d; if (pathDist(x, z) < 3) continue; const s = 1 + r() * 1.5, c = caps[i & 3]; mushroom(k, x, z, 1.6 + s * 1.5, 1 + s * 0.75, c[0], c[1], 0.75); colliders.push({ x, z, r: 0.55 + s * 0.2 }); shadeSpot(x, z, 3.5, 0.5); glows.push({ x, z, r: 4.5, c: i & 1 ? '#4a7dff' : '#a04dff' }); }
   for (let i = 0; i < 46; i++) { const a = r() * 6.283, d = 17 * Math.sqrt(r()), x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d; if (pathDist(x, z) > 1.6) { const c = caps[i & 3], s = 0.13 + r() * 0.2; k.cyl(s * 0.3, s * 0.4, s * 2, '#f1e3cf', { x, y: ground(x, z) + s, z }, 5).add(new THREE.SphereGeometry(s, 7, 4, 0, 6.283, 0, 1.6), c[0], { x, y: ground(x, z) + s * 1.7, z, glow: 0.5 }); } }
 
+  yield;
   // Standing stones. The rune face looks at the centre.
   const A = L.arena;
   for (let i = 0; i < 11; i++) {
@@ -143,24 +159,26 @@ export function createProps(scene, colliders) {
   }
   for (const [rad, n] of [[6, 26], [11.5, 46]]) for (let i = 0; i < n; i++) if (i % 5) { const a = i / n * 6.283; k.box(rad * 6.283 / n * 0.86, 0.1, 0.24, '#74d8e8', { x: A.x + Math.cos(a) * rad, y: ground(A.x + Math.cos(a) * rad, A.z + Math.sin(a) * rad) + 0.0, z: A.z + Math.sin(a) * rad, ry: -a + 1.571, ring: 0.9, glow: 0.06, vary: 0 }); }
 
+  yield;
   // Rocks, reeds, lilies, signpost
   for (let i = 0, n = 0; i < 200 && n < 40; i++) { const a = r() * 6.283, d = 114 * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d; if (pathDist(x, z) < 3 || dist2d(x, z, L.pond.x, L.pond.z) < 14 || dist2d(x, z, A.x, A.z) < 20 || colliders.some(c => dist2d(x, z, c.x, c.z) < c.r + 1.5)) continue; const s = 0.35 + r() * r() * 1.3; k.ball(s, '#9da09a', { x, y: ground(x, z) + s * 0.15, z, sy: 0.7, sx: 1.2, ry: a, vary: 0.15 }).ball(s * 0.55, '#8c9089', { x: x + s, y: ground(x + s, z) + 0.05, z: z + s * 0.4, sy: 0.7 }); if (s > 0.6) k.ball(s * 0.72, '#7ba04a', { x, y: ground(x, z) + s * 0.6, z, sy: 0.3, sx: 1.15, ry: a }); if (s > 0.45) colliders.push({ x, z, r: s * 1.05 }); n++; }
   const P = L.pond;
   for (let i = 0; i < 90; i++) { const a = Math.floor(i / 10) * 0.75 + r() * 0.42, d = 11.4 + r() * 1.8, x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d, H = 1.1 + r() * 0.9; k.add(new THREE.ConeGeometry(0.05, H, 3), '#6fa548', { x, y: POND_Y + H / 2 - 0.2, z, rz: (r() - 0.5) * 0.3 }); if (i % 3 === 0) k.cyl(0.07, 0.07, 0.36, '#7a4526', { x, y: POND_Y + H - 0.15, z }, 6); }
   for (let i = 0; i < 24; i++) { const a = i * 2.4, d = 4 + r() * 6.4, x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d, s = 0.35 + r() * 0.4; k.add(new THREE.CircleGeometry(s, 12, 0.3, 5.7), '#4f9f4a', { x, y: POND_Y + 0.05, z, rx: -1.571, ry: a }); if (i % 3 === 0) for (let j = 0; j < 6; j++) k.add(new THREE.ConeGeometry(0.09, 0.3, 4), '#ff9ccb', { x: x + Math.cos(j * 1.047) * 0.12, z: z + Math.sin(j * 1.047) * 0.12, y: POND_Y + 0.18, rz: -Math.cos(j * 1.047) * 0.7, rx: Math.sin(j * 1.047) * 0.7, glow: 0.4 }); }
   colliders.pond = { x: P.x, z: P.z, r: P.r - 1.2 }; colliders.push(colliders.pond);
-  k.push(4.3, ground(4.3, 9.6), 9.6, -0.3); k.cyl(0.08, 0.1, 2.2, W.dark, { y: 1 }, 6).box(1.25, 0.32, 0.08, W.wood, { x: 0.3, y: 1.8, z: 0.08, ry: 0.35 }).box(1.15, 0.3, 0.08, W.wood, { x: -0.3, y: 1.4, z: 0.08, ry: -0.4 }).pop();
+  for (const s of L.signs) signpost(k, s, colliders);
 
-  moonGate(k, L.gate.x, L.gate.z, L.gate.ry ?? 0.06, colliders);
+  yield;
   const mat = propMaterial();
-  for (const g of cells(k.build(), 58)) { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m); }
-  const s = new THREE.Mesh(sail.geo, mat); s.position.set(sail.x, sail.y, sail.z); s.rotation.y = sail.ry; s.castShadow = true; scene.add(s);
+  for (const g of yield* cells(k.build(), QUALITY ? 58 : 42)) { const m = new THREE.Mesh(g, mat); m.userData.lim = QUALITY ? 260 : 150; m.castShadow = m.receiveShadow = true; scene.add(m); }
+  const s = new THREE.Mesh(sail.geo, mat); s.position.set(sail.x, sail.y, sail.z); s.rotation.y = sail.ry; s.castShadow = true; s.userData.lim = 260; scene.add(s);
 
-  const pools = lightPools(scene);
-  return { ring: ringOf, update(dt) { s.rotation.z += dt * 0.45 * U.uWind.value; pools.visible = U.uNight.value > 0.02; } };
+  yield; const pools = lightPools(scene); pools.userData.lim = 0;
+  return { update(dt, near) { s.rotation.z += dt * 0.45 * U.uWind.value; pools.visible = near && U.uNight.value > 0.02; } };
 }
 
 // Light pools: one draped additive mesh, cheaper than real point lights
+export const setRing = k => { ringOf.value = k; };
 let poolMat = null;
 function lightPools(scene) {
   const gp = [], gc = [], gu = [], n = 6;
@@ -173,9 +191,10 @@ function lightPools(scene) {
 }
 
 // Later regions fill named kits, one mesh each, so whatever is behind the camera is never drawn.
-function regionProps(scene, colliders) {
-  const kits = new Map(), kit = n => kits.get(n) || kits.set(n, new Kit()).get(n), r = mulberry(55);
-  REGION.props({ kit, r, colliders, ground, glow: (x, z, R, c) => glows.push({ x, z, r: R, c }), shade: shadeSpot, QUALITY });
-  for (const k of kits.values()) { const g = k.build(); g.computeBoundingSphere(); const m = new THREE.Mesh(g, propMaterial()); m.castShadow = m.receiveShadow = true; scene.add(m); }
-  const pools = lightPools(scene); return { ring: ringOf, update() { pools.visible = U.uNight.value > 0.02; } };
+// `lim(name, metres)` says from how far away a kit is still drawn; `split(name, size)` cuts a kit that is spread over the whole land.
+function* regionProps(scene, colliders) {
+  const kits = new Map(), kit = n => kits.get(n) || kits.set(n, new Kit()).get(n), r = mulberry(55), lims = {}, cut = {}, own = {};
+  yield* REGION.props({ kit, r, colliders, ground, glow: (x, z, R, c) => glows.push({ x, z, r: R, c }), shade: shadeSpot, QUALITY, lim: (n, d) => { lims[n] = d; }, split: (n, s) => { cut[n] = s; }, paint: (n, m) => { own[n] = m; } });
+  for (const [n, k] of kits) { yield; const g = k.build(); k.p = k.n = k.c = k.g = null; for (const q of cut[n] ? yield* cells(g, cut[n]) : [g]) { q.computeBoundingSphere(); const m = new THREE.Mesh(q, own[n] || propMaterial()); m.name = n; m.castShadow = m.receiveShadow = true; m.userData.lim = lims[n] || 330; scene.add(m); } }
+  yield; const pools = lightPools(scene); pools.userData.lim = 0; return { update(dt, near) { pools.visible = near && U.uNight.value > 0.02; } };
 }

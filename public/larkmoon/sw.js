@@ -1,5 +1,5 @@
 // Fresh from the network when online, from the cache when not.
-const CACHE = 'larkmoon-1798178952';
+const CACHE = 'larkmoon-1798184376';
 const FILES = [
  "./",
  "index.html",
@@ -27,11 +27,9 @@ const FILES = [
  "src/main.js",
  "src/post.js",
  "src/quests.js",
- "src/regions/heights.js",
  "src/regions/kit.js",
  "src/regions/toad.js",
  "src/regions/hang.js",
- "src/regions/mere.js",
  "src/shared.js",
  "src/story.js",
  "src/ui-icons.js",

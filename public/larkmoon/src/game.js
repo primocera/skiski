@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LAYOUT, REGION, WORLD_R, MOBILE, MORE_LANDS, QUALITY, U, env, applyClock, regionOf, walkable, heightAt, clamp, lerp, smooth, damp, dist2d, angleDelta } from './shared.js';
+import { LAYOUT, REGION, LANDS, BORDER, W, landAt, landDist, landMix, setRegion, insideWorld, MOBILE, MORE_LANDS, QUALITY, U, env, applyClock, walkable, heightAt, clamp, lerp, smooth, damp, dist2d, angleDelta } from './shared.js';
 import { SKILLS, ITEMS, POTIONS, FOES, REGION_CAMPS, QUESTS, ROWAN, ROWAN_WAIT, MATS, UPGRADES, LOW, CHARMS } from './data.js';
 import { REGION_INFO, Q, settleSave } from './quests.js';
 import { createBrains } from './foes.js';
@@ -10,7 +10,7 @@ const KEY = 'larkmoon-save-1';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const skillOf = Object.fromEntries(SKILLS.map(s => [s.id, s]));
 const TITLE = 'Swordsman';
-export const savedRegion = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return ['toad', 'hang'].includes(s.region) || (MORE_LANDS && (s.far?.stage ?? s.stage) > 5) ? s.region : 'meadow'; } catch { return 'meadow'; } };
+export const savedRegion = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return ['toad', 'hang'].includes(s.region) ? s.region : 'meadow'; } catch { return 'meadow'; } };
 const BOSS = { // what the banners say, and the sword each one leaves behind
   mosshorn: { sub: 'Guardian of the stone ring', col: '#5dffb8', done: ['Mosshorn rests', 'The meadow is quiet again'], item: 'mossheart', cry: 'roar' },
   tolla: { sub: 'She rings in her sleep', col: '#8ff3ff', done: ['Tolla remembers', 'The bell is awake again'], item: 'bellmetal', cry: 'bell' },
@@ -22,7 +22,7 @@ const BOSS = { // what the banners say, and the sword each one leaves behind
 };
 const ZONES = {
   meadow: [['arena', 'Stone Ring', 'Lv 7'], ['hollow', 'Mushroom Hollow', 'Lv 3'], ['boarfield', 'Golden Rise', 'Lv 5'], ['pond', 'Moonwater', 'Lv 2'], ['orchard', 'Apple Orchard', 'Safe'], ['slimes', 'Dewfields', 'Lv 1'], ['bristle', "Bristle's Wallow", 'Lv 8'], ['cairn', 'The Old Cairn', 'Lv 8']],
-  toad: [['camp', 'Village Gate', 'Safe'], ['square', 'Toadstool Village', 'Safe'], ['brook', 'The Brook', 'Lv 6'], ['glen', 'Spore Glen', 'Lv 6'], ['ring', 'Wisp Ring', 'Lv 7'], ['pink', 'The Pink House', 'Quiet']],
+  toad: [['camp', 'Woodside Fire', 'Safe'], ['square', 'Toadstool Village', 'Safe'], ['brook', 'The Brook', 'Lv 6'], ['glen', 'Spore Glen', 'Lv 6'], ['ring', 'Wisp Ring', 'Lv 7'], ['pink', 'The Pink House', 'Quiet']],
   hang: [['camp', 'Quiet Camp', 'Safe'], ['west', 'West Meadow', 'Lv 7'], ['east', 'East Meadow', 'Lv 8'], ['court', 'The Courtyard', 'Lv 10']],
   mere: [['camp', 'Lakeside Camp', 'Safe'], ['beach', 'Shell Beach', 'Lv 9'], ['den', 'Croaker Pools', 'Lv 8'], ['grove', 'Willow Grove', 'Lv 8'], ['lotus', 'Lotus Bay', 'Lv 9'], ['king', 'Royal Pool', 'Lv 10'], ['shrine', 'Sunken Shrine', 'Lv 11']],
   heights: [['camp', 'Star Camp', 'Safe'], ['hollow', 'Fox Hollow', 'Lv 12'], ['starfield', 'Star Field', 'Lv 12'], ['choir', 'Four Stones', 'Quiet'], ['court', 'Old Court', 'Lv 13'], ['garden', 'Hidden Garden', 'Lv 14'], ['arena', 'Observatory', 'Lv 15']],
@@ -57,12 +57,26 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   function thinOne(o, person) { const m = skin(o); if (!m) return; const g = o.group.position, d = dist2d(g.x, g.z, pos.x, pos.z), dx = g.x - camera.position.x, dz = g.z - camera.position.z; m.visible = d < 10 || (d < 58 && seen(g.x, g.z)); if (person) m.castShadow = d < 13; }
   const seen = (x, z) => { const dx = x - camera.position.x, dz = z - camera.position.z, l = Math.hypot(gaze.x, gaze.z) || 1, f = (dx * gaze.x + dz * gaze.z) / l; return f > -2 && Math.abs(dx * gaze.z - dz * gaze.x) / l < f * camera.aspect + 5; }; // roughly inside the picture
   function thin() { camera.getWorldDirection(gaze); for (const n of npcs) thinOne(n, true); for (const n of story.npcs) thinOne(n, true); for (const e of foes) if (!e.at && e.body?.group) thinOne(e.body, false); }
-  const npcs = []; let wild = null; // Rowan and Tilda; everybody else belongs to story.js
-  function people() {
-    for (const o of npcs) { ui.untag(o.id); o.dispose(); } npcs.length = 0; wild?.dispose(); wild = createWildlife(scene);
-    if (REGION.id === 'meadow') for (const n of ['rowan', 'tilda']) { const o = createNPC(n), l = LAYOUT[n]; o.group.position.set(l.x, heightAt(l.x, l.z), l.z); scene.add(o.group); o.id = n; o.name = n[0].toUpperCase() + n.slice(1); o.role = n === 'rowan' ? 'Job master' : 'Merchant'; npcs.push(o); }
+  const npcs = [], wild = {}; // Rowan and Tilda, and the wild animals of each land; everybody else belongs to story.js
+  // ---------- lands come and go ----------
+  /** everything alive in a land, one thing at a time; world.js calls this when the scenery stands */
+  function* open(l) {
+    const id = l.id; yield; if (id === 'meadow') for (const n of ['rowan', 'tilda']) { const o = createNPC(n), p = LAYOUT[n]; o.group.position.set(p.x, heightAt(p.x, p.z), p.z); scene.add(o.group); o.id = n; o.name = n[0].toUpperCase() + n.slice(1); o.role = n === 'rowan' ? 'Job master' : 'Merchant'; npcs.push(o); yield; }
+    wild[id] = createWildlife(scene); wild[id].i = l.i; wild[id].group.visible = false; l.bodies = [wild[id].group]; yield;
+    const seen = {}; for (const c of REGION_CAMPS[id]) { const o = { ...c, x: c.x + l.d.ox, z: c.z + l.d.oz, land: id, foe: null, wait: 0 }; camps.push(o); const e = spawn(o.kind, o.x, o.z, o.lv, o, false); e.body.group.visible = false; if (!seen[o.kind]) { seen[o.kind] = 1; l.bodies.push(e.body.group); } yield; }
+    yield* story.open(id, l.live);
   }
-  let started = false, paused = false, time = 0, slow = 1, slowT = 0, stop = 0, trauma = 0, kick = 0, hurtFx = 0, talking = false, skipTo = null, eclipseT = 0, dark = 0, loading = false;
+  function close(l) {
+    const id = l.id; story.close(id); wild[id]?.dispose(); delete wild[id]; for (const c of camps) if (c.land === id && c.foe) removeFoe(c.foe); camps = camps.filter(c => c.land !== id);
+    if (id === 'meadow') { for (const o of npcs) { ui.untag(o.id); o.dispose(); } npcs.length = 0; }
+  }
+  /** the land under the hero's feet */
+  function setLand() { setRegion(LANDS[landAt(pos.z)].id); S.region = REGION.id; story.here(); }
+  function cross() {
+    const i = landAt(pos.z); if (i === REGION.i || Math.abs(pos.z - BORDER[Math.min(i, REGION.i)]) < 2) return; setLand(); save();
+    if (started && !boss && H.combat <= 0) ui.banner(REGION_INFO[REGION.id].name, REGION_INFO[REGION.id].desc);
+  }
+  let started = false, paused = false, time = 0, slow = 1, slowT = 0, stop = 0, trauma = 0, kick = 0, hurtFx = 0, talking = false, skipTo = null, eclipseT = 0, dark = 0;
   const timers = []; const after = (t, f, keep) => timers.push({ t, f, keep });
   const shake = (a) => { if (cfg.shake) trauma = Math.min(1, trauma + a); };
   const hitstop = (t) => { stop = Math.max(stop, t); };
@@ -121,7 +135,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   const slowmo = (k, t) => { slow = k; slowT = t; };
 
   function hurt(n, from, knock = 5) {
-    if (H.inv > 0 || H.dead || talking || loading) return false;
+    if (H.inv > 0 || H.dead || talking) return false;
     if (H.shield > 0) { H.shield--; H.inv = 0.4; audio.sfx('block', { pitch: 0.8 }); shake(0.15); number(pos, 1.9, 'blocked', 'xp'); if (!H.shield) popShield(); return false; }
     if (S.charm === 'stone' && H.steady) { H.steady = false; H.inv = 0.5; H.combat = 5; audio.sfx('clack', { pitch: 0.8 }); fx.burst(V(pos.x, pos.y + 1, pos.z), 14, '#c6b8e8', { speed: 4 }); number(pos, 1.9, 'steady', 'xp'); return false; }
     n = Math.max(1, Math.round(n * R(0.9, 1.1) * (100 / (100 + S.vit * 3)))); H.hp -= n; H.inv = 0.45; H.combat = 5; { const w = clamp(n / D.maxHp * 5, 0.25, 1); hurtFx = w * 0.8; kick = Math.max(kick, w * 0.6); }
@@ -216,10 +230,10 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
       } else if (d < 7 && roll < 0.75) { // slam
         e.t = 1.7; e.body.play('slam', 1.57); const x = e.p.x + Math.sin(e.yaw) * 3, z = e.p.z + Math.cos(e.yaw) * 3;
         strikeZone(x, z, 5, 0.85, e.atk * 1.15, col, e, () => { audio.sfx('slam'); shake(0.8); fx.decal(x, z, rage ? 13 : 8, 0, col, 0.7); fx.burst(V(x, heightAt(x, z) + 0.3, z), 40, '#c8a06a', { speed: 9, up: 5, gain: 0.8, size: 0.6 }); if (rage) for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28; hostile(fx.orb(V(x, heightAt(x, z) + 1, z), Math.sin(a) * 8, 0, Math.cos(a) * 8, 0.26, '#ff7ad9', 1.6), e.atk * 0.7); } });
-      } else if (roll < 0.9 || foes.length > 28) { // raining stones
+      } else if (roll < 0.9 || foes.filter(q => !q.camp).length > 11) { // raining stones
         e.t = 2.2; e.body.play('roar', 1.2); audio.sfx('roar', { vol: 0.7, pitch: 1.1 });
         for (let i = 0; i < (rage ? 9 : 6); i++) after(0.35 + i * 0.16, () => { if (e.dead) return; const x = pos.x + H.vel.x * 0.4 + R(i ? 4 : 0.2), z = pos.z + H.vel.z * 0.4 + R(i ? 4 : 0.2); fx.orb(V(x, heightAt(x, z) + 14, z), 0, -14 / 0.85, 0, 0.45, col, 0.85); strikeZone(x, z, 2.1, 0.85, e.atk * 0.8, col, e, () => { fx.decal(x, z, 3.4, 0, col, 0.45); fx.burst(V(x, heightAt(x, z) + 0.2, z), 16, col, { speed: 6 }); audio.sfx('meteor', { vol: 0.6, pan: pan({ x, y: 0, z }) }); shake(0.18); }); });
-      } else { e.t = 1.8; e.body.play('summon', 1.4); audio.sfx('howl'); for (let i = 0; i < 3; i++) { const a = R(0, 6.28); after(0.5 + i * 0.15, () => { const s = spawn('slime', LAYOUT.arena.x + Math.cos(a) * 8, LAYOUT.arena.z + Math.sin(a) * 8, 3); s.aggro = true; s.seen = 20; fx.decal(s.p.x, s.p.z, 2.2, 3, '#b58cff', 0.8); }); } }
+      } else { e.t = 1.8; e.body.play('summon', 1.4); audio.sfx('howl'); for (let i = 0; i < 3; i++) { const a = R(0, 6.28); after(0.5 + i * 0.15, () => { const s = spawn('slime', e.at.x + Math.cos(a) * 8, e.at.z + Math.sin(a) * 8, 3); s.aggro = true; s.seen = 20; fx.decal(s.p.x, s.p.z, 2.2, 3, '#b58cff', 0.8); }); } }
     } else if (d > 4) want = e.f.speed * (rage ? 1.45 : 1);
     return want;
   }
@@ -313,7 +327,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   // ---------- quests, talking, shop ----------
   const OLD = { x: 0, z: 0, title: '', text: '', progress: [] };
   function goal() { // compass, map and quest box all read this one answer
-    if (S.stage >= 5) return story.view(); if (REGION.id !== 'meadow') return story.homeward(QUESTS[S.stage]); const q = QUESTS[S.stage], p = S.turnin ? LAYOUT.rowan : LAYOUT[q.at]; OLD.x = p.x; OLD.z = p.z; OLD.title = q.title; OLD.text = S.turnin ? 'Return to Rowan' : q.text; OLD.progress = S.turnin ? [{ label: 'Done', n: q.of, of: q.of }] : q.of ? [{ label: q.label, n: S.count, of: q.of }] : []; return OLD;
+    if (S.stage >= 5) return story.view(); const L = W('meadow'), q = QUESTS[S.stage], p = S.turnin ? L.rowan : L[q.at]; OLD.x = p.x; OLD.z = p.z; OLD.title = q.title; OLD.text = S.turnin ? 'Return to Rowan' : q.text; OLD.progress = S.turnin ? [{ label: 'Done', n: q.of, of: q.of }] : q.of ? [{ label: q.label, n: S.count, of: q.of }] : []; return story.lead(OLD);
   }
   function refreshQuest() { const g = goal(); ui.setQuest({ title: g.title, text: g.text, progress: g.progress }); }
   function questReady() { S.turnin = true; audio.sfx('quest'); ui.banner('Done', 'Return to Rowan'); save(); }
@@ -334,7 +348,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   }
   const up2 = () => 1.8;
   // anything that opens a text box stops the hero until it is read
-  async function interact() { if (!started || talking || H.dead || loading || !hot) return; const r = hot.act(); if (r && r.then) { talking = true; inp.held = false; H.vel.set(0, 0, 0); promptOn = null; ui.setPrompt(null); await r; talking = false; } }
+  async function interact() { if (!started || talking || H.dead || !hot) return; const r = hot.act(); if (r && r.then) { talking = true; inp.held = false; H.vel.set(0, 0, 0); promptOn = null; ui.setPrompt(null); await r; talking = false; } }
   let hot = null, promptOn = null, appleT = 0;
   function findHot() {
     for (const n of npcs) if (dist2d(pos.x, pos.z, n.group.position.x, n.group.position.z) < 3.2) return { text: 'Talk to ' + n.name, act: () => { talk(n); } };
@@ -351,7 +365,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
     if (name === 'journal') return story.journal(); if (name === 'forge') return forge();
     if (name === 'shop') return { items: [...Object.entries(POTIONS).map(([id, p]) => ({ id, ...p, owned: false })), ...Object.entries(ITEMS).filter(([, i]) => i.price && !i.make).map(([id, i]) => ({ id, ...i, owned: S.items.includes(id) }))], coins: S.coins };
     if (name === 'skills') return SKILLS.map(skillView).filter(s => !s.hidden || (MORE_LANDS && S.stage >= 5)); if (name === 'settings') return { ...cfg };
-    return { canvas: world.minimap, x: pos.x, z: pos.z, heroYaw: H.yaw, blips: blips(), region: REGION.id };
+    return { maps: world.maps(), x: pos.x, z: pos.z, heroYaw: H.yaw, blips: blips(), region: REGION.id, mid: { x: REGION.ox, z: REGION.oz } };
   }
   const forged = (id, n = S.up[id] || 0) => ({ atk: Math.round(ITEMS[id].atk * (1 + n / 7)), name: ITEMS[id].name + (n ? ' +' + n : '') });
   const common = () => LOW.reduce((a, k) => a + (S.mats[k] || 0), 0);
@@ -364,9 +378,9 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   const panel = (n) => { if (!started || talking) return; audio.sfx('ui'); ui.togglePanel(n, data(n)); };
 
   // moonpetals
-  const home = regionOf('meadow'), petals = Array.from({ length: 9 }, (_, i) => { const a = i / 9 * 6.283 + 0.3, P = home.layout.pond, r = P.r + 2.5 + (i % 3) * 2.2; return { x: P.x + Math.cos(a) * r, z: P.z + Math.sin(a) * r, wait: 0, g: null }; });
+  const petals = Array.from({ length: 9 }, (_, i) => { const a = i / 9 * 6.283 + 0.3, P = W('meadow').pond, r = P.r + 2.5 + (i % 3) * 2.2; return { x: P.x + Math.cos(a) * r, z: P.z + Math.sin(a) * r, wait: 0, g: null }; });
   { const leaf = new THREE.SphereGeometry(1, 10, 6).scale(0.13, 0.05, 0.3).translate(0, 0, 0.26), pm = new THREE.MeshStandardMaterial({ color: '#dff4ff', emissive: '#7fc8ff', emissiveIntensity: 1.7, side: THREE.DoubleSide }), core = new THREE.SphereGeometry(0.11, 10, 8), cm = new THREE.MeshStandardMaterial({ color: '#fff3b0', emissive: '#ffe27a', emissiveIntensity: 2.4 });
-    for (const p of petals) { const g = new THREE.Group(), im = new THREE.InstancedMesh(leaf, pm, 12), m = new THREE.Matrix4(); for (let i = 0; i < 12; i++) im.setMatrixAt(i, m.makeRotationFromEuler(new THREE.Euler(i < 6 ? -0.35 : -0.95, i * 1.047 + (i < 6 ? 0 : 0.5), 0, 'YXZ'))); g.add(im, new THREE.Mesh(core, cm)); g.position.set(p.x, home.height(p.x, p.z) + 0.55, p.z); g.scale.setScalar(0.001); g.visible = false; scene.add(g); p.g = g; } }
+    for (const p of petals) { const g = new THREE.Group(), im = new THREE.InstancedMesh(leaf, pm, 12), m = new THREE.Matrix4(); for (let i = 0; i < 12; i++) im.setMatrixAt(i, m.makeRotationFromEuler(new THREE.Euler(i < 6 ? -0.35 : -0.95, i * 1.047 + (i < 6 ? 0 : 0.5), 0, 'YXZ'))); g.add(im, new THREE.Mesh(core, cm)); g.position.set(p.x, heightAt(p.x, p.z) + 0.55, p.z); g.scale.setScalar(0.001); g.visible = false; scene.add(g); p.g = g; } }
   function updatePetals(dt) { const q = QUESTS[S.stage], act = q && q.type === 'petal' && !S.turnin; if (S.stage > 4 && !petals[0].g.visible) return; for (const p of petals) { p.wait -= dt; const open = act && U.uNight.value > 0.6 && p.wait <= 0, s = p.g.scale.x = damp(p.g.scale.x, open ? 1.25 : 0.001, 5, dt); p.g.scale.set(s, s, s); p.g.visible = s > 0.01; if (!p.g.visible) continue; p.g.rotation.y += dt * 0.6; if (open && Math.random() < dt * 5) fx.spark(p.x + R(0.4), p.g.position.y, p.z + R(0.4), 0, R(0.5, 1.2), 0, '#9fdcff', 1.6, 1.4, 0.25); if (open && s > 0.9 && dist2d(pos.x, pos.z, p.x, p.z) < 1.5) { p.wait = 60; S.count++; fx.burst(p.g.position, 26, '#bfe6ff', { speed: 4, up: 3, g: -1, shape: 1, life: 1 }); audio.sfx('pickup', { pitch: 1 + S.count * 0.08 }); if (S.count >= q.of) questReady(); refreshQuest(); } } }
 
   // ---------- movement ----------
@@ -376,7 +390,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   /** pushes a point out of trees and walls; px, pz is where the walker stands, so water and cliffs can be slid along */
   function confine(x, z, r = 0.45, px = pos.x, pz = pos.z) {
     for (const c of world.colliders) { const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), m = c.r + r; if (d < m) { const k = d > 1e-4 ? m / d : 1; x = c.x + (d > 1e-4 ? dx * k : m); z = c.z + dz * k; } }
-    const d = Math.hypot(x, z); if (d > WORLD_R) { x *= WORLD_R / d; z *= WORLD_R / d; }
+    const c = insideWorld(x, z); x = c.x; z = c.z;
     if (!can(x, z) && can(px, pz)) { if (can(x, pz)) z = pz; else if (can(px, z)) x = px; else { x = px; z = pz; } }
     tmp.x = x; tmp.z = z; return tmp;
   }
@@ -434,7 +448,8 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   }
 
   // ---------- camera ----------
-  const cam = { yaw: 0, pitch: 0.21, dist: MOBILE ? 11.5 : 13.6, d: 13.6, look: V(pos.x, pos.y + 1.2, pos.z), idle: 0, fov: 50, k: 1 }; let cine = null;
+  const lean = z => { landMix(z, mixed); return 0.21 - 0.15 * mixed[2]; }, mixed = [0, 0, 0]; // under the hanging castle the eye looks up a little
+  const cam = { yaw: 0, base: 0.21, pitch: 0.21, dist: MOBILE ? 11.5 : 13.6, d: 13.6, look: V(pos.x, pos.y + 1.2, pos.z), idle: 0, fov: 50, k: 1 }; let cine = null;
   const cp = V(), cl = V();
   function updateCamera(dt, raw) {
     if (inp.keys.has('ArrowLeft')) { cam.yaw += raw * 2; cam.idle = 0; } if (inp.keys.has('ArrowRight')) { cam.yaw -= raw * 2; cam.idle = 0; }
@@ -442,6 +457,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
     const port = size.h > size.w; 
     if (!started) { const a = time * 0.09 + 0.5; cl.set(pos.x, pos.y + 1.7, pos.z); cp.set(pos.x + Math.sin(a) * 8.5, 0, pos.z + Math.cos(a) * 8.5); cp.y = Math.max(pos.y + 2.4, heightAt(cp.x, cp.z) + 1.4); camera.position.copy(cp); camera.lookAt(cl); cam.look.copy(cl); return; }
     if (inp.mag > 0.1 && cam.idle > 0.7 && MOBILE) cam.yaw -= clamp(inp.x, -1, 1) * raw * 0.9; // phones: the view leans into the turn
+    { const b = lean(pos.z); cam.pitch += b - cam.base; cam.base = b; }
     let yaw = cam.yaw, pitch = cam.pitch, dist = cam.dist * (port ? 1.18 : 1) + (boss ? (boss.big === 2 ? 2.8 : 1.6) : 0) + U.uEclipse.value * 4;
     const lx = pos.x + H.vel.x * 0.12, lz = pos.z + H.vel.z * 0.12; cam.look.x = damp(cam.look.x, lx, 11, raw); cam.look.z = damp(cam.look.z, lz, 11, raw); cam.look.y = damp(cam.look.y, pos.y + (port ? 1.2 : 1.7), 9, raw);
     cam.d = damp(cam.d, dist, 3.5, raw); cl.copy(cam.look);
@@ -468,17 +484,17 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
 
   let zone = '';
   function blips() { const b = []; for (const e of foes) if (!e.dead && dist2d(e.p.x, e.p.z, pos.x, pos.z) < 60) b.push({ x: e.p.x, z: e.p.z, kind: e.at ? 'boss' : 'enemy' }); for (const n of npcs) b.push({ x: n.group.position.x, z: n.group.position.z, kind: 'npc' }); for (const n of story.npcs) b.push({ x: n.group.position.x, z: n.group.position.z, kind: 'npc' }); for (const g of story.signs) b.push({ x: g.x, z: g.z, kind: 'gate' }); story.blips(b); for (const p of petals) if (p.g.visible) b.push({ x: p.x, z: p.z, kind: 'loot' }); const g = goal(); b.push({ x: g.x, z: g.z, kind: 'quest' }); return b; }
-  let slowTick = 0, bl = [];
+  let slowTick = 0, bl = [], maps = [];
   function updateUi(raw) {
     ui.setHero({ name: TITLE, level: S.level, hp: Math.round(H.hp), maxHp: D.maxHp, mp: Math.floor(H.mp), maxMp: D.maxMp, xp: S.xp, xpNext: D.xpNext, points: S.points, coins: S.coins, hpPots: S.hpPots, mpPots: S.mpPots, twin: S.twin });
     for (const s of SKILLS) if (ready(s)) ui.skillState(s.id, { cdLeft: cds[s.id], cdMax: s.cd, locked: S.level < s.lv, usable: H.mp >= s.mp });
-    if ((slowTick -= raw) < 0) { slowTick = 0.12; bl = blips(); refreshQuest(); const me = REGION_INFO[REGION.id]; let z = REGION.id === 'meadow' && Math.hypot(pos.x, pos.z - 12) <= 38 ? ['Larkmoon Village', 'Safe'] : [me.name, me.lv]; for (const [k, n, l] of ZONES[REGION.id]) if (dist2d(pos.x, pos.z, LAYOUT[k].x, LAYOUT[k].z) < (LAYOUT[k].r || 12) + 4) { z = [n, l]; break; } if (z[0] !== zone) { zone = z[0]; ui.setZone(z[0], z[1]); } const h = talking || H.dead || ui.panelOpen ? null : findHot(); const pt = h ? h.text : null; if (pt !== promptOn) { promptOn = pt; ui.setPrompt(pt); } hot = h; }
-    ui.minimap(world.minimap, { x: pos.x, z: pos.z, yaw: cam.yaw + Math.PI, heroYaw: H.yaw, blips: bl, night: U.uNight.value });
+    if ((slowTick -= raw) < 0) { slowTick = 0.12; bl = blips(); maps = world.maps(); refreshQuest(); const me = REGION_INFO[REGION.id]; let z = REGION.id === 'meadow' && Math.hypot(pos.x, pos.z - 12) <= 38 ? ['Larkmoon Village', 'Safe'] : [me.name, me.lv]; for (const [k, n, l] of ZONES[REGION.id]) if (dist2d(pos.x, pos.z, LAYOUT[k].x, LAYOUT[k].z) < (LAYOUT[k].r || 12) + 4) { z = [n, l]; break; } if (z[0] !== zone) { zone = z[0]; ui.setZone(z[0], z[1]); } const h = talking || H.dead || ui.panelOpen ? null : findHot(); const pt = h ? h.text : null; if (pt !== promptOn) { promptOn = pt; ui.setPrompt(pt); } hot = h; }
+    ui.minimap(maps, { x: pos.x, z: pos.z, yaw: cam.yaw + Math.PI, heroYaw: H.yaw, blips: bl, night: U.uNight.value });
     for (const n of npcs) tagNpc(n); for (const n of story.npcs) tagNpc(n); for (const g of story.signs) tagSign(g);
     const g = goal(), gd = dist2d(g.x, g.z, pos.x, pos.z), lens = boss && dark > 0; fx.beacon.visible = lens ? gd > 2.6 : gd > 13 && !boss; if (fx.beacon.visible) fx.beacon.position.set(g.x, heightAt(g.x, g.z), g.z);
   }
-  /** a name that floats over a gate, like the ones over people */
-  function tagSign(g) { const d = dist2d(g.x, g.z, pos.x, pos.z), s = started && d < 44 && d > 3 && !talking && !boss && project(g.x, g.y, g.z); if (s && s.ok) ui.tag(g.id, { x: clamp(s.x, 110, size.w - 110), y: Math.max(s.y, size.w < 700 ? 205 : 60), visible: true, text: g.text, sub: g.sub, kind: 'npc' }); else ui.untag(g.id); }
+  /** a name that floats over a signpost, like the ones over people */
+  function tagSign(g) { const d = dist2d(g.x, g.z, pos.x, pos.z), s = started && d < 30 && d > 3 && !talking && !boss && project(g.x, g.y, g.z); if (s && s.ok) ui.tag(g.id, { x: clamp(s.x, 110, size.w - 110), y: Math.max(s.y, size.w < 700 ? 205 : 60), visible: true, text: g.text, sub: g.sub, kind: 'npc' }); else ui.untag(g.id); }
   function tagNpc(n) { const p = n.group.position, d = dist2d(p.x, p.z, pos.x, pos.z), s = d < 34 && d > 2 && project(p.x, p.y + (n.height || 1.75) + 0.75, p.z), q = QUESTS[S.stage]; if (s && s.ok && !talking) { const m = S.stage >= 5 ? story.mark(n.id) : n.id === 'rowan' && q && (S.turnin || q.type === 'talk') ? '◆' : ''; ui.tag(n.id, { x: s.x, y: s.y, visible: true, text: n.name, sub: m ? n.role + '  ' + m : n.role, kind: 'npc' }); } else ui.untag(n.id); }
 
   // ---------- actions exposed to UI and keys ----------
@@ -492,24 +508,17 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
     upgrade: id => { const n = S.up[id] || 0, u = UPGRADES[n]; if (!u || S.coins < u.coins || common() < u.low) { audio.sfx('deny'); return; } S.coins -= u.coins; for (let c = u.low; c > 0; c--) { let b = LOW[0]; for (const k of LOW) if ((S.mats[k] || 0) > (S.mats[b] || 0)) b = k; S.mats[b]--; } S.up[id] = n + 1; audio.sfx('clack', { pitch: 0.6 }); audio.sfx('levelup', { pitch: 1.4 }); ui.toast(forged(id).name + ' is ready', 'loot'); save(); ui.openPanel('forge', data('forge')); },
     track: id => { S.track = id; audio.sfx('ui'); save(); refreshQuest(); ui.openPanel('journal', data('journal')); },
     setting: (k, v) => { if (k === 'reset') { try { localStorage.removeItem(KEY); } catch {} location.reload(); return; } cfg[k] = v; applyCfg(); save(); }, close() {},
-    start: () => { if (started) return; audio.unlock(); audio.sfx('open'); from.copy(camera.position); cam.yaw = 0; cam.look.set(pos.x, pos.y + 1.4, pos.z); started = true; blend = 0; ui.hideTitle(); refreshQuest(); if (MORE_LANDS && S.stage === 5) after(2, () => ui.toast('Rowan is looking at the sky. Talk to him', 'quest')); ui.log('general', MOBILE ? 'Welcome to Larkmoon' : 'WASD to move, click to attack, Shift to dash'); if (!MOBILE) ui.log('general', 'T turns the sky from day to night'); },
+    start: () => { if (started) return; audio.unlock(); audio.sfx('open'); from.copy(camera.position); cam.yaw = 0; cam.look.set(pos.x, pos.y + 1.4, pos.z); started = true; blend = 0; ui.hideTitle(); refreshQuest(); ui.log('general', MOBILE ? 'Welcome to Larkmoon' : 'WASD to move, click to attack, Shift to dash'); if (!MOBILE) ui.log('general', 'T turns the sky from day to night'); },
   };
   function applyCfg() { audio.setSound(cfg.sound); audio.setMusic(cfg.music); game.onQuality?.(cfg.quality); }
 
-  // ---------- regions ----------
-  function enter(from) { S.region = REGION.id; people(); camps = REGION_CAMPS[REGION.id].map(c => ({ ...c, foe: null, wait: 0 })); story.load(); camps.forEach(c => { if (!(c.behind && S.stage < Q.seals)) spawn(c.kind, c.x, c.z, c.lv, c, false); }); const g = LAYOUT.gates?.[from]?.out, p = g || (from ? LAYOUT.gate : LAYOUT.spawn); place(p.x, p.z - (from && !g ? 4.5 : 0), p.yaw); }
-  function place(x, z, yaw = 0) { pos.set(x, heightAt(x, z), z); H.vel.set(0, 0, 0); H.yaw = Math.PI + yaw; cam.yaw = yaw; cam.pitch = REGION.pitch ?? 0.21; cam.look.set(pos.x, pos.y + 1.4, pos.z); U.uPlayer.value.copy(pos); hero.group.rotation.y = H.yaw; }
-  async function travel(id) {
-    if (loading || id === REGION.id) return; loading = true; audio.sfx('rift'); ui.setPrompt(null); promptOn = null; hot = null; inp.held = false; H.vel.set(0, 0, 0); H.inv = 2; await ui.fade(REGION_INFO[id].name, REGION_INFO[id].desc);
-    for (const t of timers) if (t.keep) t.f(); timers.length = 0; endBoss(); while (foes.length) removeFoe(foes[0]); fx.clear(); story.clear(); H.shield = 0; if (H.echo > 0) { H.echo = 0; ghost.group.visible = false; } fx.beacon.visible = false; bossLock = 2;
-    const from = REGION.id; S.region = id; await world.load(id); enter(from); save(); refreshQuest(); zone = ''; slow = 1; loading = false; game.fresh = 4;
-  }
-  const G = { goal, pos, H, D, fx, ui, audio, after, foes, scene, camera, world, pan, hurt, hostile, strikeZone, face, shake, spawn, removeFoe, step, reachable, settle, confine, gainMat, getItem, gainXp, save, refreshQuest, startBoss, travel, get S() { return S; }, get boss() { return boss; }, get time() { return time; },
+  function place(x, z, yaw = 0) { pos.set(x, heightAt(x, z), z); H.vel.set(0, 0, 0); H.yaw = Math.PI + yaw; cam.yaw = yaw; cam.pitch = cam.base = lean(z); setLand(); cam.look.set(pos.x, pos.y + 1.4, pos.z); U.uPlayer.value.copy(pos); hero.group.rotation.y = H.yaw; }
+  const G = { goal, pos, H, D, fx, ui, audio, after, foes, scene, camera, world, pan, hurt, hostile, strikeZone, face, shake, spawn, removeFoe, step, reachable, settle, confine, gainMat, getItem, gainXp, save, refreshQuest, startBoss, get S() { return S; }, get boss() { return boss; }, get time() { return time; },
     skipTo(t) { if (Math.abs(((t - env.clock) % 1 + 1.5) % 1 - 0.5) < 0.02) return; skipTo = t; audio.sfx('skip'); }, dim(k) { dark = k; }, refreshSkills() { ui.setSkills(SKILLS.filter(ready).map(skillView)); }, lenses: null, lensesLit: () => 0, rays() {}, place, endBoss, get dark() { return dark; }, cds };
-  const brains = createBrains(G), story = createStory(G); enter(false);
+  const brains = createBrains(G), story = createStory(G);
 
   const game = {
-    G, story, travel, quests: QUESTS, get hot() { return hot; }, get loading() { return loading; }, get boss() { return boss; }, on, cfg, hero, pos, H, cam, size, foes, data, inp, applyCfg, get S() { return S; }, D, get started() { return started; }, wakeBoss, gainXp, damage, can, setQuestStage(n) { S.stage = n; S.count = 0; S.turnin = false; S.qd = {}; refreshQuest(); },
+    G, story, world, quests: QUESTS, get hot() { return hot; }, get boss() { return boss; }, on, cfg, hero, pos, H, cam, size, foes, data, inp, applyCfg, get S() { return S; }, D, get started() { return started; }, wakeBoss, gainXp, damage, can, setQuestStage(n) { S.stage = n; S.count = 0; S.turnin = false; S.qd = {}; refreshQuest(); },
     init() { G.refreshSkills(); refreshQuest(); applyClock(); applyCfg(); ui.showTitle(); },
     key(code, down) {
       if (!down) { inp.keys.delete(code); return; } if (inp.keys.has(code)) return; inp.keys.add(code); if (!started) { if (code === 'Enter' || code === 'Space') { inp.keys.delete(code); on.start(); } return; }
@@ -522,12 +531,12 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
       const ps = ui.panelOpen && !MOBILE ? 1 : 1; time += raw; if (slowT > 0) { slowT -= raw; if (slowT <= 0) slow = 1; } let dt = raw * slow * ps; if (stop > 0) { stop -= raw; dt *= 0.06; }
       U.uTime.value += dt; readInput(); updateClock(dt, raw);
       for (let i = timers.length - 1; i >= 0; i--) { const t = timers[i]; if ((t.t -= dt) <= 0) { timers.splice(i, 1); t.f(); } }
-      updateHero(dt); updateFoes(dt); brains.update(dt); updatePetals(dt); for (const n of npcs) n.update(dt, pos); story.update(dt); if (!QUALITY) thin(); wild.update(dt, pos, QUALITY ? undefined : seen); post.grade.uDark.value = damp(post.grade.uDark.value, dark, 3, dt);
+      updateHero(dt); cross(); updateFoes(dt); brains.update(dt); updatePetals(dt); for (const n of npcs) n.update(dt, pos); story.update(dt); if (!QUALITY) thin(); for (const id in wild) { const w = wild[id], near = landDist(w.i, pos.z) < 60; w.group.visible = near; if (near) w.update(dt, pos, QUALITY ? undefined : seen); } post.grade.uDark.value = damp(post.grade.uDark.value, dark, 3, dt);
       fx.updateLoot(dt, pos, k => { if (k) audio.sfx('pickup', { vol: 0.25, pitch: R(1.3, 1.7) }); else { S.coins += S.charm === 'bell' ? 2 : 1; audio.sfx('coin', { vol: 0.5, pitch: R(0.95, 1.1) }); } });
-      fx.update(dt); updateCamera(dt, raw); camera.updateMatrixWorld(); world.setRingLit(ring = damp(ring, boss && boss.big === 2 ? 1 : 0, 2, dt)); world.update(dt, pos, camera); if (started) updateUi(raw);
-      audio.music({ night: U.uNight.value, combat: clamp(H.combat / 2), boss: boss ? 1 : 0 });
+      fx.update(dt); updateCamera(dt, raw); camera.updateMatrixWorld(); world.setRingLit(ring = damp(ring, boss && boss.big === 2 ? 1 : 0, 2, dt)); world.update(dt, pos, camera, started ? 4 : 10); if (started) updateUi(raw);
+      audio.music({ night: U.uNight.value, combat: clamp(H.combat / 2), boss: boss ? 1 : 0, land: REGION.i });
     },
   };
-  let ring = 0;
+  let ring = 0; setLand(); const home = LAYOUT.spawn; world.settle({ open, close }); place(home.x, home.z);
   return game;
 }

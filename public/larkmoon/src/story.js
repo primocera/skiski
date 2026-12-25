@@ -1,6 +1,6 @@
 // Runs chapters 2 and 3: people, things you can touch, quest rules, goals. game.js owns fighting and movement; this file owns the rest.
 import * as THREE from 'three';
-import { LAYOUT, REGION, U, env, heightAt, clamp, damp, lerp, dist2d, angleDelta, MORE_LANDS } from './shared.js';
+import { LAYOUT, REGION, W, landAt, landDist, regionOf, nextStep, U, env, heightAt, clamp, damp, lerp, dist2d, angleDelta, MORE_LANDS } from './shared.js';
 import { QUESTS, ITEMS, MATS, CHARMS, FOES, SKILLS } from './data.js';
 import { Q, PEOPLE, REGION_INFO, LANTERN_ORDER, CLUES, SIDE, TABLETS, MEADOW_CHESTS, CHESTS, CHATTER, FIND } from './quests.js';
 import { createWonders } from './wonders.js';
@@ -12,9 +12,8 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), T = Math.PI * 2, 
 const NOISE = `float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}`;
 const VERT = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
-// one program each for: portal (round), curtain of light, flame, straight beam
+// one program each for: curtain of light, flame, straight beam
 const GLOW = {
-  portal: 'vec2 p=vUv*2.-1.; float r=length(p),a=atan(p.y,p.x); float n=vn(vec2(a*1.6+r*5.-uT*.9,r*6.-uT*1.4)); v=smoothstep(1.,.8,r)*(.18+n*n*1.3*smoothstep(.0,.7,r)+smoothstep(.75,.95,r)*.8);',
   curtain: 'float n=vn(vec2(vUv.x*9.+sin(uT*.6),vUv.y*2.2-uT*.7))*.7+vn(vec2(vUv.x*22.,vUv.y*4.-uT*1.6))*.4; v=pow(max(1.-vUv.y,0.),1.5)*smoothstep(0.,.05,vUv.y+.02)*(.25+n*n*1.5)*smoothstep(0.,.07,vUv.x)*smoothstep(1.,.93,vUv.x)*.75;',
   flame: 'vec2 p=vec2(vUv.x*2.-1.,vUv.y); float n=vn(vec2(p.x*2.6,p.y*3.-uT*3.2))*.6+vn(vec2(p.x*6.,p.y*6.-uT*5.))*.4; float w=(1.-p.y)*(.35+.65*smoothstep(0.,.22,p.y)); float d=abs(p.x+(n-.5)*.55*p.y)-w*(.72+n*.3); v=smoothstep(.12,-.45,d)*2.*smoothstep(1.,.75,p.y); c=mix(uC,vec3(1.,.95,.7),smoothstep(-.15,-.6,d));',
   beam: 'float x=abs(vUv.x*2.-1.); v=(smoothstep(1.,.0,x)*.5+smoothstep(.35,.0,x)*.9)*(.75+.25*vn(vec2(vUv.x*3.,vUv.y*30.-uT*4.)))*smoothstep(0.,.02,vUv.y)*smoothstep(1.,.98,vUv.y);',
@@ -25,7 +24,9 @@ const NOTE = [['blue', '#5fb8ff', 1], ['rose', '#ff8ab8', 1.26], ['gold', '#ffd0
 
 export function createStory(G) {
   const { pos, H, fx, ui, audio, after, foes, scene, pan } = G, R = fx.R; const S = () => G.S;
-  let grp = null, L = null, id = 'meadow', time = 0; const npcs = [], spots = [], mats = [], ticks = [], open = {}; let live = {};
+  // Every land keeps its own things in a bag, filled when the land is built and emptied when it goes. The building blocks below
+  // always work on the bag that is open; npcs and signs are the ones of all lands together.
+  const bags = new Map(), npcs = [], signs = []; let grp = null, L = null, id = 'meadow', time = 0, spots = [], mats = [], ticks = [], bag = null; let live = {};
   const q = () => QUESTS[S().stage], qd = () => S().qd || (S().qd = {}), night = () => env.night > 0.6;
 
   // ---------- building blocks ----------
@@ -39,7 +40,7 @@ export function createStory(G) {
   function aimBeam(m, a, b, k = 1) { m.visible = k > 0.01; if (!m.visible) return; m.position.copy(a); m.lookAt(b.x, b.y, b.z); m.scale.z = a.distanceTo(b); m.k.value = k; }
   const spot = o => (spots.push({ r: 2.4, ...o }), spots[spots.length - 1]);
   const popPart = (x, z, c, n = 26, y = 1) => fx.burst(V(x, heightAt(x, z) + y, z), n, c, { speed: 5, up: 3, shape: 1, g: -3, life: 1 });
-  function npc(n, x, z, face) { const o = createNPC(n); o.id = n; o.name = PEOPLE[n].name; o.role = PEOPLE[n].role; o.group.position.set(x, heightAt(x, z), z); if (face !== undefined) o.group.rotation.y = face; scene.add(o.group); npcs.push(o); return o; }
+  function npc(n, x, z, face) { const o = createNPC(n); o.id = n; o.name = PEOPLE[n].name; o.role = PEOPLE[n].role; o.group.position.set(x, heightAt(x, z), z); if (face !== undefined) o.group.rotation.y = face; scene.add(o.group); npcs.push(o); bag.npcs.push(o); return o; }
 
   // ---------- giving things ----------
   function give(o) {
@@ -68,7 +69,7 @@ export function createStory(G) {
   /** returns true when the story had something to say */
   async function talk(n) {
     const s = S(), w = q(), k = n.id; if (s.stage < 5 && k !== 'tilda') return false; if (s.stage < 5) return false;
-    if (mainFor(k)) { if (s.region !== w.region && w.region) return false; const was = w; await choice(n, w.say, [{ label: w.yes, id: 'ok' }]); if (q() === was) { if (was.type === 'talk' || was.type === 'clues') s.count = 0; advance(); n.cheer?.(1); } return true; }
+    if (mainFor(k)) { const was = w; await choice(n, w.say, [{ label: w.yes, id: 'ok' }]); if (q() === was) { if (was.type === 'talk' || was.type === 'clues') s.count = 0; advance(); n.cheer?.(1); } return true; }
     const p = side('parcels'); if (p.on && !p.done && ['maren', 'bram', 'orsel'].includes(k) && !(p.to || (p.to = [])).includes(k)) { await choice(n, [{ maren: 'A parcel? Dried apples! Tilda remembered. The first one is free, she says? That is how she gets you.', bram: 'From Tilda? Boot polish. And a note: "for the beard". ...I like her.', orsel: 'A parcel, up here! Star biscuits. Slightly broken, like most stars.' }[k]], [{ label: 'Enjoy it', id: 'ok' }]); p.to.push(k); sideCount('parcels'); return true; }
     const r = readySide(k); if (r) { const d = SIDE[r]; await choice(n, d.done, [{ label: 'Thank you', id: 'ok' }]); const x = side(r); x.ready = 0; x.on = 0; x.done = 1; if (s.track === r) s.track = 'main'; give(d); ui.banner(d.title, 'Done'); audio.sfx('quest'); n.cheer?.(1); G.refreshQuest(); G.save(); sync(); return true; }
     const o = offered(k); if (o) { const d = SIDE[o], c = await choice(n, d.ask, [{ label: d.yes, id: 'yes' }, { label: 'Maybe later', id: 'no' }]); if (c === 'yes') { const x = side(o); x.on = 1; if (o === 'tablets') { x.n = s.tablets.length; if (x.n >= 6) x.ready = 1; } s.track = o; ui.toast('Side quest: ' + d.title, 'quest'); audio.sfx('quest'); G.refreshQuest(); G.save(); sync(); if (o === 'race') startRace(); return true; } if (c === undefined) return true; }
@@ -78,11 +79,6 @@ export function createStory(G) {
     if (k === 'pip' && side('race').on && !side('race').ready) { const c = await choice(n, ['Again? Again! The first ring is right by the path.'], [{ label: 'Ready, set', id: 'go' }, { label: 'Not now', id: 'no' }]); if (c === 'go') startRace(); return true; }
     await choice(n, say, [{ label: 'See you', id: 'ok' }]); return true;
   }
-
-  // ---------- travel ----------
-  const lands = () => ['meadow', ...(S().stage >= Q.maren ? ['mere'] : []), ...(S().stage >= Q.orsel ? ['heights'] : [])];
-  async function useGate() { const to = view().region, l = lands().filter(x => x !== id).sort((a, b) => (b === to) - (a === to)); // where the shown quest goes is always the first answer
-    if (!l.length) { ui.toast('The stones are cold. They hum very quietly', 'info'); return; } const c = await ui.dialogue({ who: 'Moon gate', role: 'Old magic', lines: ['The light in the arch is waiting. Where to?'], choices: [...l.map(x => ({ label: REGION_INFO[x].name, id: x })), { label: 'Stay here', id: 'no' }] }); if (c && c !== 'no') G.travel(c); }
 
   // ---------- things shared by all regions ----------
   function chest(c) {
@@ -103,33 +99,19 @@ export function createStory(G) {
     ticks.push(dt => { if (dist2d(x, z, pos.x, pos.z) < 40 && Math.random() < dt * 9) fx.spark(x + R(0.4), y + 0.6, z + R(0.4), R(0.4), R(1.2, 2.8), R(0.4), '#ffb04a', 1.6, R(0.7, 1.5), 0.16, 0.04, { drag: 0.4 }); });
   }
   function rest() { G.skipTo(night() ? 0.36 : 0.92); H.hp = G.D.maxHp; H.mp = G.D.maxMp; audio.sfx('bloom'); ui.toast(night() ? 'You doze until the birds start' : 'You doze until the moon is up', 'info'); G.save(); }
-  function gate() {
-    const g = LAYOUT.gate, y = heightAt(g.x, g.z), p = glow('portal', new THREE.CircleGeometry(2.05, 40), g.x, y + 3.1, g.z, '#6fd8ff', 0); p.scale.y = 1.25; spot({ x: g.x, z: g.z, r: 3.2, text: 'Step into the moon gate', when: () => S().stage >= Q.maren, act: useGate });
-    const lit = piece(g.x, g.z, k => { for (let i = 0; i < 16; i++) { const a = i / 16 * T; if (i % 4) k.box(0.62, 0.08, 0.14, '#8fe8ff', { x: Math.cos(a) * 2.35, z: Math.sin(a) * 2.35, y: 0.54, ry: -a + 1.571, ring: 1, glow: 0.3, vary: 0 }); } }, { lit: 0 }); lit.castShadow = false;
-    ticks.push(dt => { const o = S().stage >= Q.maren ? 1 : S().stage === 5 ? 0.25 : 0; p.k.value = damp(p.k.value, G.camera.position.z > g.z - 1.5 ? 0 : o * (0.55 + 0.25 * U.uNight.value), 4, dt); /* never between the eye and the hero */ p.visible = p.k.value > 0.01; lit.lit.value = p.k.value * 1.4; if (o && dist2d(g.x, g.z, pos.x, pos.z) < 40 && Math.random() < dt * 8 * o) { const a = R(0, T); fx.spark(g.x + Math.cos(a) * 2, y + 3.1 + Math.sin(a) * 2.4, g.z + R(0.4), -Math.cos(a) * 1.2, -Math.sin(a) * 1.2, R(0.4), '#8fe8ff', 1.5, 1.2, 0.26); } });
-  }
+  /** words that float over a signpost */
+  function sign(s, text, sub) { const o = { id: 'sign-' + bag.id + bag.signs.length, x: s.x, y: heightAt(s.x, s.z) + 5.3, z: s.z, text, sub }; signs.push(o); bag.signs.push(o); }
 
-  /** the gates that are always open: one step in, and you are on the other side */
-  const signs = [];
-  function moonGates() { for (const to in L.gates) {
-    const g = L.gates[to], ry = g.ry || 0, y = heightAt(g.x, g.z), nx = Math.sin(ry), nz = Math.cos(ry), info = REGION_INFO[to], p = glow('portal', new THREE.CircleGeometry(2.05, 40), g.x, y + 3.1, g.z, '#6fd8ff', 0); p.scale.y = 1.25; p.rotation.y = ry; p.material.side = THREE.DoubleSide;
-    signs.push({ id: 'gate-' + to, x: g.x, y: y + 7.1, z: g.z, text: info.name, sub: info.lv }); spot({ x: g.x, z: g.z, r: 3.6, text: 'Go to ' + info.name.replace(/^The/, 'the'), when: () => !G.boss, act() { G.travel(to); } });
-    const side = v => (v.x - g.x) * nx + (v.z - g.z) * nz > 0; ticks.push(dt => { const d = dist2d(g.x, g.z, pos.x, pos.z), hide = d < 9 && side(G.camera.position) !== side(pos); p.k.value = damp(p.k.value, hide ? 0 : 0.75 + 0.2 * U.uNight.value, 5, dt); p.visible = p.k.value > 0.01; if (d < 40 && Math.random() < dt * 10) { const a = R(0, T), q = Math.cos(a) * 2; fx.spark(g.x + q * nz, y + 3.1 + Math.sin(a) * 2.4, g.z - q * nx, 0, R(0.3, 1), 0, '#8fe8ff', 1.5, 1.2, 0.26); } });
-  } }
-  const WAY = { meadow: ['toad', 'hang'], toad: ['meadow', 'hang'], hang: ['toad'] }, nextGate = r => L.gates ? L.gates[r] || L.gates[id === 'meadow' ? 'toad' : WAY[id][0]] : L.gate;
-  /** the first chapter, seen from another land */
-  function homeward(w) { out.title = w.title; out.progress = []; out.region = 'meadow'; return set(nextGate('meadow'), 'Take the moon gate back to Larkmoon Fields'); }
-
-  const wonders = createWonders({ G, piece, spot, ticks, bin: mats, give });
+  const wonders = createWonders({ G, piece, spot, tick: f => ticks.push(f), bin: o => mats.push(o), give });
   // ---------- the regions ----------
   const build = {
-    toad() { fire(L.fire.x, L.fire.z); },
-    hang() { fire(L.fire.x, L.fire.z); wonders.castle(L); },
-    meadow() {
-      for (const c of MEADOW_CHESTS) chest(c); if (MORE_LANDS) for (const t of ['t1', 't2']) tablet({ id: t, ...TABLETS[t] });
-      wonders.meadow(L); challenge('bristle', L.bristle, 'Challenge Old Bristle', 11); // his wallow
+    * toad(L) { fire(L.fire.x, L.fire.z); },
+    * hang(L) { fire(L.fire.x, L.fire.z); yield; yield* wonders.castle(L); },
+    * meadow(L) {
+      for (const s of L.signs) sign(s, 'Toadstool Wood', 'and the castle'); for (const c of MEADOW_CHESTS) { chest(c); yield; }
+      yield* wonders.meadow(L); yield; challenge('bristle', L.bristle, 'Challenge Old Bristle', 11); // his wallow
       piece(L.bristle.x, L.bristle.z, k => { for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.4; k.ball(0.8 + (i % 3) * 0.35, i & 1 ? '#8f9290' : '#a7a69a', { x: Math.cos(a) * 11.2, z: Math.sin(a) * 11.2, y: heightAt(L.bristle.x + Math.cos(a) * 11.2, L.bristle.z + Math.sin(a) * 11.2) - heightAt(L.bristle.x, L.bristle.z) + 0.2, sy: 0.8, vary: 0.2 }); } });
-      apples(); { const party = S().stage === Q.home; if (party) { const f = { x: 9.5, z: 22 }; piece(0, 0, k => campfire(k, f.x, f.z, G.world.colliders), { y: 0 }); fire(f.x, f.z); npc('maren', 6.6, 23.6, 1.9); npc('bram', 12.6, 23.4, -1.9); npc('pip', 8.6, 18.8, 0.2); npc('orsel', 12.2, 19.6, -0.9); } let n = 0; ticks.push(dt => { if (!MORE_LANDS || S().stage < Q.end || !night() || (n -= dt) > 0) return; n = R(0.7, 2.4); const x = R(16), z = -6 + R(14), y = heightAt(x, z) + R(13, 19), c = ['#ffd76a', '#8ff3ff', '#ff9ad0', '#b58cff', '#7dffb4'][Math.random() * 5 | 0]; fx.burst(V(x, y, z), 46, c, { speed: 9, up: 1, g: -3, life: 1.7, size: 0.5, gain: 2.2, shape: 1, drag: 1.2 }); audio.sfx('meteor', { vol: 0.25, pitch: 1.6 }); }); }
+      yield; apples(L); { const party = S().stage === Q.home; if (party) { const f = { x: 9.5, z: 22 }; piece(0, 0, k => campfire(k, f.x, f.z, G.world.colliders), { y: 0 }); fire(f.x, f.z); npc('maren', 6.6, 23.6, 1.9); npc('bram', 12.6, 23.4, -1.9); npc('pip', 8.6, 18.8, 0.2); npc('orsel', 12.2, 19.6, -0.9); } let n = 0; ticks.push(dt => { if (!MORE_LANDS || S().stage < Q.end || !night() || (n -= dt) > 0) return; n = R(0.7, 2.4); const x = R(16), z = -6 + R(14), y = heightAt(x, z) + R(13, 19), c = ['#ffd76a', '#8ff3ff', '#ff9ad0', '#b58cff', '#7dffb4'][Math.random() * 5 | 0]; fx.burst(V(x, y, z), 46, c, { speed: 9, up: 1, g: -3, life: 1.7, size: 0.5, gain: 2.2, shape: 1, drag: 1.2 }); audio.sfx('meteor', { vol: 0.25, pitch: 1.6 }); }); }
     },
     mere() {
       npc('maren', L.maren.x, L.maren.z, 0.5); npc('bram', L.bram.x, L.bram.z, -0.7); fire(L.fire.x, L.fire.z); for (const c of L.chests) chest(c); for (const t of L.tablets) tablet(t); challenge('king', L.king, 'Challenge the Reed King', 12);
@@ -143,7 +125,7 @@ export function createStory(G) {
   function challenge(kind, at, text, r) { const who = SIDE[kind]; at.boss = { x: at.x, z: at.z, r }; spot({ x: at.x, z: at.z, r: 5, text, when: () => !G.boss && (side(kind).on || side(kind).done) && !(side(kind).ready), act: () => G.startBoss(kind, at.boss) }); void who; }
 
   // golden apples that run away
-  function apples() {
+  function apples(L) {
     const list = []; for (let i = 0; i < 5; i++) { const a = i / 5 * T, x = L.orchard.x + Math.cos(a) * 9, z = L.orchard.z + Math.sin(a) * 9; const m = piece(x, z, k => { k.ball(0.36, '#ffc22e', { y: 0.55, glow: 0.7 }, 2).cyl(0.03, 0.04, 0.22, '#5a3422', { y: 0.96, rz: 0.2 }, 5).box(0.24, 0.03, 0.12, '#6cc24a', { x: 0.13, y: 1, rz: 0.4 }); for (const s of [-1, 1]) k.ball(0.055, '#2b1712', { x: s * 0.13, y: 0.62, z: 0.31, sy: 1.4 }).ball(0.02, '#fff', { x: s * 0.13 + 0.02, y: 0.66, z: 0.35, glow: 1 }).cyl(0.035, 0.035, 0.26, '#7a4a2c', { x: s * 0.13, y: 0.14 }, 5).ball(0.075, '#e0574f', { x: s * 0.13, y: 0.04, z: 0.04, sy: 0.6 }); }); list.push({ m, x, z, yaw: a, v: 0, on: true, t: R(0, 3), wait: 0 }); }
     live.apples = list; ticks.push(dt => {
       const d = side('apples'), act = d.on && !d.ready; let left = SIDE.apples.of - d.n; for (const o of list) {
@@ -288,49 +270,49 @@ export function createStory(G) {
   const out = { x: 0, z: 0, title: '', text: '', progress: [], region: '' }; const near = (list, f) => { let b = null, bd = 1e9; for (const p of list) if (f(p)) { const d = dist2d(p.x, p.z, pos.x, pos.z); if (d < bd) { bd = d; b = p; } } return b; };
   const NIGHT = 'Rest by the campfire until the moon is up';
   function set(p, text) { out.x = p.x; out.z = p.z; out.text = text; return out; }
+  const LANDNAME = r => REGION_INFO[r].name.replace(/^The/, 'the');
+  /** a goal in another land is shown by the next bend of the road that leads there */
+  function lead(o) {
+    const a = landAt(pos.z), b = landAt(o.z); o.region = LAND[b]; if (a === b) return o;
+    const n = nextStep(pos.x, pos.z, o.x, o.z); o.x = n.x; o.z = n.z; if (!o.told) o.text = `Follow the road ${b > a ? 'north' : 'south'} to ${LANDNAME(LAND[b])}`; return o;
+  }
+  const LAND = ['meadow', 'toad', 'hang'];
   /** what to do now and where; the compass, the map and the quest box all read this */
-  function view() {
-    const s = S(), tr = s.track && s.track !== 'main' && side(s.track).on ? s.track : null; out.progress = []; out.region = id;
+  function view() { out.told = false; return lead(target()); }
+  function target() { // every quest of the first chapter lies in the Fields
+    const L = W('meadow'), s = S(), tr = s.track && s.track !== 'main' && side(s.track).on ? s.track : null; out.progress = []; out.region = id;
     if (tr) {
-      const d = SIDE[tr], x = side(tr); out.title = d.title; out.progress = [{ label: d.label, n: x.n, of: d.of }]; const home = { rowan: 'meadow', tilda: 'meadow', maren: 'mere', bram: 'mere', pip: 'mere', orsel: 'heights' }[d.who];
-      if (x.ready) return travelOr(home, LN(d.who, home), 'Go back to ' + PEOPLE[d.who].name); if (d.region !== 'any' && d.region !== id) return travelOr(d.region);
+      const d = SIDE[tr], x = side(tr); out.title = d.title; out.progress = [{ label: d.label, n: x.n, of: d.of }];
+      if (x.ready) return set(LN(d.who), 'Go back to ' + PEOPLE[d.who].name);
       if (d.night && !night() && L.fire) return set(L.fire, NIGHT);
-      if (tr === 'apples') { const a = near(live.apples, o => o.m.visible); return set(a || L.orchard, d.text); }
-      if (tr === 'fireflies') return set(near(live.flies, o => o.wait <= 0) || L.fire, d.text); if (tr === 'race') { const r = live.race(), p = r ? L.race[Math.min(r.i, 9)] : null; return r ? set({ x: p[0], z: p[1] }, 'Run through the glowing ring') : set(L.pip, 'Talk to Pip to start the race'); }
-      if (tr === 'whitefox') { const f = live.fox(); return set(f || L.hollow, d.text); }
-      if (tr === 'parcels') { const to = x.to || [], left = ['maren', 'bram', 'orsel'].filter(n => !to.includes(n)), n = left.find(k => (k === 'orsel') === (id === 'heights')) || left[0] || 'maren'; return travelOr(n === 'orsel' ? 'heights' : 'mere', LN(n, n === 'orsel' ? 'heights' : 'mere'), 'Bring the parcel to ' + PEOPLE[n].name); }
-      if (tr === 'tablets') { const t = near(id === 'meadow' ? [{ id: 't1', ...TABLETS.t1 }, { id: 't2', ...TABLETS.t2 }] : L.tablets, o => !s.tablets.includes(o.id)); if (t) return set(t, 'Read the blue stone. Two stand in each land'); const w = !s.tablets.includes('t1') || !s.tablets.includes('t2') ? 'meadow' : !s.tablets.includes('t3') || !s.tablets.includes('t4') ? 'mere' : 'heights'; return travelOr(w); }
+      if (tr === 'apples') { const a = near(live.apples || [], o => o.m.visible); return set(a || L.orchard, d.text); }
       return set(L[d.at], d.text);
     }
-    const w = q(); if (!w) { out.title = 'Free roam'; if (!MORE_LANDS) { if (id === 'toad') return set(L.up, 'The gate behind the pink house leads to the upside-down castle'); if (id === 'hang') return set({ x: L.moonstone.x + L.moonstone.sx, z: L.moonstone.z + L.moonstone.sz }, s.kills.moondragon ? 'The Moon Dragon will come again if you call' : 'Call the moon in the courtyard'); if (!s.kills.moondragon) return set(L.gate, 'The moon gate in the village is open. Step in'); const k = Object.keys(SIDE).find(k => !side(k).done), n = k && SIDE[k].who; return !k ? set(L.arena, 'Mosshorn waits in the stone ring') : set(L[n], side(k).on ? 'Someone still needs a hand. Open the journal' : PEOPLE[n].name + ' has something for you'); } const open = Object.keys(SIDE).find(k => side(k).on || !side(k).done); return id === 'meadow' ? set(L.arena, open ? 'Someone still needs a hand. Open the journal' : 'Everything is done. Wake Mosshorn, Tolla or Vesper for a rematch') : set(id === 'mere' ? L.shrine : L.arena, id === 'mere' ? 'Tolla dozes on the shrine island' : 'Vesper dances over the observatory'); }
+    const w = q(); if (!w) { out.title = 'Free roam'; { const c = W('hang').moonstone, stone = { x: c.x + c.sx, z: c.z + c.sz }; if (id === 'hang') return set(stone, s.kills.moondragon ? 'The Moon Dragon will come again if you call' : 'Call the moon in the courtyard'); if (!s.kills.moondragon) { out.told = true; return set(stone, id === 'toad' ? 'Follow the road north to the castle that hangs in the sky' : 'Follow the road north, through the Toadstool Wood, to the castle in the sky'); } const k = Object.keys(SIDE).find(k => !side(k).done), n = k && SIDE[k].who; return !k ? set(L.arena, 'Mosshorn waits in the stone ring') : set(L[n], side(k).on ? 'Someone still needs a hand. Open the journal' : PEOPLE[n].name + ' has something for you'); } }
     out.title = w.title; if (w.of) out.progress = [{ label: w.label, n: s.turnin ? w.of : s.count, of: w.of }];
-    if (w.region !== id) return travelOr(w.region); if (s.turnin) return set(LN(w.to, id), 'Go back to ' + PEOPLE[w.to].name);
-    if (w.night && !night() && w.type !== 'boss') return set(L.fire, NIGHT);
-    switch (w.type) {
-      case 'lanterns': return set(near(L.lanterns, l => LANTERN_ORDER.indexOf(l.sign) >= s.count) || L.maren, s.count ? `Now the ${LANTERN_ORDER[s.count]} lantern` : 'Light the shore lanterns: heron, fish, frog, moon');
-      case 'clues': return set([...L.clues, L.lost][s.count], CLUES[s.count].next);
-      case 'escort': return live.pip.lost ? set(live.pip.o.group.position, 'Pip fell behind. Go back') : set(L.fire, w.text);
-      case 'mirrors': return set(live.mirrorNext(), 'Turn the mirror until the beam reaches the next one');
-      case 'defend': return set(L.lamp, live.defend() ? 'Keep them away from the star lamp' : w.text);
-      case 'stars': { const o = live.stars.find(o => o.st); return set(o || L.starfield, o ? 'A star! Run to the light' : 'Wait in the star field for the next one'); }
-      case 'door': return live.doorMode() === 'play' ? set(L.choir, 'Touch the stones in the order they sang') : set(L.door, live.doorMode() === 'sing' ? 'Watch the stones and remember' : w.text);
-      case 'seals': { const c = near(L.seals, c => !live.sealDone(L.seals.indexOf(c))); return set(c || L.stair, 'Beat the guards and quiet the seal'); }
-      case 'boss': { const l = live.lens && live.lens(); return l ? set(l, 'Stand by the lens until it wakes') : set(L[w.at], w.text); }
-    } return set(L[w.at] || L.gate, w.text);
+    if (s.turnin) return set(LN(w.to), 'Go back to ' + PEOPLE[w.to].name);
+    return set(L[w.at] || L.spawn, w.text);
   }
-  function LN(n, r) { if (r !== id) return nextGate(r); for (const o of npcs) if (o.id === n) return o.group.position; return n === 'rowan' || n === 'tilda' ? LAYOUT[n] : L[n] || LAYOUT.gate; }
-  function travelOr(r, p, t) { out.region = r; if (r === id) return set(p, t); const g = nextGate(r), h = L.gates && !L.gates[r] ? 'toad' : r; return set(g, `Take the moon gate to ${REGION_INFO[h].name.replace(/^The/, 'the')}`); }
+  function LN(n) { for (const o of npcs) if (o.id === n) return o.group.position; return W('meadow')[n] || W('meadow').spawn; }
 
   // ---------- life cycle ----------
-  function clear() { for (const g of signs) ui.untag(g.id); signs.length = 0; for (const n of npcs) { ui.untag(n.id); n.dispose(); } npcs.length = spots.length = ticks.length = 0; for (const m of mats) m.dispose(); mats.length = 0; live = {}; run = null; }
   function sync() {} // everything reads the save every frame, so there is nothing to push
-  function load() { clear(); id = REGION.id; L = LAYOUT; grp = new THREE.Group(); G.world.root.add(grp); if (L.gates) moonGates(); else if (MORE_LANDS) gate(); build[id](); for (const t of ticks) t(0.016); }
+  /** fills one land, piece by piece; world.js calls it with that land's places loaded */
+  function* open(land, group) {
+    bag = { id: land, npcs: [], signs: [], spots: spots = [], mats: mats = [], ticks: ticks = [], i: regionOf(land).i }; const own = bag; bags.set(land, own); grp = group; L = LAYOUT;
+    const b = build[land](L); while (true) { const r = b.next(); if (r.done) break; yield; } for (const t of own.ticks) t(0.016);
+  }
+  function close(land) {
+    const b = bags.get(land); if (!b) return; bags.delete(land); for (const [l, all] of [[b.signs, signs], [b.npcs, npcs]]) for (const o of l) { ui.untag(o.id); o.dispose?.(); all.splice(all.indexOf(o), 1); }
+    for (const m of b.mats) m.dispose(); if (land === 'meadow') live = {};
+  }
+  function here() { id = REGION.id; L = LAYOUT; }
   function blocked(x, z) {
     const s = S().stage; if (id === 'mere') return s < Q.tolla && (dist2d(x, z, L.shrine.x, L.shrine.z) < 23 || (Math.abs(x) < 6 && z < 39.5 && z > 0));
     if (id === 'heights') { if (s < Q.seals && z < L.door.z + 0.6 && Math.abs(x) < 62) return true; return s < Q.vesper && ((Math.abs(x) < 9 && z < L.stair.z + 2) || dist2d(x, z, L.arena.x, L.arena.z) < 20); } return false;
   }
-  function hot() { let b = null, bd = 1e9; for (const s of spots) { const d = dist2d(pos.x, pos.z, s.x, s.z); if (d < s.r && d < bd && (!s.when || s.when())) { b = s; bd = d; } } return b ? { text: typeof b.text === 'function' ? b.text() : b.text, act: b.act } : null; }
-  function blips(b) { for (const s of spots) if (s.blip && (s.blip === 1 ? s.when() : s.blip()) && dist2d(s.x, s.z, pos.x, pos.z) < 45) b.push({ x: s.x, z: s.z, kind: 'loot' }); if (live.fliesOn?.()) for (const o of live.flies) if (o.wait <= 0) b.push({ x: o.x, z: o.z, kind: 'loot' }); }
+  function hot() { let b = null, bd = 1e9; for (const g of bags.values()) for (const s of g.spots) { const d = dist2d(pos.x, pos.z, s.x, s.z); if (d < s.r && d < bd && (!s.when || s.when())) { b = s; bd = d; } } return b ? { text: typeof b.text === 'function' ? b.text() : b.text, act: b.act } : null; }
+  function blips(b) { for (const g of bags.values()) for (const s of g.spots) if (s.blip && (s.blip === 1 ? s.when() : s.blip()) && dist2d(s.x, s.z, pos.x, pos.z) < 45) b.push({ x: s.x, z: s.z, kind: 'loot' }); if (live.fliesOn?.()) for (const o of live.flies) if (o.wait <= 0) b.push({ x: o.x, z: o.z, kind: 'loot' }); }
   /** boss doors: which boss sleeps here and when it wakes by itself */
   const lair = () => id === 'toad' || id === 'hang' ? { stage: 1e9, at: { x: 1e6, z: 0 } } : id === 'mere' ? { kind: 'tolla', stage: Q.tolla, at: L.shrine, text: 'Wake Tolla' } : id === 'heights' ? { kind: 'vesper', stage: Q.vesper, at: L.arena, text: 'Call Vesper' } : { kind: 'mosshorn', stage: 4, at: L.arena, text: 'Wake Mosshorn' };
   function killed(e) {
@@ -338,11 +320,11 @@ export function createStory(G) {
     wonders.killed(e, s.kills[e.kind] === 1); for (const k of ['bristle', 'king']) if (e.kind === k) sideCount(k); const m = MORE_LANDS && e.f.mat; if (m && (e.kind === 'pincer' || Math.random() < 0.62)) G.gainMat(m, e.moon && Math.random() < 0.5 ? 2 : 1); if (e.kind === 'bristle' && MORE_LANDS) G.gainMat('plate', 3); if (e.kind === 'king') G.gainMat('reed', 6);
   }
   return {
-    load, clear, npcs, signs, homeward, talk, mark, view, blocked, hot, blips, lair, killed, count, side, get id() { return id; }, live: () => live, lands,
-    update(dt) { time += dt; for (const t of ticks) t(dt); for (const n of npcs) if (n.kind !== 'pip' || id !== 'mere') n.update(dt, pos); },
+    open, close, here, npcs, signs, lead, talk, mark, view, blocked, hot, blips, lair, killed, count, side, get id() { return id; }, live: () => live,
+    update(dt) { time += dt; for (const b of bags.values()) if (landDist(b.i, pos.z) < 100) for (const t of b.ticks) t(dt); for (const n of npcs) n.update(dt, pos); },
     journal() {
       const s = S(), v = { ...(s.stage < 5 ? G.goal() : view()) }, w = q(), list = []; list.push({ id: 'main', title: w ? w.title : MORE_LANDS ? 'The moon is whole' : 'Free roam', text: s.track === 'main' || !s.track ? v.text : w ? (w.region && w.region !== id ? 'In ' + REGION_INFO[w.region].name : w.text || w.title) : 'The main story is finished', kind: 'Main', on: !s.track || s.track === 'main', n: s.turnin ? w?.of : s.count, of: w?.of });
-      if (!MORE_LANDS) for (const r of ['toad', 'hang']) list.push({ id: 'way-' + r, title: REGION_INFO[r].name, text: r === 'toad' ? 'Through the moon gate in the village, by the fruit cart' : 'Through the gate behind the pink house in the Toadstool Wood', kind: REGION_INFO[r].lv, on: false, can: false, n: 0, of: 0 });
+      if (!MORE_LANDS) for (const r of ['toad', 'hang']) list.push({ id: 'way-' + r, title: REGION_INFO[r].name, text: r === 'toad' ? 'Follow the road north, past the stone ring' : 'Through the Toadstool Wood, then on along the road north', kind: REGION_INFO[r].lv, on: false, can: false, n: 0, of: 0 });
       for (const k in SIDE) { const d = SIDE[k], x = side(k); if (s.stage < d.from) continue; list.push({ id: k, title: d.title, text: x.done ? 'Finished' : x.ready ? 'Go back to ' + PEOPLE[d.who].name : x.on ? d.text : `${PEOPLE[d.who].name} has something for you`, kind: x.done ? 'Done' : x.on ? 'Side' : 'New', on: s.track === k, can: !!x.on, n: x.n, of: x.on ? d.of : 0 }); }
       const sides = Object.keys(SIDE).filter(k => side(k).done).length, all = (a, b) => new Set([...a, ...b]).size, of = (n, have, list) => [n, have.length, all(have, list)]; // things from elsewhere still count
       const kinds = Object.keys(FOES).filter(k => FIND.foes.includes(k) || s.kills[k]);
