@@ -78,8 +78,8 @@ function gridHeight(d, x, z) {
 }
 // The floating steps to the castle are a second floor over the same ground. Only while the hero is on them (on) do they count as the floor.
 // line: world points { x, z, y, half (width to each side), s (metres from the start) }; rocks: what the camera must not enter up there
-export const CLIMB = { on: false, line: null, rocks: [], len: 0 };
-export function setClimb(pts, rocks) { let s = 0; CLIMB.line = pts.map(([x, z, y, half], i) => { if (i) s += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]); return { x, z, y, half, s }; }); CLIMB.len = s; CLIMB.rocks = rocks; }
+export const CLIMB = { on: false, line: null, rocks: [], posts: [], len: 0, uS: { value: 0 }, uOn: { value: 0 } }; // uS, uOn: where the hero is on it, for the light under his feet
+export function setClimb(pts, rocks, posts = []) { let s = 0; CLIMB.line = pts.map(([x, z, y, half], i) => { if (i) s += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]); return { x, z, y, half, s }; }); CLIMB.len = s; CLIMB.rocks = rocks; CLIMB.posts = posts; }
 const CP = { d: 0, x: 0, z: 0, y: 0, half: 0, s: 0, tx: 0, tz: 0, before: false };
 /** the nearest place on the steps; before: it lies in front of the first one */
 export function climbAt(x, z) {

@@ -398,17 +398,21 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   function reachable(x0, z0, x, z) { if (CLIMB.on) { const p = climbAt(x, z), k = Math.min(1, (p.half - 0.5) / (p.d || 1)); return { x: p.x + (x - p.x) * k, z: p.z + (z - p.z) * k }; } const d = dist2d(x0, z0, x, z), n = Math.max(1, Math.ceil(d / 0.6)), free = can(x0, z0); let k = free ? 0 : 1; if (free) for (let i = 1; i <= n; i++) { if (!can(x0 + (x - x0) * i / n, z0 + (z - z0) * i / n)) break; k = i / n; } const bx = x0 + (x - x0) * k, bz = z0 + (z - z0) * k, c = confine(bx, bz, 0.5, bx, bz); return { x: c.x, z: c.z }; }
   /** the nearest free ground around a point */
   function settle(x, z) { for (let r = 0; r < 9; r += 0.6) for (let a = 0; a < 6.28; a += 0.5) { const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (!walkable(px, pz)) continue; let ok = true; for (const c of world.colliders) if (dist2d(px, pz, c.x, c.z) < c.r + 0.7) { ok = false; break; } if (ok) return { x: px, z: pz }; } return { x, z }; }
-  // ---------- the floating steps ----------
+  // ---------- the path of moonlight up to the castle ----------
   let stepsHint = 0;
-  /** the hero's next place. On the steps nothing can push him over the edge, and the only way off is where he came on */
+  /** the hero's next place. Up there nothing can push him over the edge; low down he may simply step off */
   function tread(x, z) {
     if (REGION.id !== 'hang') return confine(x, z);
-    if (CLIMB.on) { const p = climbAt(x, z); if (p.before) { CLIMB.on = false; return confine(x, z); } const m = p.half - 0.45, k = p.d > m ? m / p.d : 1; tmp.x = p.x + (x - p.x) * k; tmp.z = p.z + (z - p.z) * k; return tmp; }
-    const c = confine(x, z), p = climbAt(c.x, c.z), up = p.y - heightAt(c.x, c.z); if (p.before || p.d > p.half + 0.45 || up > 2.6) return tmp; // beside them, or free to walk under
-    if (p.s < 2.6 && !boss) { if (p.s > 0.3 && p.d < p.half - 0.2) CLIMB.on = true; return tmp; }
-    if (boss && p.s < 5 && time > stepsHint) { stepsHint = time + 12; ui.toast('The steps are shut while the dragon is awake', 'quest'); }
-    const d = p.d || 1, m = p.half + 0.45, ox = p.x + (c.x - p.x) * m / d, oz = p.z + (c.z - p.z) * m / d; if (p.s < 2.6) { tmp.x = pos.x; tmp.z = pos.z; } else { tmp.x = ox; tmp.z = oz; } return tmp;
+    if (CLIMB.on) {
+      let p = climbAt(x, z); const m = p.half - 0.35; if (p.before || (p.d > m && p.s < 9 && climbLow(x, z, p.y))) { CLIMB.on = false; return confine(x, z); }
+      if (p.s < CLIMB.len - 9) for (const c of CLIMB.posts) { const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz) || 1; if (d < c.r + 0.35) { x = c.x + dx / d * (c.r + 0.35); z = c.z + dz / d * (c.r + 0.35); p = climbAt(x, z); } }
+      const k = p.d > m ? m / p.d : 1; tmp.x = p.x + (x - p.x) * k; tmp.z = p.z + (z - p.z) * k; return tmp;
+    }
+    const c = confine(x, z), p = climbAt(c.x, c.z); if (p.before || p.s > 2.6 || p.s < 0.3 || p.d > p.half - 0.35) return tmp; // free to walk past and under it
+    if (!boss) CLIMB.on = true; else if (time > stepsHint) { stepsHint = time + 12; ui.toast('The moonlight hides while the dragon is awake', 'quest'); } return tmp;
   }
+  const climbLow = (x, z, y) => { CLIMB.on = false; const g = heightAt(x, z); CLIMB.on = true; return y - g < 0.8; };
+  function moonwalk(dt) { const on = CLIMB.on; if (on) { CLIMB.uS.value = climbAt(pos.x, pos.z).s; if (Math.random() < dt * 5) fx.spark(pos.x + R(1), pos.y + 0.1, pos.z + R(1), 0, R(0.3, 0.8), 0, '#cfe0ff', 1.1, 1.1, 0.2, 0); } const q = REGION.id === 'hang' && !on && !boss && LAYOUT.steps; if (q && dist2d(q.x, q.z, pos.x, pos.z) < 45 && Math.random() < dt * 7) fx.spark(q.x + R(1.4), 1.4, q.z + R(1.4), 0, R(0.5, 1.1), 0, '#dce8ff', 1.3, 1.8, 0.22, 0); CLIMB.uOn.value = damp(CLIMB.uOn.value, on ? 1 : 0, 3, dt); }
   const inRock = (x, y, z) => { if (y > 58.5 && Math.hypot(x, z + 515) < 47) return true; for (const o of CLIMB.rocks) if (y > o.y0 && y < o.y1 && (o.box ? x > o.box[0] - 0.5 && x < o.box[1] + 0.5 && z > o.box[2] - 0.5 && z < o.box[3] + 0.5 : Math.hypot(x - o.x, z - o.z) < o.r + 0.5)) return true; return false; };
   const rim = e => e.at.r - (e.kind === 'mosshorn' ? 4 : e.big === 2 ? 2 : 1);
   function step(e, dx, dz) { const c = confine(e.p.x + dx, e.p.z + dz, Math.min(1, e.body.radius * 0.8), e.p.x, e.p.z); let x = c.x, z = c.z; if (e.at) { const q = dist2d(x, z, e.at.x, e.at.z), m = rim(e); if (q > m) { x = e.at.x + (x - e.at.x) / q * m; z = e.at.z + (z - e.at.z) / q * m; } } e.p.x = x; e.p.z = z; }
@@ -432,7 +436,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
     if (H.lungeT > 0) { H.lungeT -= dt; nx += Math.sin(H.yaw) * H.lunge * dt; nz += Math.cos(H.yaw) * H.lunge * dt; }
     if (H.dashT > 0) { H.dashT -= dt; nx += H.dashDir.x * 20 * dt; nz += H.dashDir.z * 20 * dt; for (let i = 0; i < 3; i++) fx.spark(pos.x + R(0.3), pos.y + R(0.2, 1.6), pos.z + R(0.3), -H.dashDir.x * 2, 0, -H.dashDir.z * 2, '#6fe9ff', 1.5, 0.4, 0.5); }
     for (const e of foes) if (!e.dead && H.dashT <= 0 && !CLIMB.on) { const dx = nx - e.p.x, dz = nz - e.p.z, d = Math.hypot(dx, dz) || 1, m = (e.solid ?? e.body.radius) + 0.35; if (d < m) { nx = e.p.x + dx / d * m; nz = e.p.z + dz / d * m; } }
-    const c = tread(nx, nz); pos.x = c.x; pos.z = c.z; pos.y = heightAt(pos.x, pos.z);
+    const c = tread(nx, nz); pos.x = c.x; pos.z = c.z; pos.y = heightAt(pos.x, pos.z); moonwalk(dt);
     const v = Math.hypot(H.vel.x, H.vel.z); hero.group.rotation.y = H.yaw;
     if (v > 3 && H.dashT <= 0) { H.stepT -= dt * v; if (H.stepT < 0) { H.stepT = 2.1; audio.sfx('step', { vol: 0.35, pitch: R(0.85, 1.15) }); if (U.uNight.value > 0.5) fx.burst(V(pos.x, pos.y + 0.1, pos.z), 3, '#6fdcff', { speed: 1.3, up: 1.2, g: 0, life: 0.9, size: 0.2 }); else fx.burst(V(pos.x, pos.y + 0.1, pos.z), 2, '#d7c08a', { speed: 1, up: 0.6, g: -1, gain: 0.3, size: 0.45 }); } }
     H.aura = damp(H.aura, H.combat > 0 ? 2.5 : 2.0, 3, dt) ; hero.setAura(H.aura + (H.regen > 0 ? 0.3 : 0) + U.uEclipse.value * 0.8);
@@ -468,7 +472,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
     cam.idle += raw; trauma = Math.max(0, trauma - raw * 1.7); kick = damp(kick, 0, 7, raw); post.grade.uKick.value = kick; hurtFx = damp(hurtFx, 0, 5, raw); post.grade.uHurt.value = Math.max(hurtFx, H.dead ? 0.7 : 0);
     const port = size.h > size.w; 
     if (!started) { const a = time * 0.09 + 0.5; cl.set(pos.x, pos.y + 1.7, pos.z); cp.set(pos.x + Math.sin(a) * 8.5, 0, pos.z + Math.cos(a) * 8.5); cp.y = Math.max(pos.y + 2.4, heightAt(cp.x, cp.z) + 1.4); camera.position.copy(cp); camera.lookAt(cl); cam.look.copy(cl); return; }
-    if (CLIMB.on) { if (inp.mag > 0.1 && cam.idle > 0.7) { const p = climbAt(pos.x, pos.z), ahead = Math.sin(cam.yaw) * p.tx + Math.cos(cam.yaw) * p.tz < 0 ? 1 : -1; cam.yaw += angleDelta(cam.yaw, Math.atan2(-p.tx * ahead, -p.tz * ahead)) * (1 - Math.exp(-2.2 * raw)); } } // up there the view follows the steps
+    if (CLIMB.on) { if (inp.mag > 0.1 && cam.idle > 0.7) { const p = climbAt(pos.x, pos.z); if (p.s > CLIMB.len - 13) { const d = LAYOUT.door, dx = d.x - pos.x, dz = d.z - 2 - pos.z, l = Math.hypot(dx, dz) || 1; p.tx = dx / l; p.tz = dz / l; } const ahead = Math.sin(cam.yaw) * p.tx + Math.cos(cam.yaw) * p.tz < 0 ? 1 : -1; cam.yaw += angleDelta(cam.yaw, Math.atan2(-p.tx * ahead, -p.tz * ahead)) * (1 - Math.exp(-2.2 * raw)); } } // up there the view follows the path, and at the top it turns to the door
     else if (inp.mag > 0.1 && cam.idle > 0.7 && MOBILE) cam.yaw -= clamp(inp.x, -1, 1) * raw * 0.9; // phones: the view leans into the turn
     { cam.high = damp(cam.high || 0, CLIMB.on ? 0.2 : 0, 2.5, raw); const b = lean(pos.z) + cam.high; cam.pitch += b - cam.base; cam.base = b; }
     let yaw = cam.yaw, pitch = cam.pitch, dist = cam.dist * (port ? 1.18 : 1) + (boss ? (boss.big === 2 ? 2.8 : 1.6) : 0) + U.uEclipse.value * 4;
