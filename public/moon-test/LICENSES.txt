@@ -1,2 +1,0 @@
-Fredoka and Nunito: SIL Open Font License 1.1 (https://openfontlicense.org)
-three.js r170: MIT
