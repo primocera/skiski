@@ -77,10 +77,11 @@ export const kv = l => `<dl class="kv">${l.map(([k, v]) => `<div><dt>${k}</dt><d
 export function worked(ses) { const l = Object.entries(E.impact(ses)).sort((a, b) => b[1] - a[1]), top = l[0]?.[1] || 0; return { main: l.filter(x => x[1] >= top * 0.6).map(x => x[0]), also: l.filter(x => x[1] < top * 0.6).map(x => x[0]) }; }
 export const titleOf = ses => { const m = worked(ses).main; return m.length > 5 ? T('Celo telo', 'Full body') : m.slice(0, 2).map((x, i) => i ? mName(x).toLowerCase() : mName(x)).join(T(' in ', ' and ')); };
 export const nameOf = x => x.sport ? KIND()[x.sport] : titleOf(x);
-export const mark = r => r.kg ? `${num(r.kg)} kg${r.reps ? ' × ' + r.reps : ''}` : `${r.reps} ${unit(E.EX[r.id])}`;
+// 62,5 kg × 8, 12 ponov. or 40 s, also for the person's own exercise.
+export const mark = r => { const e = E.EX[r.id], u = e ? unit(e) : T('ponov.', 'reps'); return r.kg ? `${num(r.kg)} kg${r.reps ? ' × ' + r.reps + (u === 's' ? ' s' : '') : ''}` : `${r.reps} ${r.reps === 1 && u === 'reps' ? 'rep' : u}`; };
 export const speed = x => x.km && x.min ? x.sport === 'ride' ? `${fix(x.km / (x.min / 60), 1)} km/h` : x.sport === 'swim' ? `${pace(x.min * 6 / x.km)} /100 m` : `${pace(x.min * 60 / x.km)} /km` : '';
 export const statsOf = x => (x.sport ? [x.km && [`${fix(x.km, 1)} km`, T('razdalja', 'distance')], x.min && [mins(x.min), T('čas', 'time')], speed(x) && [speed(x), x.sport === 'ride' ? T('hitrost', 'speed') : T('tempo', 'pace')], x.up >= 1 && [`${x.up} m`, T('vzpon', 'climb')], x.hr && [x.hr, T('pulz', 'pulse')]]
-  : [x.min && [mins(x.min), T('čas', 'time')], (E.setsOf(x) || x.muscles.length) && [E.setsOf(x) || x.muscles.length, E.setsOf(x) ? T('serij', 'sets') : T('mišic', 'muscles')], E.volume(x) && [fix(E.volume(x)) + ' kg', T('dvignjeno', 'lifted')]]).filter(Boolean);
+  : [x.min && [mins(x.min), T('čas', 'time')], (E.setsOf(x) || x.muscles.length) && [E.setsOf(x) || x.muscles.length, E.setsOf(x) ? T(pl(E.setsOf(x), ['serija', 'seriji', 'serije', 'serij']), E.setsOf(x) === 1 ? 'set' : 'sets') : T(pl(x.muscles.length, ['mišica', 'mišici', 'mišice', 'mišic']), x.muscles.length === 1 ? 'muscle' : 'muscles')], E.volume(x) && [fix(E.volume(x)) + ' kg', T('dvignjeno', 'lifted')]]).filter(Boolean);
 export const stats = l => `<dl class="stats">${l.map(([v, k]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 
 export const plan = () => ui.plan ??= { ...E.suggest(S, Date.now(), { force: ui.force }), at: Date.now() };

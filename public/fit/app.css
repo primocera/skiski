@@ -180,3 +180,7 @@ input[type=checkbox] { appearance: none; width: 15px; height: 15px; margin: 0; f
   #sheet { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 24px 24px 0 0; border-width: 1px 0 0; max-height: 90dvh; } .in { padding-bottom: calc(24px + env(safe-area-inset-bottom)); } .in .line, .in { font-size: 14.5px; }
 }
 @media (max-width: 360px) { #dock button { width: 40px; } .two { grid-template-columns: 1fr; } }
+
+/* streak and weights */
+.streak { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 8px 0 6px; } .streak span { display: grid; justify-items: center; gap: 6px; font-size: 12px; opacity: .75; } .streak i { width: 100%; height: 10px; border-radius: 6px; background: rgb(205 222 255 / .16); } .streak .on { opacity: 1; } .streak .on i { background: #22c3ff; box-shadow: 0 0 9px rgb(34 195 255 / .5); } .streak .now i { outline: 1.5px solid rgb(205 222 255 / .55); outline-offset: 2px; }
+.lift { display: inline-flex; gap: 10px; align-items: center; } li:has(> .lift) { flex-wrap: wrap; row-gap: 8px; } li:has(> .lift) > .grow { flex: 1 1 60%; } li:has(> .lift) { padding: 10px 0 !important; } li:has(> .lift) > b { font: inherit; font-weight: 500; white-space: normal; } .say { flex: 1 1 100%; } [data-a=goalweek] { min-width: 41px; justify-content: center; } .say:empty { display: none; } #log-date { margin-top: 2px; }

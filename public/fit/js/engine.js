@@ -17,7 +17,7 @@ export const SPORTS = ['run', 'ride', 'swim', 'hike', 'other'], PLAN = ['rest', 
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 
 export const blank = () => ({ v: 1, sessions: [], meals: [], fridge: [], skip: {}, lvl: {}, kg: null, kit: 'gym', diet: 0, rest: 90, theme: 'green', nights: [], wake: '07:00', fit13: null, fig: 'm', lang: 'sl', minutes: 40, live: null, ready: false,
-  acts: [], checks: [], plan: [], week: null, goals: [], list: null, ticks: {}, form: [], cm: null, age: null, hrMax: null, improve: false, climb: null, climbAsk: '', peaks: 0 });
+  acts: [], checks: [], plan: [], week: null, goals: [], perWeek: null, list: null, ticks: {}, form: [], cm: null, age: null, hrMax: null, improve: false, climb: null, climbAsk: '', peaks: 0 });
 
 // Daily protein portions. About 1.6 g per kg, one palm is about 25 g.
 export const target = s => s.kg ? clamp(Math.round(s.kg * 1.6 / 25), 3, 7) : 4;
@@ -135,7 +135,7 @@ export function suggest(s, now, { force = null } = {}) {
     const star = muscles[0];
     return { type: 'train', id, ex, star, days: st[star].days, first: !s.sessions.length };
   }
-  // No quotas and no streaks: this only appears when nothing is fresh, or the chosen muscles are left out.
+  // The weekly streak never pushes a workout onto tired muscles: this appears when nothing is fresh, or the chosen muscles are left out.
   return { type: 'rest', nextAt, left: !!force || nextAt === Infinity };
 }
 
@@ -160,12 +160,64 @@ export function relax(s, now, n = 6) {
     .sort((a, b) => b.p - a.p).slice(0, n).map(o => o.x);
 }
 
-// Last weight used for an exercise, and whether to try a bit more.
-export function lastKg(s, id) {
-  let best = null;
-  for (const ses of s.sessions) for (const x of ses.ex || [])
-    if (x.id === id && x.kg && (!best || ses.t > best.t)) best = { t: ses.t, kg: x.kg, up: ses.feel === 'easy' };
-  return best;
+// ---- what to lift next: first more repetitions, then more weight ("double progression")
+const LEGS = ['quads', 'hams', 'glutes', 'calves', 'adductors'], plain = n => n.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export const HELPED = 'assisted-pullup';   // more weight on this machine makes the exercise easier
+const same = (a, b) => a.name || b.name ? !!a.name && !!b.name && plain(a.name) === plain(b.name) : a.id === b.id;
+export const timed = x => / s$/.test(EX[x.id]?.reps || '');
+export const range = x => { const m = /^(\d+)\D+(\d+)/.exec(EX[x.id]?.reps || ''); return m ? [+m[1], +m[2]] : [8, 12]; };
+// Every time this exercise was written down with a weight or repetitions, newest first.
+export const history = (s, x, before = Infinity) => s.sessions.filter(q => q.t < before)
+  .flatMap(q => (q.ex || []).filter(y => same(x, y) && (y.kg || y.reps)).map(y => ({ t: q.t, feel: q.feel, kg: y.kg, reps: y.reps, sets: y.sets }))).sort((a, b) => b.t - a.t);
+// The next weight up, in steps a gym really has.
+function stepOf(x, kg) {
+  const e = EX[x.id], legs = (x.name ? x.m || [] : e?.main || []).some(m => LEGS.includes(m));
+  if (e?.kit === 'db' || x.id === 'incline-db') return kg < 10 ? 1 : 2;
+  return kg < 10 && x.name ? 1 : kg < 20 ? 1.25 : legs && kg >= 60 ? 5 : 2.5;
+}
+const quarter = n => Math.round(n * 4) / 4;
+const more = (x, kg) => quarter(kg + (x.id === HELPED ? -1 : 1) * stepOf(x, kg));
+// About a tenth easier, on a weight that exists. Very light weights stay as they are.
+function easier(x, kg) {
+  if (x.id === HELPED) return quarter(kg + Math.max(1, Math.round(kg * 0.1 / 2.5)) * 2.5);
+  const n = kg * 0.9, step = stepOf(x, n), to = quarter(Math.round(n / step) * step);
+  return to >= kg * 0.8 && to < kg ? to : kg;
+}
+// { last, kg, reps, why: up | reps | hold | down | tell | long } or null when nothing is known yet
+export function advice(s, x, now = Date.now()) {
+  const h = history(s, x, now), last = h[0]; if (!last) return null;
+  const [lo, hi] = range(x), { kg, reps, feel } = last, one = timed(x) ? 5 : 1, long = now - last.t > 21 * DAY;
+  if (!kg) return long ? { last, reps, why: 'long' } : { last, reps: reps + one, why: 'reps' };
+  if (long) return { last, kg: easier(x, kg), reps: lo, why: 'long' };
+  const up = more(x, kg) > 0 ? { last, kg: more(x, kg), reps: lo, why: 'up' } : { last, kg, reps: (reps || hi) + one, why: 'reps' };
+  if (!reps) return feel === 'easy' ? up : { last, kg, why: 'tell' };
+  if (reps >= hi && feel !== 'hard' || reps >= hi + 2 * one) return up;
+  if (reps < lo) {
+    const small = easier(x, kg), less = small !== kg ? small : quarter(kg - stepOf(x, kg));
+    return h[1] && h[1].kg === kg && h[1].reps < lo && less > 0 ? { last, kg: less, reps: lo, why: 'down' } : { last, kg, reps: lo, why: 'hold' };
+  }
+  return { last, kg, reps: Math.min(hi, reps + one), why: 'reps' };
+}
+// Where to start with no history: the empty bar, or a small rounded share of body weight for the big lifts. Null means there is no honest number.
+const START = { 'leg-press': [0.5, 5], pulldown: [0.3, 5], 'cable-row': [0.25, 5], 'machine-row': [0.25, 5], 'machine-press': [0.2, 5],
+  'db-bench': [0.07, 1, 'each'], 'incline-db': [0.06, 1, 'each'], rdl: [0.1, 2, 'each'], 'db-row': [0.1, 2, 'one'], goblet: [0.1, 2, 'one'] };
+export function starter(s, x) {
+  if (['barbell-bench', 'barbell-squat', 'deadlift'].includes(x.id)) return { kg: 20, how: 'bar' };
+  const g = START[x.id]; if (!g || !s.kg) return null;
+  return { kg: Math.max(g[1], Math.floor(clamp(s.kg, 40, 100) * g[0] / g[1]) * g[1]), how: g[2] || 'one' };
+}
+
+// ---- weeks in a row in which the person trained as often as they said they would. This week counts as soon as it is full and never breaks the row before Sunday is over.
+const weekStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return +d; }, plus = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); return +d; };
+// From the climb at most six, so that one day a week stays free unless the person asked for all seven.
+export const weekGoal = s => s.perWeek || (s.climb ? clamp(Math.round(s.climb.n * 7 / 30), 1, 6) : 2);
+export function streak(s, now) {
+  const need = weekGoal(s), days = new Set([...s.sessions, ...(s.acts || [])].filter(x => x.t <= now).map(x => midnight(x.t)));
+  const daysOf = a => Array.from({ length: 7 }, (_, i) => days.has(plus(a, i))), full = a => daysOf(a).filter(Boolean).length >= need;
+  const w = weekStart(now), week = daysOf(w), done = week.filter(Boolean).length, today = (new Date(now).getDay() + 6) % 7;
+  let n = full(w) ? 1 : 0; for (let a = plus(w, -7); full(a); a = plus(a, -7)) n++;
+  let best = 0, run = 0; for (let a = weekStart([...days].reduce((x, y) => Math.min(x, y), now)); a <= w; a = plus(a, 7)) { run = full(a) ? run + 1 : 0; best = Math.max(best, run); }
+  return { n, best, need, done, week, today, left: Math.max(0, need - done), daysLeft: 7 - today - (week[today] ? 1 : 0) };   // daysLeft: days that can still count, today too if it is free
 }
 
 export const slot = now => { const h = new Date(now).getHours(); return h < 10 ? 'b' : h < 15 ? 'l' : h < 18 ? 's' : h < 22 ? 'd' : 's'; };
@@ -191,8 +243,9 @@ export function clean(raw) {
   const num = (x, a, z) => typeof x === 'number' && x >= a && x <= z;
   const one = (x, list, d) => list.includes(x) ? x : d;
   const own = x => typeof x.name === 'string' && x.name.trim() && Array.isArray(x.m) && x.m.some(m => Object.hasOwn(MUSCLES, m));
+  const lift = x => ({ ...(num(x.kg, 0.5, 999) ? { kg: x.kg } : {}), ...(num(x.reps, 1, 999) ? { reps: x.reps } : {}) });
   const exs = list => arr(list).filter(x => (own(x) || Object.hasOwn(EX, x.id)) && num(x.sets, 1, 20))
-    .map(x => own(x) ? { name: x.name.trim().slice(0, 60), m: x.m.filter(m => Object.hasOwn(MUSCLES, m)), sets: x.sets } : ({ id: x.id, sets: x.sets, ...(num(x.kg, 0.5, 999) ? { kg: x.kg } : {}), ...(num(x.reps, 1, 999) ? { reps: x.reps } : {}) }));
+    .map(x => own(x) ? { name: x.name.trim().slice(0, 60), m: x.m.filter(m => Object.hasOwn(MUSCLES, m)), sets: x.sets, ...lift(x) } : ({ id: x.id, sets: x.sets, ...lift(x) }));
   b.sessions = arr(o.sessions).filter(x => num(x.t, 1, 4e12)).map(x => ({ t: x.t, feel: one(x.feel, ['easy', 'ok', 'hard'], 'ok'), ex: exs(x.ex),
     muscles: (Array.isArray(x.muscles) ? x.muscles : []).filter(m => Object.hasOwn(MUSCLES, m)), ...(num(x.min, 1, 600) ? { min: x.min } : {}) })).filter(x => x.ex.length || x.muscles.length);
   b.meals = arr(o.meals).filter(x => num(x.t, 1, 4e12) && num(x.palms, 0.5, 10)).map(x => ({ t: x.t, palms: x.palms, ...(Object.hasOwn(MEAL, x.id) ? { id: x.id } : {}) }));
@@ -204,7 +257,7 @@ export function clean(raw) {
   b.kit = one(o.kit, Object.keys(KIT), 'gym'); b.theme = one(o.theme, ['green', 'beige', 'sweet', 'rose'], 'green'); b.rest = one(o.rest, [60, 90, 120, 180], 90); b.diet = one(o.diet, [0, 1, 2], 0);
   b.fig = one(o.fig, ['m', 'f'], 'm'); b.lang = one(o.lang, ['sl', 'en'], 'sl'); b.minutes = one(o.minutes, [20, 40, 60], 40);
   for (const k in LADDERS) if (Number.isInteger(o.lvl?.[k]) && num(o.lvl[k], 0, LADDERS[k].steps.length)) b.lvl[k] = o.lvl[k];
-  b.ready = !!o.ready;
+  b.ready = !!o.ready; b.perWeek = Number.isInteger(o.perWeek) && num(o.perWeek, 1, 7) ? o.perWeek : null;
   // Added with the combined app. Older copies simply do not have these.
   const day = x => typeof x === 'string' && /^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/.test(x), text = (x, n) => typeof x === 'string' ? x.trim().slice(0, n) : '';
   const nums = (x, spec) => Object.fromEntries(Object.entries(spec).filter(([k, [a, z]]) => num(x[k], a, z)).map(([k]) => [k, x[k]]));

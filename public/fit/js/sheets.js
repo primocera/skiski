@@ -7,6 +7,7 @@ import { bodySvg, sideOf, sidesOf, closeUp, crop } from './body.js';
 import { route } from './charts.js';
 import { drawCard } from './card.js';
 import { basics, about, TITLES } from './pages.js';
+import { takesKg, lastBefore, logNote } from './advice.js';
 import { S, ui, on, $, T, t, esc, num, fix, date, cap, pl, count, hours, setsN, palms, mName, names, few, exName, unit, mins, clockTime, when, clock, KIND, ICON, btn, chips, field, input, worked, titleOf, nameOf, mark, speed, statsOf, stats, kv, planName, night, LIST, today } from './core.js';
 
 const open = fn => on.open(fn), draw = () => on.draw(), toast = m => on.toast(m);
@@ -30,22 +31,24 @@ export const feels = () => [['easy', T('Lahko', 'Easy')], ['ok', T('Ravno prav',
 export const shFinish = () => `${head(T('Kako je bilo?', 'How was it?'))}<div class="stack">${feels().map(([v, l]) => btn('done', l, 'btn light', `data-v="${v}"`)).join('')}</div>`;
 export const shLog = () => {
   const L = ui.log, ok = L.mode === 'm' ? L.m.size : L.ex.length;
-  return `${head(T('Vpiši trening', 'Log a workout'))}${chips('log-mode', [['x', T('Po vajah', 'By exercise')], ['m', T('Po mišicah', 'By muscle')]], L.mode)}
+  return `${head(L.edit ? T('Uredi trening', 'Edit workout') : T('Vpiši trening', 'Log a workout'))}${chips('log-mode', [['x', T('Po vajah', 'By exercise')], ['m', T('Po mišicah', 'By muscle')]], L.mode)}
   ${L.mode === 'm' ? `<p>${T('Tapni mišice, ki so delale.', 'Tap the muscles that worked.')}</p><div class="duo">${['front', 'back'].map(side => bodySvg({ side, tap: true, picked: L.m, label: mName, title: side === 'front' ? T('Spredaj', 'Front') : T('Zadaj', 'Back') })).join('')}</div>${chips('muscle', Object.keys(MUSCLES).map(m => [m, mName(m)]), [...L.m], true).replace(/data-v=/g, 'data-m=')}`
     : logEx()}
-  <div class="field"><span>${T('Kdaj?', 'When?')}</span>${chips('log-day', [[0, T('Danes', 'Today')], [1, T('Včeraj', 'Yesterday')], [2, T('Predvčerajšnjim', 'Two days ago')]], L.day)}</div>
+  <div class="field"><span>${T('Kdaj?', 'When?')}</span>${chips('log-day', [[0, T('Danes', 'Today')], [1, T('Včeraj', 'Yesterday')], [2, T('Predvčerajšnjim', 'Two days ago')]], L.day)}<input id="log-date" type="date" aria-label="${T('Drug datum', 'Another date')}" min="2000-01-01" max="${today()}" value="${L.date}"></div>
   <div class="field"><span>${T('Kako je bilo?', 'How was it?')}</span>${chips('log-feel', feels(), L.feel)}</div>${input('log-min', T('Čas, min (neobvezno)', 'Time, min (optional)'), ui.log.min, 'inputmode="numeric"')}${btn('log-save', T('Shrani', 'Save'), 'btn', ok ? '' : 'disabled')}`;
 };
 const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 // Exercises the person added themselves, newest first.
 export const mine = () => { const seen = {}; for (const ses of [...S.sessions].sort((a, b) => b.t - a.t)) for (const x of ses.ex || []) if (x.name) seen[plain(x.name)] ??= x; return Object.values(seen); };
+const hint = x => { const l = lastBefore(x); return { kg: l?.kg ? num(l.kg) : '', reps: l?.reps || '' }; };
 function logEx() {
-  const L = ui.log, chosen = L.ex.length ? `<ul class="rows">${L.ex.map((x, i) => { const e = x.name ? null : E.EX[x.id], n = e ? t(e.name) : esc(x.name); return `<li><span class="thumb">${e ? closeUp(e.main, e.also) : closeUp(x.m, [])}</span><b class="grow">${n}</b><span class="pick">${btn('log-sets', '−', 'step', `data-i="${i}" data-n="-1" aria-label="${T('Ena serija manj', 'One set less')}: ${n}"`)}<b>${x.sets} ${T(pl(x.sets, ['serija', 'seriji', 'serije', 'serij']), x.sets === 1 ? 'set' : 'sets')}</b>${btn('log-sets', '+', 'step', `data-i="${i}" data-n="1" aria-label="${T('Ena serija več', 'One set more')}: ${n}"`)}</span></li>`; }).join('')}</ul>` : '';
+  const L = ui.log, chosen = L.ex.length ? `<ul class="rows">${L.ex.map((x, i) => { const e = x.name ? null : E.EX[x.id], n = e ? t(e.name) : esc(x.name), h = hint(x), u = e ? unit(e) : T('ponov.', 'reps'); return `<li><span class="thumb">${e ? closeUp(e.main, e.also) : closeUp(x.m, [])}</span><b class="grow">${n}</b><span class="lift">${takesKg(x, h.kg || !/ s$/.test(e?.reps)) ? `<label class="num"><input class="kg" id="lk-kg-${i}" data-lk="kg" data-i="${i}" inputmode="decimal" autocomplete="off" maxlength="6" value="${x.kg ? num(x.kg) : ''}" placeholder="${h.kg}" aria-label="kg, ${n}">kg</label>` : ''}<label class="num"><input class="kg" id="lk-reps-${i}" data-lk="reps" data-i="${i}" inputmode="numeric" autocomplete="off" maxlength="3" value="${x.reps || ''}" placeholder="${h.reps}" aria-label="${u}, ${n}">${u}</label></span><span class="pick">${btn('log-sets', '−', 'step', `data-i="${i}" data-n="-1" aria-label="${T('Ena serija manj', 'One set less')}: ${n}"`)}<b>${x.sets} ${T(pl(x.sets, ['serija', 'seriji', 'serije', 'serij']), x.sets === 1 ? 'set' : 'sets')}</b>${btn('log-sets', '+', 'step', `data-i="${i}" data-n="1" aria-label="${T('Ena serija več', 'One set more')}: ${n}"`)}</span><small class="say" data-note="${i}">${logNote(x)}</small></li>`; }).join('')}</ul>` : '';
   if (L.name) return `${chosen}<div class="field"><span>${T('Katere mišice je delala vaja', 'Which muscles did it work')}: ${esc(L.name)}?</span>${chips('log-new-m', Object.keys(MUSCLES).map(m => [m, mName(m)]), [...L.nm], true)}</div>${btn('log-new-ok', T('Dodaj vajo', 'Add exercise'), 'btn light', L.nm.size ? '' : 'disabled')}${btn('log-new-no', T('Nazaj na iskanje', 'Back to search'), 'btn text')}`;
-  return `${chosen}<div class="field"><label for="find">${T('Katere vaje so bile na vrsti?', 'Which exercises did you do?')}</label><input id="find" autocomplete="off" maxlength="60" placeholder="${T('Napiši vajo, npr. počep', 'Type an exercise, e.g. squat')}" value="${esc(L.q)}"></div><ul class="rows" id="found">${found()}</ul>`;
+  return `${chosen}${L.ex.length ? `<p class="note">${T('Vpiši težo in ponovitve ene serije. Iz tega dobiš nasvet, koliko dvigniti naslednjič.', 'Enter the weight and reps of one set. That is how you get advice for next time.')}</p>` : ''}<div class="field"><label for="find">${T('Katere vaje so bile na vrsti?', 'Which exercises did you do?')}</label><input id="find" autocomplete="off" maxlength="60" placeholder="${T('Napiši vajo, npr. počep', 'Type an exercise, e.g. squat')}" value="${esc(L.q)}"></div><ul class="rows" id="found">${found()}</ul>`;
 }
 export function found() {
-  const L = ui.log, act = L.act || 'log-ex', q = plain(L.q.trim()), has = n => plain(n).includes(q), used = new Set(L.ex.map(x => x.name ? plain(x.name) : x.id));
+  const L = ui.log; if (L.edit && L.ex.length && !L.q.trim()) return '';   // while correcting a workout the list stays out of the way until something is typed
+  const act = L.act || 'log-ex', q = plain(L.q.trim()), has = n => plain(n).includes(q), used = new Set(L.ex.map(x => x.name ? plain(x.name) : x.id));
   const count = {}; for (const ses of S.sessions) for (const x of ses.ex || []) if (x.id) count[x.id] = (count[x.id] || 0) + 1;
   const old = (L.act ? [] : mine()).map((x, i) => [x, i]).filter(([x]) => has(x.name) && !used.has(plain(x.name))).slice(0, 4);
   const list = EXERCISES.filter(e => (has(e.name[0]) || has(e.name[1]) || (q && e.main.some(m => has(mName(m))))) && !used.has(e.id)).sort((a, b) => (count[b.id] || 0) - (count[a.id] || 0) || E.usable(b, S.kit) - E.usable(a, S.kit) || has(t(b.name)) - has(t(a.name))).slice(0, q ? 8 : 5);
@@ -92,7 +95,7 @@ export function postEx(id) {
     caption: `${t(e.name)}.\n\n${T('Lačne mišice', 'Hungry muscles')}: ${names(ms).toLowerCase()}.\n${t(e.cue)}\n\n${T('Nahrani jih', 'Feed them')}: ${t(meal.name).toLowerCase()}. ${t(meal.how)}\n\n${T('Shrani si za naslednji trening.', 'Save it for your next workout.')}${link(id)}` });
 }
 export function postSession(x) {
-  const w = worked(x), line = statsOf(x).map(([v, k]) => k === T('serij', 'sets') ? `${v} ${T(pl(v, ['serija', 'seriji', 'serije', 'serij']), k)}` : v).join(' · ');
+  const w = worked(x), line = statsOf(x).map(([v, k]) => typeof v === 'number' ? `${v} ${k}` : v).join(' · ');
   post({ title: titleOf(x), card: { a: [T('Mišice', 'Muscles'), few([...w.main, ...w.also])], b: [T('Trening', 'Workout'), line], sides: ['front', 'back'], body: w }, caption: `${titleOf(x)}. ${line}.` });
 }
 export function postBody() {
@@ -127,8 +130,8 @@ export const shActEdit = () => { const a = ui.act; return `${head(a.file ? T('Uv
   ${field(T('Kako je bilo?', 'How was it?'), chips('act-feel', feels(), a.feel))}${btn('act-save', T('Shrani', 'Save'), 'btn')}`; };
 export const shAct = i => () => { const x = S.acts[i]; if (!x) return head(T('Izbrisano', 'Deleted')); return `${head(KIND()[x.sport])}<p class="note">${cap(when(x.t))}</p>${x.pts?.length > 1 ? route(x.pts) : ''}${stats(statsOf(x))}${kv([[T('Obremenitev', 'Load'), M.loadOf(x)], [T('Napor', 'Effort'), feels().find(f => f[0] === x.feel)[1]]])}${btn('del-act', T('Izbriši aktivnost', 'Delete activity'), 'btn light', `data-i="${i}"`)}`; };
 export const shSes = i => () => { const x = S.sessions[i]; if (!x) return head(T('Izbrisano', 'Deleted')); const w = worked(x), pr = E.records(S).at.get(x.t) || []; return `${head(titleOf(x))}<p class="note">${cap(when(x.t))}</p>${stats(statsOf(x))}<div class="duo small">${['front', 'back'].map(side => bodySvg({ side, main: w.main, also: w.also, title: names(w.main) })).join('')}</div>
-  ${x.ex?.length ? `<dl class="kv">${x.ex.map(e => `<div><dt>${e.name ? esc(e.name) : exName(e.id)}</dt><dd>${setsN(e.sets)}${e.kg || e.reps ? `, ${e.name ? '' : mark(e)}` : ''}</dd></div>`).join('')}</dl>` : `<p>${names(x.muscles)}</p>`}${pr.length ? `<p><b>${T('Osebni rekord', 'Personal record')}:</b> ${pr.map(exName).join(', ')}</p>` : ''}
-  <div class="stack">${btn('share-ses', T('Deli', 'Share'), 'btn', `data-i="${i}"`)}${x.ex?.some(e => e.id) ? btn('send', T('Pošlji kot trening', 'Send as a workout'), 'btn light', `data-i="${i}"`) : ''}${btn('del-ses', T('Izbriši trening', 'Delete workout'), 'btn text', `data-i="${i}"`)}</div>`; };
+  ${x.ex?.length ? `<dl class="kv">${x.ex.map(e => `<div><dt>${e.name ? esc(e.name) : exName(e.id)}</dt><dd>${setsN(e.sets)}${e.kg || e.reps ? `, ${mark(e)}` : ''}</dd></div>`).join('')}</dl>` : `<p>${names(x.muscles)}</p>`}${pr.length ? `<p><b>${T('Osebni rekord', 'Personal record')}:</b> ${pr.map(exName).join(', ')}</p>` : ''}
+  <div class="stack">${btn('share-ses', T('Deli', 'Share'), 'btn', `data-i="${i}"`)}${x.ex?.some(e => e.id) ? btn('send', T('Pošlji kot trening', 'Send as a workout'), 'btn light', `data-i="${i}"`) : ''}${btn('edit-ses', T('Uredi kile in serije', 'Edit weights and sets'), 'btn light', `data-i="${i}"`)}${btn('del-ses', T('Izbriši trening', 'Delete workout'), 'btn text', `data-i="${i}"`)}</div>`; };
 
 /* ---------- plan ---------- */
 const kinds = () => E.PLAN.map(k => [k, KIND()[k]]);

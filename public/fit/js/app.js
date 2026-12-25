@@ -9,8 +9,9 @@ import { readTrack } from './gpx.js';
 import { demo } from './demo.js';
 import { PAGES, TITLES, moveList } from './pages.js';
 import * as H from './sheets.js';
+import { logNote } from './advice.js';
 import * as Up from './ascent.js';
-import { KEY, $, S, setS, load, save, ui, on, dropUndo, T, t, esc, fix, palms, count, exName, ICON, btn, plan, night, setNight, LIST, today } from './core.js';
+import { KEY, $, S, setS, load, save, ui, on, dropUndo, T, t, esc, num, fix, palms, count, exName, ICON, btn, plan, night, setNight, LIST, today } from './core.js';
 
 const view = $('#view'), dlg = $('#sheet'), toastEl = $('#toast'), layer = $('#coach'), still = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -143,6 +144,10 @@ const goalForm = i => { const g = S.goals[i]; return g ? { i, type: g.km ? 'race
 // What the mountain has shown is stored without dropping a pending undo.
 const quiet = () => { if (!ui.demo) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { ui.saveFailed = true; } };
 Up.setHooks({ seen: n => { S.climb.seen = n; quiet(); }, later: d => { S.climbAsk = d; quiet(); }, train: () => go('train'), set: (c, won) => { if (won) S.peaks++; S.climb = c; save(); draw(); } });
+// The log: weights are kept while typing and the line under each exercise is updated in place, so a tap on the next field or button is never lost.
+const liftField = (x, k, n) => { if (n > 0 && n <= 999) x[k] = k === 'reps' ? Math.max(1, Math.round(n)) : Math.max(0.5, Math.round(n * 100) / 100); else delete x[k]; };
+const logNotes = () => dlg.querySelectorAll('[data-note]').forEach(n => { n.innerHTML = logNote(ui.log.ex[+n.dataset.note]); });
+const pastDay = v => /^\d{4}-\d\d-\d\d$/.test(v) && v >= '2000-01-01' && v <= today(), dayChip = t => { const n = M.daysBetween(t, Date.now()); return n < 3 ? n : -1; };
 const toggle = (s, v) => { s.has(v) ? s.delete(v) : s.add(v); draw(); };
 const A = {
   ...Up.actions,
@@ -189,13 +194,20 @@ const A = {
   up: d => change(() => { S.lvl[d.v] = (S.lvl[d.v] || 0) + 1; }, T('Bravo! Korak više.', 'Nice! One step up.')), down: d => change(() => { S.lvl[d.v]--; }),
   skip: d => change(() => { ui.plan = null; if ((S.skip[d.m] || 0) > Date.now()) delete S.skip[d.m]; else S.skip[d.m] = Date.now() + 7 * E.DAY; }),
   'move-m': d => { ui.moves.m = d.v; draw(); },
-  log: () => { ui.log = { mode: 'x', m: new Set(), ex: [], name: '', nm: new Set(), day: 0, feel: 'ok', q: '', min: '' }; open(H.shLog); },
-  'log-mode': d => { ui.log.mode = d.v; draw(); }, 'log-day': d => { ui.log.day = +d.v; draw(); }, 'log-feel': d => { ui.log.feel = d.v; draw(); },
+  log: () => { ui.log = { mode: 'x', m: new Set(), ex: [], name: '', nm: new Set(), day: 0, date: today(), feel: 'ok', q: '', min: '', edit: 0 }; open(H.shLog); },
+  'edit-ses': d => { const x = S.sessions[+d.i]; if (!x) return; ui.log = { mode: x.ex?.length ? 'x' : 'm', m: new Set(x.muscles || []), ex: (x.ex || []).map(y => ({ ...y, ...(y.m ? { m: [...y.m] } : {}) })), name: '', nm: new Set(), day: dayChip(x.t), date: M.dayKey(x.t), feel: x.feel, q: '', min: x.min ? String(x.min).replace('.', S.lang === 'en' ? '.' : ',') : '', edit: x.t, i: +d.i, both: !!(x.ex?.length && x.muscles?.length) }; open(H.shLog); },
+  goalweek: d => change(() => { S.perWeek = +d.v; }),
+  'log-mode': d => { ui.log.mode = d.v; draw(); }, 'log-day': d => { ui.log.day = +d.v; ui.log.date = M.dayKey(M.addDays(Date.now(), -d.v)); draw(); }, 'log-feel': d => { ui.log.feel = d.v; draw(); },
   'log-ex': d => { ui.log.ex.push({ id: d.v, sets: 3 }); ui.log.q = ''; draw(); }, 'log-old': d => { const { name, m } = H.mine()[+d.i]; ui.log.ex.push({ name, m: [...m], sets: 3 }); ui.log.q = ''; draw(); },
   'log-sets': d => { const l = ui.log.ex, x = l[+d.i]; x.sets = Math.min(20, x.sets + +d.n); if (!x.sets) l.splice(+d.i, 1); draw(); },
   'log-new': () => { ui.log.name = ui.log.q.trim(); ui.log.nm = new Set(); draw(); }, 'log-new-m': d => toggle(ui.log.nm, d.v),
   'log-new-ok': () => { const L = ui.log; L.ex.push({ name: L.name, m: [...L.nm], sets: 3 }); L.name = ''; L.q = ''; draw(); }, 'log-new-no': () => { ui.log.name = ''; draw(); },
-  'log-save': () => { const L = ui.log, at = new Date(), min = inside(L.min, 1, 600); at.setDate(at.getDate() - L.day); saveSession({ t: +at, feel: L.feel, ...(min ? { min } : {}), ex: L.mode === 'x' ? L.ex : [], muscles: L.mode === 'm' ? [...L.m] : [] }, S.live); },
+  'log-save': () => {
+    const L = ui.log, now = Date.now(), at = new Date(L.edit || now), min = inside(L.min, 1, 600), [y, m, d] = L.date.split('-').map(Number); at.setFullYear(y, m - 1, d);
+    const ses = { t: Math.min(+at, now), feel: L.feel, ...(min ? { min } : {}), ex: L.mode === 'x' || L.both ? L.ex : [], muscles: L.mode === 'm' || L.both ? [...L.m] : [] };
+    if (!L.edit) return saveSession(ses, S.live);
+    const i = S.sessions[L.i]?.t === L.edit ? L.i : S.sessions.findIndex(x => x.t === L.edit); if (i < 0) return close(); close(); change(() => { S.sessions[i] = ses; }, T('Popravljeno.', 'Updated.'));
+  },
 
   check: () => { const c = S.checks.find(x => x.t === E.midnight(Date.now())) || {}; ui.check = { feel: 3, rhr: '', hrv: '', ...c, h: night().h }; open(H.shCheck); },
   'ck-h': d => { ui.check.h = Math.min(16, Math.max(0.5, ui.check.h + +d.n)); draw(); }, 'ck-feel': d => { ui.check.feel = +d.v; draw(); },
@@ -240,14 +252,17 @@ document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === 
 document.addEventListener('input', e => {
   const n = e.target, v = n.value;
   if (n.id === 'find') { ui.log.q = v; $('#found').innerHTML = H.found(); } if (n.id === 'move-q') { ui.moves.q = v; $('#moves').innerHTML = moveList(); }
-  if (n.id === 'cap') ui.post.caption = v; if (n.id === 'msg') ui.coach.text = v; if (n.id === 'ptitle') { ui.send.title = v; $('#plink').textContent = H.planLink(); } if (n.id === 'list-text') ui.listText = v; if (n.id === 'log-min') ui.log.min = v;
+  if (n.id === 'cap') ui.post.caption = v; if (n.id === 'msg') ui.coach.text = v; if (n.id === 'ptitle') { ui.send.title = v; $('#plink').textContent = H.planLink(); } if (n.id === 'list-text') ui.listText = v; if (n.id === 'log-min') ui.log.min = v; if (n.dataset?.lk && ui.log?.ex[+n.dataset.i]) liftField(ui.log.ex[+n.dataset.i], n.dataset.lk, read(v));
   if (n.dataset?.g) ui.goal[n.dataset.g] = v; if (n.dataset?.act) ui.act[n.dataset.act] = v; if (n.id === 'ck-rhr') ui.check.rhr = v; if (n.id === 'ck-hrv') ui.check.hrv = v;
 });
+document.addEventListener('focusout', e => { if (e.target.id === 'log-date') e.target.value = ui.log.date; });   // a half typed date goes back to the one that counts
 // A long backup is put in directly: typing thousands of lines into a text box one by one freezes the browser.
 document.addEventListener('paste', e => { if (e.target.id !== 'restore') return; const v = e.clipboardData?.getData('text'); if (v) { e.preventDefault(); e.target.value = v; } });
 const LIMIT = { kg: [30, 250], cm: [120, 230], age: [12, 100], hrMax: [100, 230] };
 document.addEventListener('change', e => {
   const el = e.target, d = el.dataset || {}, n = read(el.value);
+  if (d.lk) { const x = ui.log?.ex[+d.i]; if (x) { liftField(x, d.lk, n); el.value = x[d.lk] ? num(x[d.lk]) : ''; logNotes(); } }
+  if (el.id === 'log-date' && pastDay(el.value)) { ui.log.date = el.value; ui.log.day = dayChip(M.keyTime(el.value)); dlg.querySelectorAll('[data-a="log-day"]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === ui.log.day)); logNotes(); }
   for (const [k, max] of [['reps', 999], ['kg', 999]]) if (d[k] !== undefined) { const x = S.live?.ex[+d[k]]; if (x) { if (n > 0 && n <= max) x[k] = k === 'reps' ? Math.max(1, Math.round(n)) : n; else { delete x[k]; el.value = ''; } save(); } }
   if (d.tick !== undefined) { const x = LIST()[+d.tick], l = new Set(S.ticks[today()] || []); el.checked ? l.add(x) : l.delete(x); S.ticks[today()] = [...l]; const keep = M.dayKey(M.addDays(Date.now(), -60)); for (const k in S.ticks) if (k < keep) delete S.ticks[k]; save(); draw(); }
   if (d.w !== undefined) { const w = ui.week[+d.w]; if (d.k === 'k') { const [k, f] = el.value.split(':'); w.k = k; if (f) w.f = f; else delete w.f; } else w.min = +el.value; draw(); }
