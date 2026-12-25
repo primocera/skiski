@@ -239,7 +239,7 @@ document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === 
 document.addEventListener('input', e => {
   const n = e.target, v = n.value;
   if (n.id === 'find') { ui.log.q = v; $('#found').innerHTML = H.found(); } if (n.id === 'move-q') { ui.moves.q = v; $('#moves').innerHTML = moveList(); }
-  if (n.id === 'cap') ui.post.caption = v; if (n.id === 'msg') ui.coach.text = v; if (n.id === 'ptitle') { ui.send.title = v; $('#plink').textContent = H.planLink(); } if (n.id === 'list-text') ui.listText = v; if (n.id === 'log-min') ui.log.min = v;
+  if (n.id === 'cap') ui.post.caption = v; if (n.id === 'msg') ui.coach.text = v; if (n.id === 'ptitle') { ui.send.title = v; $('#plink').textContent = H.planLink(); } if (n.id === 'list-text') ui.listText = v; if (n.id === 'log-min') ui.log.min = v; if (n.dataset?.lk && ui.log?.ex[+n.dataset.lk]) { const x = ui.log.ex[+n.dataset.lk], kg = inside(v, 0.5, 999); if (kg) x.kg = kg; else delete x.kg; }
   if (n.dataset?.g) ui.goal[n.dataset.g] = v; if (n.dataset?.act) ui.act[n.dataset.act] = v; if (n.id === 'ck-rhr') ui.check.rhr = v; if (n.id === 'ck-hrv') ui.check.hrv = v;
 });
 // A long backup is put in directly: typing thousands of lines into a text box one by one freezes the browser.

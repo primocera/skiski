@@ -1,5 +1,5 @@
 // The app: fresh from the network when online, from the cache when not. Large rep-check files: from the cache first.
-const CACHE = 'gold-1798158205', COACH = 'gold-coach-1';   // COACH is filled by js/app.js, which shows the progress
+const CACHE = 'gold-1798182555', COACH = 'gold-coach-1';   // COACH is filled by js/app.js, which shows the progress
 const FILES = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'icon-192.png', 'LICENSES.txt', 'img/lake.webp', 'img/lake-m.webp',
   ...['app', 'anatomy', 'ascent', 'climb', 'body', 'card', 'charts', 'core', 'data', 'demo', 'engine', 'gpx', 'gym', 'metrics', 'offer', 'pages', 'qrcode', 'sheets', 'theme'].map(f => `js/${f}.js`),
   ...['geist-latin', 'geist-latin-ext', 'geist-mono-latin', 'geist-mono-latin-ext', 'barlow-latin-600-normal', 'barlow-latin-ext-600-normal', 'barlow-condensed-latin-700-normal', 'barlow-condensed-latin-ext-700-normal', 'marcellus-latin', 'marcellus-latin-ext'].map(f => `fonts/${f}.woff2`)];

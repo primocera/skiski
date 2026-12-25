@@ -192,7 +192,7 @@ export function clean(raw) {
   const one = (x, list, d) => list.includes(x) ? x : d;
   const own = x => typeof x.name === 'string' && x.name.trim() && Array.isArray(x.m) && x.m.some(m => Object.hasOwn(MUSCLES, m));
   const exs = list => arr(list).filter(x => (own(x) || Object.hasOwn(EX, x.id)) && num(x.sets, 1, 20))
-    .map(x => own(x) ? { name: x.name.trim().slice(0, 60), m: x.m.filter(m => Object.hasOwn(MUSCLES, m)), sets: x.sets } : ({ id: x.id, sets: x.sets, ...(num(x.kg, 0.5, 999) ? { kg: x.kg } : {}), ...(num(x.reps, 1, 999) ? { reps: x.reps } : {}) }));
+    .map(x => own(x) ? { name: x.name.trim().slice(0, 60), m: x.m.filter(m => Object.hasOwn(MUSCLES, m)), sets: x.sets, ...(num(x.kg, 0.5, 999) ? { kg: x.kg } : {}) } : ({ id: x.id, sets: x.sets, ...(num(x.kg, 0.5, 999) ? { kg: x.kg } : {}), ...(num(x.reps, 1, 999) ? { reps: x.reps } : {}) }));
   b.sessions = arr(o.sessions).filter(x => num(x.t, 1, 4e12)).map(x => ({ t: x.t, feel: one(x.feel, ['easy', 'ok', 'hard'], 'ok'), ex: exs(x.ex),
     muscles: (Array.isArray(x.muscles) ? x.muscles : []).filter(m => Object.hasOwn(MUSCLES, m)), ...(num(x.min, 1, 600) ? { min: x.min } : {}) })).filter(x => x.ex.length || x.muscles.length);
   b.meals = arr(o.meals).filter(x => num(x.t, 1, 4e12) && num(x.palms, 0.5, 10)).map(x => ({ t: x.t, palms: x.palms, ...(Object.hasOwn(MEAL, x.id) ? { id: x.id } : {}) }));
