@@ -12,11 +12,13 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const skillOf = Object.fromEntries(SKILLS.map(s => [s.id, s]));
 const TITLE = 'Swordsman';
 export const savedRegion = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return ['toad', 'hang'].includes(s.region) ? s.region : 'meadow'; } catch { return 'meadow'; } };
+export const savedUp = () => { try { return JSON.parse(localStorage.getItem(KEY)).cradle?.length > 2 ? 1 : 0; } catch { return 0; } };
 const BOSS = { // what the banners say, and the sword each one leaves behind
   mosshorn: { sub: 'Guardian of the stone ring', col: '#5dffb8', done: ['Mosshorn rests', 'The meadow is quiet again'], item: 'mossheart', cry: 'roar' },
   tolla: { sub: 'She rings in her sleep', col: '#8ff3ff', done: ['Tolla remembers', 'The bell is awake again'], item: 'bellmetal', cry: 'bell' },
   vesper: { sub: 'So much light, and no way to sleep', col: '#d9b0ff', done: ['Vesper sleeps', 'The light goes home'], item: 'moonrise', cry: 'gust' },
   mirrored: { sub: 'It knows everything that you know', col: '#9fb8ff', done: ['The pool is still', 'It is only a reflection again'], cry: 'gust' },
+  keeper: { sub: 'It has not missed an hour in a thousand years', col: '#ffd9a0', done: ['The Keeper rests', 'The clock strikes for no one now'], cry: 'bell' },
   warden: { sub: 'It has kept these pages in order for a very long time', col: '#cfdcff', done: ['The Warden rests', 'The books are quiet again'], cry: 'gust' },
   cairnboss: { sub: 'It was only resting', col: '#ffb45a', done: ['The Great Cairnling rests', 'A little tree stays behind'], cry: 'clack' },
   moondragon: { sub: 'It came all the way down for you', col: '#9fc4ff', done: ['The Moon Dragon bows', 'It takes the moon back up'], cry: 'howl' },
@@ -34,9 +36,9 @@ const ZONES = {
 export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   const R = fx.R;
   // ---------- state ----------
-  const fresh = () => ({ level: 1, xp: 0, points: 0, str: 0, vit: 0, spi: 0, agi: 0, coins: 0, hpPots: 3, mpPots: 3, items: ['dawnsteel'], weapon: 'dawnsteel', twin: false, stage: 0, count: 0, turnin: false, won: false, region: 'meadow', mats: {}, charms: [], charm: null, up: {}, gifts: [], side: {}, chests: [], tablets: [], kills: {}, track: 'main', qd: {}, hall: 0, tower: 0, lamps: 0, pieces: [], cradle: [], water: 0, eyes: 0, mir: [6, 2, 5, 0] }); // hall: saved inside the castle (2: in the tower of books, 3: in the tower of water); tower and lamps, water, eyes and mir: how far one is there; pieces of the moon carried, and set in the cradle
+  const fresh = () => ({ level: 1, xp: 0, points: 0, str: 0, vit: 0, spi: 0, agi: 0, coins: 0, hpPots: 3, mpPots: 3, items: ['dawnsteel'], weapon: 'dawnsteel', twin: false, stage: 0, count: 0, turnin: false, won: false, region: 'meadow', mats: {}, charms: [], charm: null, up: {}, gifts: [], side: {}, chests: [], tablets: [], kills: {}, track: 'main', qd: {}, hall: 0, tower: 0, lamps: 0, pieces: [], cradle: [], water: 0, eyes: 0, mir: [6, 2, 5, 0], bell: 0, up2: 0 }); // hall: saved inside the castle (2: in the tower of books, 3: water, 4: bell); tower and lamps, water, eyes and mir, bell: how far one is there; up2: the castle stands (1), and she has been up there since (2); pieces of the moon carried, and set in the cradle
   let S = fresh();
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.level) { settleSave(s); S = { ...S, ...s }; if (s.quest && Q[s.quest] !== undefined) S.stage = Q[s.quest]; } } catch {}
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.level) { settleSave(s); S = { ...S, ...s }; if (S.cradle.length > 2 && !S.up2) S.up2 = 1; if (s.quest && Q[s.quest] !== undefined) S.stage = Q[s.quest]; } } catch {}
   const cfg = { sound: true, music: true, shake: true, quality: 'auto', cycle: true };
   try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY + '-cfg')) || {}); } catch {}
   const save = () => { S.quest = S.stage >= 5 ? QUESTS[S.stage]?.id || (MORE_LANDS ? 'end' : 'bite') : null; try { // the name of the open quest, so quests can be added between others later
@@ -420,7 +422,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   }
   const climbLow = (x, z, y) => { CLIMB.on = false; const g = heightAt(x, z); CLIMB.on = true; return y - g < 0.8; };
   function moonwalk(dt) { const on = CLIMB.on; if (on) { CLIMB.uS.value = climbAt(pos.x, pos.z).s; if (Math.random() < dt * 5) fx.spark(pos.x + R(1), pos.y + 0.1, pos.z + R(1), 0, R(0.3, 0.8), 0, '#cfe0ff', 1.1, 1.1, 0.2, 0); } const q = REGION.id === 'hang' && !on && !boss && LAYOUT.steps; if (q && dist2d(q.x, q.z, pos.x, pos.z) < 45 && Math.random() < dt * 7) fx.spark(q.x + R(1.4), 1.4, q.z + R(1.4), 0, R(0.5, 1.1), 0, '#dce8ff', 1.3, 1.8, 0.22, 0); CLIMB.uOn.value = damp(CLIMB.uOn.value, on ? 1 : 0, 3, dt); }
-  const inRock = (x, y, z) => { if (y > 58.5 && Math.hypot(x, z + 515) < 47) return true; for (const o of CLIMB.rocks) if (y > o.y0 && y < o.y1 && (o.box ? x > o.box[0] - 0.5 && x < o.box[1] + 0.5 && z > o.box[2] - 0.5 && z < o.box[3] + 0.5 : Math.hypot(x - o.x, z - o.z) < o.r + 0.5)) return true; return false; };
+  const inRock = (x, y, z) => { if (y > CLIMB.isle[0] && y < CLIMB.isle[1] && Math.hypot(x, z + 515) < 47) return true; for (const o of CLIMB.rocks) if (y > o.y0 && y < o.y1 && (o.box ? x > o.box[0] - 0.5 && x < o.box[1] + 0.5 && z > o.box[2] - 0.5 && z < o.box[3] + 0.5 : Math.hypot(x - o.x, z - o.z) < o.r + 0.5)) return true; return false; };
   const rim = e => e.at.r - (e.kind === 'mosshorn' ? 4 : e.big === 2 ? 2 : 1);
   function step(e, dx, dz) { const c = confine(e.p.x + dx, e.p.z + dz, Math.min(1, e.body.radius * 0.8), e.p.x, e.p.z); let x = c.x, z = c.z; if (e.at) { const q = dist2d(x, z, e.at.x, e.at.z), m = rim(e); if (q > m) { x = e.at.x + (x - e.at.x) / q * m; z = e.at.z + (z - e.at.z) / q * m; } } e.p.x = x; e.p.z = z; }
   function readInput() {
@@ -493,7 +495,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
     } else cam.k = 1;
     cp.y = Math.max(cp.y, heightAt(cp.x, cp.z) + 0.7);
     if (blend < 1) { blend = Math.min(1, blend + raw / 1.5); const k = 1 - Math.pow(1 - blend, 3); camera.position.lerpVectors(from, cp, k); } else camera.position.copy(cp);
-    if (IN.on) { IN.eye(camera.position); cl.y += cam.d * cam.k * Math.max(0, 0.2 - cam.high * 0.45); if (cam.show > 0) { cam.show -= raw / 3.4; const k = 1 - smooth(0, 1, clamp(cam.show * 1.25)); const q = IN.room; hallEye.set(q.x + q.eye[0], q.eye[1], q.z + q.eye[2]); hallAt.set(q.x + q.at[0], q.at[1], q.z + q.at[2]); camera.position.lerpVectors(hallEye, camera.position, k); cl.lerpVectors(hallAt, cl, k); } } // in the hall the eye looks up a little; on arrival it first takes in the whole room
+    if (IN.on) { IN.eye(camera.position); cl.y += cam.d * cam.k * Math.max(0, 0.2 - cam.high * 0.45); if (cam.show > 0) { cam.show -= raw / 3.4; const k = 1 - smooth(0, 1, clamp(cam.show * 1.25)); const q = IN.room; hallEye.set(q.x + q.eye[0], q.eye[1], q.z + q.eye[2]); hallAt.set(q.x + q.at[0], q.at[1], q.z + q.at[2]); camera.position.lerpVectors(hallEye, camera.position, k); cl.lerpVectors(hallAt, cl, k); } } if (cam.film) { camera.position.lerp(cam.film.pos, cam.film.k); cl.lerp(cam.film.at, cam.film.k); } // in the hall the eye looks up a little; on arrival it first takes in the whole room
     camera.lookAt(cl); const s = trauma * trauma, t = time * 38; camera.position.x += Math.sin(t * 1.1) * s * 0.35; camera.position.y += Math.sin(t * 1.7 + 2) * s * 0.3; camera.rotation.z += Math.sin(t * 1.3 + 4) * s * 0.03;
     const fov = (port ? 62 : 50) + (IN.on ? 4 : 0) + (H.dashT > 0 ? 6 : 0) + kick * 3; cam.fov = damp(cam.fov, fov, 9, raw); if (Math.abs(camera.fov - cam.fov) > 0.01) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
   }
@@ -515,7 +517,7 @@ export function createGame({ scene, camera, world, fx, audio, ui, post }) {
   function updateUi(raw) {
     ui.setHero({ name: TITLE, level: S.level, hp: Math.round(H.hp), maxHp: D.maxHp, mp: Math.floor(H.mp), maxMp: D.maxMp, xp: S.xp, xpNext: D.xpNext, points: S.points, coins: S.coins, hpPots: S.hpPots, mpPots: S.mpPots, twin: S.twin });
     for (const s of SKILLS) if (ready(s)) ui.skillState(s.id, { cdLeft: cds[s.id], cdMax: s.cd, locked: S.level < s.lv, usable: H.mp >= s.mp });
-    if ((slowTick -= raw) < 0) { slowTick = 0.12; bl = blips(); maps = IN.on ? [] : world.maps(); refreshQuest(); const me = REGION_INFO[REGION.id]; let z = REGION.id === 'meadow' && Math.hypot(pos.x, pos.z - 12) <= 38 ? ['Larkmoon Village', 'Safe'] : [me.name, me.lv]; for (const [k, n, l] of ZONES[REGION.id]) if (dist2d(pos.x, pos.z, LAYOUT[k].x, LAYOUT[k].z) < (LAYOUT[k].r || 12) + 4) { z = [n, l]; break; } if (IN.on) z = [IN.room.name, S.hall === 2 && S.tower < 4 || S.hall === 3 && S.water < 4 ? 'Not quite quiet' : 'Quiet']; if (z[0] !== zone) { zone = z[0]; ui.setZone(z[0], z[1]); } const h = talking || H.dead || ui.panelOpen ? null : findHot(); const pt = h ? h.text : null; if (pt !== promptOn) { promptOn = pt; ui.setPrompt(pt); } hot = h; }
+    if ((slowTick -= raw) < 0) { slowTick = 0.12; bl = blips(); maps = IN.on ? [] : world.maps(); refreshQuest(); const me = REGION_INFO[REGION.id]; let z = REGION.id === 'meadow' && Math.hypot(pos.x, pos.z - 12) <= 38 ? ['Larkmoon Village', 'Safe'] : [me.name, me.lv]; for (const [k, n, l] of ZONES[REGION.id]) if (dist2d(pos.x, pos.z, LAYOUT[k].x, LAYOUT[k].z) < (LAYOUT[k].r || 12) + 4) { z = [n, l]; break; } if (IN.on) z = [IN.room.name, S.hall === 2 && S.tower < 4 || S.hall === 3 && S.water < 4 || S.hall === 4 && S.bell < 4 ? 'Not quite quiet' : 'Quiet']; if (z[0] !== zone) { zone = z[0]; ui.setZone(z[0], z[1]); } const h = talking || H.dead || ui.panelOpen ? null : findHot(); const pt = h ? h.text : null; if (pt !== promptOn) { promptOn = pt; ui.setPrompt(pt); } hot = h; }
     ui.minimap(maps, { x: pos.x, z: pos.z, yaw: cam.yaw + Math.PI, heroYaw: H.yaw, blips: bl, night: U.uNight.value });
     for (const n of npcs) tagNpc(n); for (const n of story.npcs) tagNpc(n); for (const g of story.signs) tagSign(g);
     const g = goal(), gd = dist2d(g.x, g.z, pos.x, pos.z), lens = boss && dark > 0; fx.beacon.visible = IN.on ? false : lens ? gd > 2.6 : gd > 13 && !boss; if (fx.beacon.visible) fx.beacon.position.set(g.x, heightAt(g.x, g.z), g.z);

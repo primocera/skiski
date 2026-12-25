@@ -1,7 +1,7 @@
 // The world: three lands in a row, one coordinate system. Each land is built in short slices while the hero is still far away, shown
 // when it is complete, and given back when he is long gone. Everything the player does happens in world coordinates.
 import * as THREE from 'three';
-import { IN, LAYOUT, REGION, LANDS, BORDER, QUALITY, bakeLands, inLand, asLand, landAt, landDist, regionOf, setRegion, smooth } from './shared.js';
+import { IN, TURN, LAYOUT, REGION, LANDS, BORDER, QUALITY, bakeLands, inLand, asLand, landAt, landDist, regionOf, setRegion, smooth } from './shared.js';
 import './regions/toad.js'; import { HC, farCastle, HAZE } from './regions/hang.js';
 import { canvas, Kit } from './world/util.js';
 import { createGround, createWater, createLake, paintGround, sample } from './world/ground.js';
@@ -76,9 +76,9 @@ export function createWorld(scene, renderer, camera, first) {
   function finish(l) { if (!job || job.l !== l) { if (job) { const o = job; rush = true; while (!o.it.next().done); job = null; } job = { l, it: build(l) }; } rush = true; while (!job.it.next().done); rush = false; job = null; }
 
   // ---------- the castle, seen from far away ----------
-  const k = new Kit(); farCastle(k); const ghost = new THREE.Mesh(k.build(), propMaterial(null, HAZE)), at = new THREE.Vector3(HC.x, HC.y, HC.z + regionOf('hang').oz), to = new THREE.Vector3(); ghost.frustumCulled = false; scene.add(ghost);
+  const far = up => { const k = new Kit(); farCastle(k, up); return k.build(); }; let stands = TURN.k > .5; const ghost = new THREE.Mesh(far(stands), propMaterial(null, HAZE)), at = new THREE.Vector3(HC.x, HC.y, HC.z + regionOf('hang').oz), to = new THREE.Vector3(); ghost.frustumCulled = false; scene.add(ghost);
   function mirage(cam) { // drawn nearer and smaller than it is, which looks the same and keeps it in front of the painted hills; from very far it hangs a little higher, over the trees
-    const l = lands[2], d = Math.hypot(at.x - cam.x, at.z - cam.z), near = l.state === 2 && d < 250; ghost.visible = !near; l.near = near; if (near) return;
+    const l = lands[2], d = Math.hypot(at.x - cam.x, at.z - cam.z), near = l.state === 2 && d < 250; ghost.visible = !near; l.near = near; if (near) return; if (TURN.k > .5 !== stands) { stands = !stands; ghost.geometry.dispose(); ghost.geometry = far(stands); } ghost.rotation.z = stands ? Math.PI : 0; at.y = stands ? 44 : HC.y;
     to.copy(at); to.y += 24 * smooth(250, 420, d); to.sub(cam); const s = Math.min(1, 235 / to.length()); ghost.position.copy(cam).addScaledVector(to, s); ghost.scale.setScalar(s);
   }
 

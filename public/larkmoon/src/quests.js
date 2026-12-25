@@ -1,6 +1,6 @@
 // Chapters 2 and 3: every word the player reads, and what each quest asks for. The rules live in story.js.
 import { QUESTS, ROWAN, CHARMS, FOES, ITEMS, REGION_CAMPS } from './data.js';
-import { MORE_LANDS } from './shared.js';
+import { MORE_LANDS, TURN } from './shared.js';
 
 export const PEOPLE = {
   rowan: { name: 'Rowan', role: 'Job master' }, tilda: { name: 'Tilda', role: 'Merchant' },
@@ -9,7 +9,7 @@ export const PEOPLE = {
 export const REGION_INFO = {
   meadow: { name: 'Larkmoon Fields', lv: 'Lv 1-7', desc: 'Home. Rowan, Tilda and the stone ring.' },
   toad: { name: 'The Toadstool Wood', lv: 'Lv 6-8', desc: 'A village in mushrooms as tall as mills.' },
-  hang: { name: 'The Upside-down Castle', lv: 'Lv 7-10', desc: 'It hangs head down over a lake. Nobody knows why.' },
+  hang: { get name() { return TURN.k > .5 ? 'The Sky Castle' : 'The Upside-down Castle'; }, lv: 'Lv 7-10', get desc() { return TURN.k > .5 ? 'It stands again, high over the lake.' : 'It hangs head down over a lake. Nobody knows why.'; } },
   mere: { name: 'Mirrormere', lv: 'Lv 8-11', desc: 'A lake with a sunken shrine in the middle.' },
   heights: { name: 'Silverpine Heights', lv: 'Lv 12-16', desc: 'A high valley, close to the stars.' },
 };

@@ -167,13 +167,13 @@ export function* createTrees(scene, list) {
   };
   const mat = treeMaterial();
   const cells = new Map(), m4 = new THREE.Matrix4(), e = new THREE.Euler(), Q = new THREE.Quaternion();
-  for (const t of list) { const c = t.kind === 'far' || t.kind === 'pinefar' ? 110 : QUALITY ? 62 : 46, k = t.kind + Math.floor((t.x + 31) / c) + ',' + Math.floor((t.z + 31) / c); (cells.get(k) || cells.set(k, []).get(k)).push(t); }
+  for (const t of list) { const c = t.kind === 'far' || t.kind === 'pinefar' ? 110 : QUALITY ? 62 : 46, k = t.isle ? 'isle' + t.kind + t.isle : t.kind + Math.floor((t.x + 31) / c) + ',' + Math.floor((t.z + 31) / c); (cells.get(k) || cells.set(k, []).get(k)).push(t); }
   for (const l of cells.values()) {
     const kind = l[0].kind, src = geos[kind] ||= make[kind](), g = new THREE.BufferGeometry(); for (const a in src.attributes) g.setAttribute(a, src.attributes[a]);
     g.boundingSphere = src.boundingSphere; g.boundingBox = src.boundingBox;
     const D = new Float32Array(l.length * 3), N = new Float32Array(l.length * 3), m = new THREE.InstancedMesh(g, mat, l.length);
     l.forEach((t, i) => { lin(t.day).toArray(D, i * 3); lin(t.night).toArray(N, i * 3); m.setMatrixAt(i, m4.compose(V(t.x, t.y ?? heightAt(t.x, t.z) - 0.1, t.z), Q.setFromEuler(e.set(t.flip || 0, t.ry, 0)), V(t.s, t.s, t.s))); });
     g.setAttribute('iDay', new THREE.InstancedBufferAttribute(D, 3)); g.setAttribute('iNight', new THREE.InstancedBufferAttribute(N, 3));
-    m.computeBoundingSphere(); const far = kind === 'far' || kind === 'pinefar'; m.castShadow = !far; m.receiveShadow = !far; m.userData.lim = far ? 330 : QUALITY ? 260 : 150; scene.add(m); yield;
+    m.computeBoundingSphere(); const far = kind === 'far' || kind === 'pinefar'; m.castShadow = !far; m.receiveShadow = !far; m.userData.lim = far ? 330 : QUALITY ? 260 : 150; m.userData.isle = l[0].isle; scene.add(m); yield;
   }
 }

@@ -3,14 +3,14 @@ import * as THREE from 'three';
 import { Kit } from '../world/util.js';
 import { carved } from '../regions/carve.js';
 
-const S = Math.sin, C = Math.cos, T = Math.PI * 2, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ease = k => k * k * (3 - 2 * k), clamp = v => Math.min(1, Math.max(0, v));
+const S = Math.sin, C = Math.cos, T = Math.PI * 2; export const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), ease = k => k * k * (3 - 2 * k), clamp = v => Math.min(1, Math.max(0, v));
 const SKIN = ['#4a3a34', '#3e3e46', '#52463d', '#443a40', '#3c403f', '#5a5046', '#46343a', '#3a3c48'];
 let half = null, block = null, core = null;
 const halfBook = () => { const k = new Kit(); k.box(.66, .05, .92, '#4b3a38', { x: .34, y: -.05, ring: 3 }).box(.58, .1, .82, '#9a948a', { x: .32, y: .02, ring: 3, vary: .1 }).box(.4, .012, .5, '#a9c4ff', { x: .33, y: .076, glow: .35, vary: 0 }); return k.build(); };
 const blockBook = () => { const k = new Kit(); k.box(.5, .66, .2, '#ffffff', { ring: 3, vary: 0, glow: .22 }).box(.46, .6, .12, '#b8b2a4', { y: .05, sx: 1.07, vary: 0, glow: .16 }).box(.34, .02, .02, '#c8b48a', { y: .16, z: .105, vary: 0, glow: .5 }).box(.34, .02, .02, '#c8b48a', { y: -.18, z: .105, vary: 0, glow: .5 }); return k.build(); };
 const coreGeo = () => { const k = new Kit(); k.cyl(.42, 1, 2.9, '#12141d', { y: 1.5, vary: 0 }, 12).ball(.5, '#0e1018', { y: 3.45, sz: .9, vary: 0 }); for (const s of [-1, 1]) k.ball(.06, '#cfe0ff', { x: s * .19, y: 3.5, z: .46, sy: .6, glow: 1.1, vary: 0 }, 2); k.ball(.2, '#bcd2ff', { y: 2.1, z: .62, sz: .5, glow: 1.3, vary: 0 }, 2); return k.build(); };
 
-function shell(mats, group, radius, height, big) { // what every creature body can do
+export function shell(mats, group, radius, height, big) { // what every creature body can do
   let flash = 0, ice = false; const o = { group, radius, height, big, act: null, t: 0, d: 1, speed: 0, flash() { flash = 1; }, glow: { value: 1 }, fly: false, phase: 0, setFrozen(b) { ice = b; for (const m of mats) m.color.set(b ? '#8fd4ff' : '#ffffff'); }, get frozen() { return ice; }, play(n, d = 1) { if (o.act === 'die') return; if (n === 'hit' && o.act && o.act !== 'hit') return; o.act = n; o.t = 0; o.d = d; }, tick(dt) { flash = damp(flash, 0, 13, dt); for (const m of mats) m.emissive.setScalar(flash * .55); if (ice) return; o.t += dt; if (o.act && o.act !== 'die' && o.t > o.d) o.act = null; }, dispose() { group.removeFromParent(); for (const m of mats) m.dispose(); } }; return o;
 }
 export function looseBook() {

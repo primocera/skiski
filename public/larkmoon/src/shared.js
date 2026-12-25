@@ -79,7 +79,9 @@ function gridHeight(d, x, z) {
 // The floating steps to the castle are a second floor over the same ground. Only while the hero is on them (on) do they count as the floor.
 // line: world points { x, z, y, half (width to each side), s (metres from the start) }; rocks: what the camera must not enter up there
 export const CLIMB = { on: false, line: null, rocks: [], posts: [], len: 0, uS: { value: 0 }, uOn: { value: 0 } }; // uS, uOn: where the hero is on it, for the light under his feet
-export function setClimb(pts, rocks, posts = []) { let s = 0; CLIMB.line = pts.map(([x, z, y, half], i) => { if (i) s += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]); return { x, z, y, half, s }; }); CLIMB.len = s; CLIMB.rocks = rocks; CLIMB.posts = posts; }
+export function setClimb(pts, rocks, posts = [], isle = [58.5, 1e3]) { let s = 0; CLIMB.isle = isle; CLIMB.line = pts.map(([x, z, y, half], i) => { if (i) s += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]); return { x, z, y, half, s }; }); CLIMB.len = s; CLIMB.rocks = rocks; CLIMB.posts = posts; }
+/** how far the castle has turned over: 0 it hangs head down, 1 it stands. `lift` raises it while it turns. pose is set by the land that draws it (hang.js) */
+export const TURN = { k: 0, lift: 0, pose: null, table: null, set(k, lift = 0, chain = 1) { if (k > .5 !== TURN.k > .5) TURN.table?.(k > .5); TURN.k = k; TURN.lift = lift; TURN.pose?.(k, lift, chain); } };
 /** the great hall of the castle, see inside.js: on while the hero is in it or in one of its towers; room: where he is, with its middle x, z */
 export const IN = { on: false, room: null, h: null, confine: null, rock: null, eye: null, lead: null };
 const CP = { d: 0, x: 0, z: 0, y: 0, half: 0, s: 0, tx: 0, tz: 0, before: false };

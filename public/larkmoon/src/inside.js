@@ -1,10 +1,11 @@
 // The inside of the castle: the great hall and the tower of books. Both stand far to the side of the castle's land, so nothing of the outside is near them, but
 // with a z that belongs to that land: the save, the land under the feet and the building of lands never notice. While the hero is inside, the outside is switched off.
 import * as THREE from 'three';
-import { IN, CLIMB, U, W, clamp, lerp, dist2d, smooth, angleDelta } from './shared.js';
+import { IN, CLIMB, TURN, env, U, W, clamp, lerp, dist2d, smooth, angleDelta } from './shared.js';
 import { buildHall, createCradle, HALL, DOORS } from './regions/hall.js';
 import { buildTower, TOWER, STEP } from './regions/tower.js';
 import { createWater } from './water.js';
+import { createBell } from './bell.js';
 import { SKILLS } from './data.js';
 
 const breathe = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))), S1 = Math.sin, C1 = Math.cos, V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -14,14 +15,17 @@ export function createInside(G) {
 
   // ---------- the great hall ----------
   const c = HALL.cradle, solid = [[c.x, c.z, 4.6], [-5.7, -2, .7], [6.8, -5.5, .7], [5.6, 11.5, .9], [8.2, 8.4, .9], [6.5, 9.7, .6], [-8.8, -3.4, .7], [-4.9, c.z + 6.2, .6]]; for (const s of [-1, 1]) for (let i = 0; i < 8; i++) solid.push([s * 12, 24 - i * 10, 3.5]); // [x, z, radius]; the columns stand on wide roots
+  // the same hall once the castle stands: slender columns, four long tables, the cradle high overhead
+  const upright = []; for (const s of [-1, 1]) for (let i = 0; i < 8; i++) upright.push([s * 12, 24 - i * 10, 1.9]); for (const [x, z] of [[6.4, 9], [-6.4, 8], [6.4, -11], [-6.4, -12.5]]) for (let i = -5; i <= 5; i++) upright.push([x, z + i * 1.15, 1.3]);
+  const up = () => S().up2 > 0;
   const pushOut = (p, list, r0) => { for (const [a, b, r] of list) { const dx = p.x - a, dz = p.z - b, d = Math.hypot(dx, dz) || 1e-3, m = r + r0; if (d < m) { p.x = a + dx / d * m; p.z = b + dz / d * m; } } };
   const hall = {
     x: 600, z: -520, root: null, eye: [1.6, 4.4, 26.5], at: [-.2, 13.4, -19], name: 'The Great Hall',
-    h(x, z) { const r = Math.hypot(x - c.x, z - c.z); let y = 0; for (const q of [9.7, 8.4, 7.1]) y += .637 * (1 - smooth(q - .2, q + .2, r)); return y; },
-    confine(p) { for (let n = 0; n < 2; n++) { pushOut(p, solid, .4); p.x = clamp(p.x, -11.3, 11.3); p.z = clamp(p.z, HALL.z1 + 1.5, HALL.z0 - 1.2); } },
-    rock(x, z) { if (Math.abs(x) > 11.6 || z > HALL.z0 - .7 || z < HALL.z1 + .8 || Math.hypot(x - c.x, z - c.z) < 3) return true; for (let i = 0; i < 8; i++) if (Math.hypot(Math.abs(x) - 12, z - 24 + i * 10) < 2.1) return true; return false; },
-    lens(p) { pushOut(p, [[c.x, c.z, 3.05], ...solid.slice(8).map(([a, b]) => [a, b, 2.15])], 0); p.x = clamp(p.x, -11.5, 11.5); p.z = clamp(p.z, HALL.z1 + .9, HALL.z0 - .8); },
-    async make(root) { const t = await new THREE.TextureLoader().loadAsync(new URL('../img/pano_night.jpg', import.meta.url).href).catch(() => new THREE.Texture()); t.colorSpace = THREE.SRGBColorSpace; t.center.set(.5, .5); t.rotation = Math.PI; buildHall(root, t); await breathe(); cradle = createCradle(root); S().cradle.forEach((_, i) => cradle.set(i, 1)); },
+    h(x, z) { if (up()) return 0; const r = Math.hypot(x - c.x, z - c.z); let y = 0; for (const q of [9.7, 8.4, 7.1]) y += .637 * (1 - smooth(q - .2, q + .2, r)); return y; },
+    confine(p) { for (let n = 0; n < 2; n++) { pushOut(p, up() ? upright : solid, .4); p.x = clamp(p.x, -11.3, 11.3); p.z = clamp(p.z, HALL.z1 + 1.5, HALL.z0 - 1.2); } },
+    rock(x, z) { if (Math.abs(x) > 11.6 || z > HALL.z0 - .7 || z < HALL.z1 + .8 || !up() && Math.hypot(x - c.x, z - c.z) < 3) return true; for (let i = 0; i < 8; i++) if (Math.hypot(Math.abs(x) - 12, z - 24 + i * 10) < 2.1) return true; return false; },
+    lens(p) { if (up()) pushOut(p, upright.slice(0, 16), .25); else pushOut(p, [[c.x, c.z, 3.05], ...solid.slice(8).map(([a, b]) => [a, b, 2.15])], 0); p.x = clamp(p.x, -11.5, 11.5); p.z = clamp(p.z, HALL.z1 + .9, HALL.z0 - .8); },
+    async make(root) { const t = await new THREE.TextureLoader().loadAsync(new URL('../img/pano_night.jpg', import.meta.url).href).catch(() => new THREE.Texture()); t.colorSpace = THREE.SRGBColorSpace; t.center.set(.5, .5); t.rotation = Math.PI; const g = buildHall(root, t, up()); await breathe(); cradle = createCradle(g); S().cradle.forEach((_, i) => cradle.set(i, 1)); root.userData.third(S().cradle.length > 1); },
     update(dt) { cradle.update(dt, G.time); },
   };
 
@@ -71,11 +75,13 @@ export function createInside(G) {
     if (busy) return; busy = true; try { audio.sfx('bell', { pitch: .5 }); G.shake(.7); await ui.dark(true); way = false; S().tower = 3; G.save(); G.refreshQuest(); stand(tower, -.6, 6.4, Math.PI); fell = { t: 0 }; await breathe(); await breathe(); } finally { busy = false; ui.dark(false); } after(2.3, fight);
   }
   function fight() { if (S().tower !== 3 || G.boss || H.dead || IN.room !== tower) return; G.startBoss('warden', { x: tower.x, z: tower.z - 1, r: 9.6, still: true, yaw: Math.atan2(pos.x - tower.x, pos.z - tower.z + 1) }); const b = G.boss; b.loose = false; b.max = b.hp = Math.round(G.D.atk * 125); b.atk = 16 + S().level * 2.2; }
-  function killed(e) { wet.killed(e); if (e.kind !== 'warden') return; S().tower = 4; }
+  function killed(e) { wet.killed(e); bell.killed(e); if (e.kind !== 'warden') return; S().tower = 4; }
   function take() { S().tower = 5; S().pieces.push('books'); G.save(); G.refreshQuest(); audio.sfx('levelup', { pitch: .9 }); fx.beam(pos, 1.6, 9, '#bcd2ff', 1.6); fx.burst(V(tower.x + low.x, low.y, tower.z + low.z), 50, '#dfe8ff', { speed: 5, g: 0 }); tw.shard.visible = tw.glow.visible = false; ui.banner('A piece of the moon', 'Carry it to the cradle'); }
 
   // ---------- the tower of water ----------
-  const wet = createWater(G, { pushOut, stand, fightOk: r => !G.boss && !H.dead && IN.room === r, async dark(f) { if (busy) return; busy = true; try { await ui.dark(true); f(); await breathe(); await breathe(); } finally { busy = false; ui.dark(false); } } }), water = wet.room, rooms = [hall, tower, water];
+  const wet = createWater(G, { pushOut, stand, fightOk: r => !G.boss && !H.dead && IN.room === r, async dark(f) { if (busy) return; busy = true; try { await ui.dark(true); f(); await breathe(); await breathe(); } finally { busy = false; ui.dark(false); } } }), water = wet.room;
+  // ---------- the tower of the bell ----------
+  const bell = createBell(G, { pushOut, stand, fightOk: wet.fightOk, dark: wet.dark }), belfry = bell.room, rooms = [hall, tower, water, belfry];
 
   // ---------- going from room to room ----------
   /** the outside goes dark; only the hero and his magic stay */
@@ -91,20 +97,20 @@ export function createInside(G) {
   IN.rock = (x, z) => IN.room.rock(x - IN.room.x, z - IN.room.z);
   IN.eye = v => { const r = IN.room; q0.x = v.x - r.x; q0.z = v.z - r.z; r.lens(q0); const x = r.x + q0.x, z = r.z + q0.z; if (r !== hall) v.y = Math.min(v.y + Math.hypot(v.x - x, v.z - z) * (G.boss ? .62 : r === water ? .36 : .12), r.top || 40); v.x = x; v.z = z; }; // the wall is in the way: the eye goes up instead of closer
   /** on the way up the view follows it, a little from the inside */
-  IN.lead = yaw => { if (IN.room !== tower || !way) return null; const a = -1.62 + k * .232, tx = C1(a), tz = S1(a), up = S1(yaw) * tx + C1(yaw) * tz < 0 ? 1 : -1; return Math.atan2(-tx * up, -tz * up) + up * .1; };
+  IN.lead = yaw => { if (IN.room === belfry) return bell.lead(yaw); if (IN.room !== tower || !way) return null; const a = -1.62 + k * .232, tx = C1(a), tz = S1(a), up = S1(yaw) * tx + C1(yaw) * tz < 0 ? 1 : -1; return Math.atan2(-tx * up, -tz * up) + up * .1; };
   function stand(r, x, z, yaw) { pos.set(r.x + x, 0, r.z + z); pos.y = r.h(x, z); H.vel.set(0, 0, 0); H.lungeT = H.dashT = 0; H.yaw = yaw; G.hero.group.rotation.y = yaw; cam.yaw = yaw - Math.PI; cam.k = 1; cam.pitch = cam.base = .12; cam.high = 0; cam.look.set(pos.x, pos.y + 1.4, pos.z); U.uPlayer.value.copy(pos); }
-  function clean() { G.endBoss(); for (const e of [...G.foes]) if (e.kind === 'book') G.removeFoe(e); wave = []; way = false; fell = null; if (tw && S().tower >= 3) shard(1); if (wet.w) wet.clean(); }
+  function clean() { G.endBoss(); for (const e of [...G.foes]) if (e.kind === 'book') G.removeFoe(e); wave = []; way = false; fell = null; if (tw && S().tower >= 3) shard(1); if (wet.w) wet.clean(); if (bell.w) bell.clean(); }
   async function go(r, x, z, yaw, show) {
     if (busy) return; busy = true;
     try {
       await ui.dark(true); const first = !r.root; if (first) { r.root = new THREE.Group(); r.root.position.set(r.x, 0, r.z); r.root.visible = false; await r.make(r.root); scene.add(r.root); } if (IN.on) clean();
-      CLIMB.on = false; IN.room = r; if (!IN.on) swap(true); for (const o of rooms) if (o.root) o.root.visible = o === r; stand(r, x, z, yaw); S().hall = rooms.indexOf(r) + 1; S().door = 1; G.save(); G.refreshQuest(); G.nightIn(); r.update(.016);
+      CLIMB.on = false; IN.room = r; if (up() && r === hall) S().up2 = 2; if (!IN.on) swap(true); for (const o of rooms) if (o.root) o.root.visible = o === r; stand(r, x, z, yaw); S().hall = rooms.indexOf(r) + 1; S().door = 1; G.save(); G.refreshQuest(); G.nightIn(); r.update(.016);
       if (first) await Promise.race([Promise.all([r.root, G.hero.group].map(o => world.compile(o))), new Promise(q => setTimeout(q, 4000))]); await breathe(); await breathe(); cam.show = show ? 1 : 0;
     } finally { busy = false; ui.dark(false); }
-    if (show) ui.banner(r.name, r === hall ? 'Mind your head' : r === tower ? 'Something rustles' : 'Somebody walks above you');
+    if (show) ui.banner(r.name, r === hall ? up() ? 'The right way up' : 'Mind your head' : r === belfry ? 'Nothing ticks' : r === tower ? 'Something rustles' : 'Somebody walks above you');
   }
-  const [bs, bz] = DOORS[0], enter = () => S().hall === 2 ? toTower() : S().hall === 3 ? toWater() : go(hall, 0, 17.5, Math.PI, true);
-  const toTower = () => { if (!S().tower) S().tower = 1; return go(tower, -1.6, 7.2, Math.PI + .2, true); }, toWater = () => { if (!S().water) S().water = 1; return go(water, -1.6, 7.6, Math.PI + .2, true); }, toHall = () => { const [s, z] = DOORS[IN.room === water ? 1 : 0]; return go(hall, s * 6.4, z, -s * Math.PI / 2, false); };
+  const [bs, bz] = DOORS[0], enter = () => S().hall === 2 ? toTower() : S().hall === 3 ? toWater() : S().hall === 4 ? toBell() : go(hall, 0, 17.5, Math.PI, true);
+  const toTower = () => { if (!S().tower) S().tower = 1; return go(tower, -1.6, 7.2, Math.PI + .2, true); }, toWater = () => { if (!S().water) S().water = 1; return go(water, -1.6, 7.6, Math.PI + .2, true); }, toBell = () => { if (!S().bell) S().bell = 1; return go(belfry, -1.6, 7.6, Math.PI + .2, true); }, toHall = () => { const [s, z] = DOORS[IN.room === belfry ? 2 : IN.room === water ? 1 : 0]; return go(hall, s * (up() ? 9.2 : 6.4), z, -s * Math.PI / 2, false); };
   /** back to the outside, wherever the hero is put then */
   function out() { clean(); for (const o of rooms) if (o.root) o.root.visible = false; swap(false); S().hall = 0; }
   async function leave() {
@@ -116,24 +122,40 @@ export function createInside(G) {
 
   // ---------- things to touch, and the goal ----------
   const talk = lines => ui.dialogue({ who: 'Moon Dragon', role: 'Far above', lines });
-  const look = () => { const n = S().cradle.length; return talk(n > 1 ? ['Two pieces. Listen, the hall has begun to hum.', 'The last one lies in the third tower. I am still working on its door. It opens soon.'] : n ? ['One piece is back, and the hall remembers its light.', S().tower === 5 ? 'The second lies in the tower of water, on the right as you come in. Watch your own reflection there.' : 'The other open door leads to the tower of books. A piece lies there too.'] : ['The moon used to sleep in this cradle. When the castle turned over, it fell out and broke.', 'Three pieces are missing, one for each hollow in the step. Two towers stand open: the books on the left as you come in, the water on the right.']); };
+  const look = () => { const n = S().cradle.length; return talk(n > 2 ? ['Look up. The moon sleeps in its cradle again, and the floor is a floor.', 'You did that, little one.'] : n > 1 ? ['Two pieces. Listen, the hall has begun to hum.', 'The third door has opened, the far one on the left. The last piece hangs up there, in the bell.'] : n ? ['One piece is back, and the hall remembers its light.', S().tower === 5 ? 'The second lies in the tower of water, on the right as you come in. Watch your own reflection there.' : 'The other open door leads to the tower of books. A piece lies there too.'] : ['The moon used to sleep in this cradle. When the castle turned over, it fell out and broke.', 'Three pieces are missing, one for each hollow in the step. Two towers stand open: the books on the left as you come in, the water on the right.']); };
   function set() {
     const s = S(), i = s.cradle.length; s.cradle.push(s.pieces.shift()); cradle.set(i); const p = cradle.at(i), at = V(hall.x + p.x, p.y + .4, hall.z + p.z); audio.sfx('bell', { pitch: .7 }); fx.burst(at, 50, '#cfe0ff', { speed: 4, up: 4, g: 0 }); fx.beam(at, 1, 14, '#bcd2ff', 2.4); G.shake(.3); after(1.1, () => audio.sfx('chime', { pitch: .8 }));
     const gift = !s.gifts.includes('echo') ? 'echo' : !s.gifts.includes('echo2') ? 'echo2' : ''; if (gift) { s.gifts.push(gift); after(2.2, () => { G.refreshSkills(); const q = SKILLS.find(x => x.gift === 'echo'); if (gift === 'echo') { ui.banner('New power', q.name); ui.toast(q.desc, 'quest'); } else { ui.banner('Moon echo grows', 'Two twins now'); ui.toast('Moon echo calls two twins, one at each shoulder', 'quest'); } audio.sfx('levelup'); fx.beam(pos, 1.8, 12, '#dfe6ff', 1.6); }, true); } else { s.coins += 200; after(2.2, () => ui.toast('200 coins', 'loot'), true); }
-    G.save(); G.refreshQuest();
+    root3(); G.save(); G.refreshQuest(); if (s.cradle.length > 2) return turnOver();
   }
-  const spots = { hall: [{ x: c.x, z: c.z + 10.4, r: 4.2, text: () => S().pieces.length ? 'Set the piece in the cradle' : 'Look at the cradle', act: () => S().pieces.length ? set() : look() }, { x: 0, z: HALL.z0, r: 6, text: 'Go outside', act: leave }, ...DOORS.map(([s, z, open]) => ({ x: s * 10.6, z, r: 3.6, text: !open ? 'Try the door' : s < 0 ? 'Enter the tower of books' : 'Enter the tower of water', act: open ? (s < 0 ? toTower : toWater) : () => ui.dialogue({ who: 'A tower door', role: 'Shut', lines: ['Iron bars hold it from the other side. This tower opens soon.'] }) }))],
+  const root3 = () => hall.root?.userData.third(S().cradle.length > 1), wait = t => new Promise(r => after(t, r, true));
+  /** All three pieces are home: the castle lifts, turns over in the sky and comes down on its feet. She sees it from the road; from now on it stays like that */
+  async function turnOver() {
+    const s = S(); busy = true; s.door = 1; G.save(); const root = document.getElementById('ui'), film = { pos: V(0, 0, 0), at: V(0, 0, 0), k: 1 }, d = W('hang').door, a0 = V(d.x + 5, 5.5, d.z + 146), a1 = V(d.x - 5, 20, d.z + 158);
+    try {
+      await wait(3.4); audio.sfx('slam', { pitch: .5 }); G.shake(1); ui.banner('The whole castle hums', 'It remembers which way is up'); await wait(1); audio.sfx('slam', { pitch: .6 }); G.shake(1); await wait(1); await ui.dark(true);
+      out(); s.up2 = 1; for (const o of [hall]) { o.root.removeFromParent(); o.root.traverse(m => { m.geometry?.dispose(); if (m.material) { m.material.map?.dispose(); m.material.dispose(); } m.shadow?.dispose(); }); o.root = null; } cradle = null; G.place(d.x + 1.5, d.z + 117); H.vel.set(0, 0, 0); env.clock = .9; root.classList.add('talking'); cam_(film, a0, a1, 0); G.cam.film = film; for (let i = 0; i < 30; i++) await breathe();
+    } finally { ui.dark(false); }
+    try { await new Promise(done => { let t = -1.2, last = performance.now(), beat = 0, stage = 0; const D = 13, f = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt; const q = clamp(t / D), e = q * q * q * (q * (q * 6 - 15) + 10); cam_(film, a0, a1, clamp((t + 1.2) / (D + 2))); TURN.set(q >= 1 ? 1 : t <= 0 ? 0 : clamp(e, .0001, .9999), S1(clamp((t - .2) / (D - .4)) * Math.PI) ** .8 * 34, t > D - 1.6 ? smooth(D - 1.6, D, t) : 1 - smooth(0, 1.1, t) * .9);
+        if (t > 0 && !stage) { stage = 1; audio.sfx('slam', { pitch: .5 }); audio.sfx('clack', { pitch: .5 }); G.shake(.9); } if (t > 0 && t < D && (beat -= dt) < 0) { beat = 1.15; audio.sfx('dash', { pitch: .28, vol: .5 }); G.shake(.12); } if (t > D * .5 && stage === 1) { stage = 2; audio.sfx('chime', { pitch: .5 }); } if (q >= 1 && stage === 2) { stage = 3; audio.sfx('slam', { pitch: .45 }); G.shake(1); audio.sfx('bell', { pitch: .5 }); after(1, () => audio.sfx('bell', { pitch: .6 }), true); after(2, () => audio.sfx('bell', { pitch: .5 }), true); ui.banner('The castle stands', 'A small city in the sky, as it once was'); }
+        if (t < D + 3) return requestAnimationFrame(f); done(); }; requestAnimationFrame(f); });
+      await new Promise(done => { let k = 0, last = performance.now(); const f = now => { k += Math.min(.05, (now - last) / 1000) / 2.2; last = now; film.k = 1 - smooth(0, 1, k); if (k < 1) return requestAnimationFrame(f); done(); }; requestAnimationFrame(f); });
+    } finally { TURN.set(1); G.cam.film = null; root.classList.remove('talking'); busy = false; G.save(); G.refreshQuest(); }
+  }
+  const cam_ = (f, a, b, k) => { f.pos.lerpVectors(a, b, k); f.at.set(W('hang').door.x, lerp(46, 58, smooth(0, .8, k)), W('hang').door.z - 10); };
+  const spots = { hall: [{ x: c.x, z: c.z + 10.4, r: 4.2, text: () => S().pieces.length ? 'Set the piece in the cradle' : up() ? 'Look up at the cradle' : 'Look at the cradle', act: () => S().pieces.length ? set() : look() }, { x: 0, z: HALL.z0, r: 6, text: 'Go outside', act: leave }, ...DOORS.map(([s, z, open]) => ({ x: s * 10.6, z, r: 3.6, text: !open ? () => S().cradle.length > 1 ? 'Enter the tower of the bell' : 'Try the door' : s < 0 ? 'Enter the tower of books' : 'Enter the tower of water', act: open ? (s < 0 ? toTower : toWater) : () => S().cradle.length > 1 ? toBell() : ui.dialogue({ who: 'A tower door', role: 'Shut', lines: ['Iron bars hold it from the other side. Behind it something heavy hangs very still. Two pieces in the cradle might wake it.'] }) }))],
+    bell: [{ x: TOWER.door.x, z: TOWER.door.z, r: 2.4, text: 'Back to the great hall', when: () => !G.boss && !bell.way, act: () => toHall() }, ...bell.spots],
     water: [{ x: TOWER.door.x, z: TOWER.door.z, r: 2.4, text: 'Back to the great hall', when: () => !G.boss, act: () => toHall() }, ...wet.spots],
     tower: [{ x: TOWER.door.x, z: TOWER.door.z, r: 2.4, text: 'Back to the great hall', when: () => !G.boss && !way, act: () => toHall() }, ...TOWER.lamps.map(([x, z], i) => ({ x, z, r: 2.4, text: 'Light the lamp', when: () => S().tower === 1 && busy2 <= 0 && !(S().lamps & 1 << i) && !wave.some(e => !e.dead), act: () => light(i) })),
       { x: STEP(13).x, z: STEP(13).z, r: 1.7, text: 'Reach for the piece', when: () => S().tower === 2 && way && k > 12.3, act: reach }, { x: low.x, z: low.z, r: 7, text: () => S().tower === 4 ? 'Take the piece of the moon' : 'Reach for the piece', when: () => !G.boss && !fell && (S().tower === 4 || S().tower === 3), act: () => S().tower === 4 ? take() : fight() }] };
   const goalAt = (r, x, z, title, text, progress = []) => ({ title, x: r.x + x, z: r.z + z, text, progress });
   return {
-    enter, leave, out, back, killed, get busy() { return busy; }, get way() { return way; }, get tw() { return tw; }, get step() { return k; }, get firm() { return firm; }, wet, toWater, toTower, toHall,
-    hot() { let b = null, bd = 99; if (!busy) for (const s of IN.room === hall ? spots.hall : IN.room === water ? spots.water : spots.tower) { const d = dist2d(pos.x, pos.z, IN.room.x + s.x, IN.room.z + s.z); if (d < s.r && d < bd && (!s.when || s.when())) { b = s; bd = d; } } return b && { text: typeof b.text === 'function' ? b.text() : b.text, act: b.act }; },
+    enter, leave, out, back, killed, get busy() { return busy; }, get way() { return IN.room === belfry ? bell.way : way; }, get tw() { return tw; }, get step() { return k; }, get firm() { return firm; }, wet, bell, toWater, toTower, toBell, toHall, turnOver,
+    hot() { let b = null, bd = 99; if (!busy) for (const s of IN.room === hall ? spots.hall : IN.room === water ? spots.water : IN.room === belfry ? spots.bell : spots.tower) { const d = dist2d(pos.x, pos.z, IN.room.x + s.x, IN.room.z + s.z); if (d < s.r && d < bd && (!s.when || s.when())) { b = s; bd = d; } } return b && { text: typeof b.text === 'function' ? b.text() : b.text, act: b.act }; },
     goal() {
       const s = S(), T = 'The Tower of Books', cr = [c.x, c.z + 10.4], d = TOWER.door;
-      if (IN.room === hall) { const L = 'The Upside-down Castle', n = s.cradle.length, p = [{ label: 'Pieces of the moon', n, of: 3 }]; return s.pieces.length ? goalAt(hall, ...cr, L, 'Set the piece in the cradle', p) : n > 1 ? goalAt(hall, ...cr, L, 'Two pieces are back in the cradle. The third tower opens soon', p) : s.tower < 5 ? goalAt(hall, bs * 10.6, bz, L, 'A piece of the moon lies in the tower of books. Its door is open', p) : goalAt(hall, DOORS[1][0] * 10.6, DOORS[1][1], L, 'The next piece lies in the tower of water. Its door is open', p); }
-      if (IN.room === water) return wet.goal(goalAt);
+      if (IN.room === hall) { const L = 'The Upside-down Castle', n = s.cradle.length, p = [{ label: 'Pieces of the moon', n, of: 3 }]; return s.pieces.length ? goalAt(hall, ...cr, L, 'Set the piece in the cradle', p) : n > 2 ? goalAt(hall, 0, HALL.z0, 'The Castle', 'The castle stands, and the moon is home', p) : n > 1 ? goalAt(hall, DOORS[2][0] * 10.6, DOORS[2][1], L, 'The last piece hangs in the tower of the bell. Its door has opened', p) : s.tower < 5 ? goalAt(hall, bs * 10.6, bz, L, 'A piece of the moon lies in the tower of books. Its door is open', p) : goalAt(hall, DOORS[1][0] * 10.6, DOORS[1][1], L, 'The next piece lies in the tower of water. Its door is open', p); }
+      if (IN.room === water) return wet.goal(goalAt); if (IN.room === belfry) return bell.goal(goalAt);
       if (s.tower === 1) { const i = [0, 1, 2].find(i => !(s.lamps & 1 << i)) ?? 0, n = [0, 1, 2].filter(i => s.lamps & 1 << i).length; return goalAt(tower, ...TOWER.lamps[i], T, wave.some(e => !e.dead) ? 'Calm the restless books' : 'Light the three lamps', [{ label: 'Lamps', n, of: 3 }]); }
       if (s.tower === 2) return way ? goalAt(tower, STEP(13).x, STEP(13).z, T, 'Wait on a shelf, then follow the light over the books') : goalAt(tower, STEP(0).x, STEP(0).z, T, 'Step onto the great books and follow the light up');
       return s.tower === 3 ? goalAt(tower, low.x, low.z, T, G.boss ? 'Calm the Warden of Pages' : 'Reach for the piece of the moon') : s.tower === 4 ? goalAt(tower, low.x, low.z, T, 'Take the piece of the moon') : goalAt(tower, d.x, d.z, T, 'Carry the piece back to the cradle in the great hall');
