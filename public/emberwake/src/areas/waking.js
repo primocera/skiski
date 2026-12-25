@@ -33,12 +33,12 @@ export function createFog(scene, opts) {
       u.uEye.value = clamp(.34 * ease(t, .8, 1.4) - .30 * ease(t, 1.8, 2.1) + .96 * ease(t, 2.4, 3.6)); const q = clamp((t - 4.5) / 2.7), n = TRACK.length - 1; if (q <= 0) { w.x = mix(from.x, TRACK[0][0], k); w.z = mix(from.z, TRACK[0][1], k); } else { const f = q ** 1.5 * n * .9999, i = f | 0; w.x = mix(TRACK[i][0], TRACK[i + 1][0], f - i); w.z = mix(TRACK[i][1], TRACK[i + 1][1], f - i); } w.slide = q > 0 && q < 1; at(4.5, () => { sfx('quake'); shake(.6); }); at(6, () => { sfx('groan', { pitch: .8 }); shake(.5); }); w.y = S.asleep.w.heightAt(w.x, w.z);
     }, (c, asp, t) => cam(c, asp, t, ease(t, 0, 1.4) * (1 - ease(t, 7.0, 8.2))), 7.6, () => { awake = true; u.uEye.value = 1; ended(); });
   };
-  // straight from the slide: the fog closes over her, and when it clears the hill is gone. There is only the islet, and his legs
-  api.rise = ({ sfx, shake, from, ended }) => {
+  // straight from the slide: the player runs her down off him while he tears himself out of the hill behind her (RUN seconds); then the fog, and there is only the islet, and his legs
+  api.rise = ({ sfx, shake, from, ended, steer, bars }) => { const RUN = 8; let pt = 0;
     const focus = new THREE.Vector3(.5, 9, -14), cam = watch([[0, [4.2, 20.5, 16.0], [.3, 10.5, -22], 54, 48], [2, [4.2, 20.5, 16.0], [.3, 10.8, -25], 54, 48], [8, [4.2, 18.5, 14.0], [.2, 14.5, -29], 54, 46], [12, [4.2, 16.5, 12.0], [.2, 19, -31], 56, 48], [14.2, [4.2, 15, 11.0], [.2, 27, -33], 58, 50], [14.6, [5.2, 13.2, 10.0], [.4, 22, -46], 60, 50], [21, [5.2, 13.6, 9.0], [.4, 19.5, -46], 58, 48]]);
     return ride((s, at, c) => { const w = c.who ||= { x: from.x, y: from.y, z: from.z, dx: 0, dz: 1, an: 'run' }, t = s + 6.2;
       c.veil = Math.max(ease(s, .3, .8) * (1 - ease(s, 1.0, 1.8)) * .94, ease(s, 12.5, 13.7) * (1 - ease(s, 14.6, 16.4))); at(.9, () => { show('rising'); u.uEye.value = 1; c.focus = focus; });
-      if (act === 'asleep') { w.x = from.x; w.z = from.z; w.an = 'idle'; } else if (s < .9) { w.z = from.z + s * 5; w.x = mix(from.x, 2, ease(s, 0, .9)); } else { const k = ease(s, .9, 2.4); w.x = LOOK[0]; w.z = mix(-9, LOOK[1], k); w.an = k < 1 ? 'run' : 'idle'; w.dz = k < 1 ? 1 : -1; }
+      const d = s - pt; pt = s; if (s < RUN) { const [mx, mz] = steer(), l = Math.max(1, Math.hypot(mx, mz)), low = -28.6 + clamp((s - 1) / 3.5) * 16; w.x = clamp(w.x + mx / l * 5 * d, -3, 5); w.z = clamp(w.z + mz / l * 5 * d, low, LOOK[1]); const go = Math.hypot(mx, mz) > .1 || w.z === low && s > 1 && s < 4.5; w.an = go ? 'run' : 'idle'; if (go) { w.dx = mx; w.dz = mz || 1; } } else if (s < 14.3) { at(RUN, () => { bars(); w.fx = w.x; w.fz = w.z; }); const k = ease(s, RUN, RUN + 1.8); w.x = mix(w.fx, LOOK[0], k); w.z = mix(w.fz, LOOK[1], k); w.an = k < 1 ? 'run' : 'idle'; w.dx = 0; w.dz = k < 1 ? 1 : -1; } else { const k = ease(s, .9, 2.4); w.x = LOOK[0]; w.z = mix(-9, LOOK[1], k); w.an = k < 1 ? 'run' : 'idle'; w.dz = k < 1 ? 1 : -1; }
       if (act === 'rising') {
         const o = 6.5 + (t - 7.1) * 1.3; at(1.0, () => { sfx('quake'); shake(.55); }); at(2.3, () => { sfx('quake', { vol: .8 }); shake(.45); }); u.uOpen.value = .35 * ease(o, 6.5, 7.6) + .25 * ease(o, 8.3, 9.2) + .40 * ease(o, 12.2, 15.5); u.uFall.value = ease(o, 6.5, 8) * (.45 + .55 * ease(o, 12, 14));
         // the hands come up out of the cloud and fall on the hill, first one, then the other; he pushes, sinks back, and pushes again
@@ -48,7 +48,7 @@ export function createFog(scene, opts) {
       }
       at(14.3, () => { show('standing'); c.focus = focus; POSE.step = 1; }); if (act === 'standing') { POSE.step = 1 - ease(s, 16.3, 17.3) ** 2; u.uFall.value = 1 - .9 * ease(s, 17.5, 20); at(17.25, () => { sfx('thump', { pitch: .7 }); sfx('quake'); shake(1); }); }
       w.y = S[act].w.heightAt(w.x, w.z);
-    }, (c, asp, s) => cam(c, asp, s, act === 'asleep' ? 0 : 1 - ease(s, 18.6, 20.4)), 20.4, () => { POSE.step = 0; ended(); }, 12.4);
+    }, (c, asp, s) => cam(c, asp, s, s < 1 ? ease(s, .2, .9) : 1 - ease(s, 18.6, 20.4)), 20.4, () => { POSE.step = 0; ended(); });
   };
   // at his feet: his left arm goes up into the cloud, and the same hand comes down open before her
   api.lift = ({ sfx, shake, from, ended }) => {
