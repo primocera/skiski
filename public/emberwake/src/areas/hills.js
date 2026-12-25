@@ -22,7 +22,7 @@ function at(x, z) {
   const [rd, ry] = roadAt(ROADS, x, z); y = lerp(y, ry, smooth(2.6, .4, rd));
   const e = out(x, z); if (e > 0) { const n = noise(x * .45, z * .45); y -= Math.min(e * 3.4, 2.6 + n * 1.2) + Math.max(0, e - 1.1) * (2 + n); }
   y = Math.max(y, -17); for (const F of [FAR, FAR2]) { const h = Math.hypot((x - F.x) / 1.3, z - F.z); y = Math.max(y, F.y - Math.max(0, h - 1.7) ** 1.35 * .95 + (noise(x * .5, z * .5) - .5) * .9); }
-  y = Math.max(y, limb(x, z)); if (z < -7 && z > -14 && x > 1 && x < 11) y += Math.max(0, toe(x, z, 3.1, -10, .82) * .62); const rag = (fbm(x * .7 + 30, z * .7) - .5) * .7; return { y, path: e > -.1 ? 0 : smooth(.42, -.12, rd + rag), pave: 0, water: clamp(y / 6, -2.9, 2.9) }; // the last one tells the mist how deep the land lies
+  y = Math.max(y, limb(x, z)); if (z < -7 && z > -14 && x > 1 && x < 11) y += Math.max(0, toe(x, z, 3.1, -10, .82) * .62); const rag = (fbm(x * .7 + 30, z * .7) - .5) * .7; return { y, path: e > -.1 ? 0 : smooth(.42, -.12, rd + rag), pave: clamp(-Math.max(e, west(z) - x) / 10) /* how far the edge of the land is, for melt */, water: clamp(y / 6, -2.9, 2.9) }; // the last one tells the mist how deep the land lies
 }
 const STONE = '#8f8d90', PALE = '#a3a0a0', DARK = '#4a3a30', IRON = '#4a4e57';
 function build(ctx) {
@@ -84,7 +84,9 @@ export const hills = {
   after: ctx => { hills.ctx = ctx; }, heave: HEAVE,
   // the cliffs beyond the crest and, when he stands, the land across the drop: bent upright they would hang there like torn cloth. (place as it lies)
   gone: 'uniform float uBare; bool gone(vec3 p) { return p.z < -50. && p.y < 6.9 + sin(p.x * 1.7) * .25 || uBare > .5 && (p.x > 12.5 + sin(p.z * .8) * .7 || p.y < -5. + sin(p.x * 1.9) * .8); }',
-  uniforms: { ...heaveU(), uBare: { value: 0 }, uFall: { value: 0 }, uHaze: { value: new Vector4(.1, .16, .26, 0) }, uSpan: { value: new Vector2(24, 52) } }, heaveAt: (x, y, z) => { const u = hills.uniforms, p = heaveAt(x, y, z, u.uHeave.value, u.uTop.value); p[4] = u.uHeave.value[3] > 100 && z < u.uHeave.value[0] - 14; return p; },
+  // while he stands behind her the land far behind her has no edge: it goes over into his body. 1: solid, 0: only he is seen (behind.js switches it on)
+  melt: 'uniform float uMelt; float melt(vec3 p) { float s = smoothstep(-65., -54., p.z), far = smoothstep(mix(1., 5., s), mix(5.5, 15., s), uHero.z - p.z) * uMelt; /* the narrow crest by the fog goes sooner */ if (far <= 0.) return 1.; vec4 n = texture2D(uNoise, p.xz * .05); float e = texture2D(uMask, maskUv(p.xz)).b + (n.r - .5) * .22; return mix(1., smoothstep(.06, .62, e), far); }',
+  uniforms: { ...heaveU(), uMelt: { value: 0 }, uBare: { value: 0 }, uFall: { value: 0 }, uHaze: { value: new Vector4(.1, .16, .26, 0) }, uSpan: { value: new Vector2(24, 52) } }, heaveAt: (x, y, z) => { const u = hills.uniforms, p = heaveAt(x, y, z, u.uHeave.value, u.uTop.value); p[4] = u.uHeave.value[3] > 100 && z < u.uHeave.value[0] - 14; return p; },
   groundGlow: 'if (vNw.y < .8) totalEmissiveRadiance *= .10;',
   air: [{ n: 110, size: .05, vert: 'p += vec3(sin(t * .5 + s * 40.) * 1.2, sin(t * .7 + s * 60.) * .5, cos(t * .43 + s * 90.) * .9); float tw = smoothstep(.2, .9, sin(t * (1. + s * 2.) + s * 50.) * .5 + .5); c = vec4(vec3(1., .85, .32) * 1.3 * tw, 1.); p.y *= .4; b.y = 3.6;' }],
 };
