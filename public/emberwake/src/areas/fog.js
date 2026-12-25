@@ -222,7 +222,7 @@ function build(ctx) {
 export const takeTick = () => tickOf(giantTick, STATE === 'standing' ? null : eyes);
 function tickOf(giantTick, eyes) { return (dt, p, u) => { giantTick?.(u); const b = Math.sin(u.uTime.value * .52); u.uSwell.value = -.16 * b + POSE.sea; u.uHigh.value = POSE.high; u.uBreathe.value = smooth(.55, -.5, b); u.uThin.value = Math.max(POSE.high, smooth(-24, -31, p.z)); const e = u.uEye.value; for (const [i, o] of (eyes || []).entries()) { o.set(e); const k = o.wake(e), U0 = o.s * EYE.u, V0 = -.15, X = HEAD.x + U0 * ca + V0 * sa, Z = HEAD.z - (V0 * ca - U0 * sa); { const q = riseAt(X, 13.5, Z + .7, u.uRise.value, u.uLift.value); u.uDyn.value[i + 1].set(q[0], q[1], q[2], 3.4); } u.uDynC.value[i + 1].set('#ff8a2c').multiplyScalar(.6 * k); } };
 }
-export const spots = { sleeper: { x: .9, z: -34.5 }, run: { x: -.9, z: -1.5 }, feet: { x: 1.6, z: -11 }, cheek: { x: onHead(-2.45, -2.3)[0], z: onHead(-2.45, -2.3)[1] }, up: [{ x: -8.5, z: 19 }], chests: [], beacons: [], climbs: [], spawn: { x: -8.4, z: 17 }, bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
+export const spots = { sleeper: { x: .9, z: -34.5 }, run: { x: .6, z: -9 }, feet: { x: 1.6, z: -11 }, cheek: { x: onHead(-2.45, -2.3)[0], z: onHead(-2.45, -2.3)[1] }, up: [{ x: -8.5, z: 19 }], chests: [], beacons: [], climbs: [], spawn: { x: -8.4, z: 17 }, bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
 export const camps = [];
 const AREAS = [[3, 'hill', 'The Hill in the Clouds'], [99, 'sill', 'Below the Beacon']];
 const GROUND = /* glsl */`c = mix(vec3(.105, .138, .092), vec3(.150, .188, .122), smoothstep(.3, .7, big + rnd * .1)) * mix(vec3(1.), lay(px, 9.), .5); vec3 g = c;
