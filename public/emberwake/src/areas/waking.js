@@ -16,30 +16,31 @@ export function createFog(scene, opts) {
     // builds what is needed, all of it at once and behind the dark: later nothing has to be made. He always lies asleep when she comes
     begin() { for (const n of ['asleep', 'rising', 'standing']) make(n); lifted = false; show('asleep'); },
     get stages() { return Object.keys(S); }, get stage() { return act; }, show, uniforms: u, warm() { u.uOpen.value = 1; if (act !== 'asleep') POSE.cup = [...HIGH]; if (act === 'rising') POSE.hands[0] = POSE.hands[1] = 1; }, get aloft() { return aloft; },
-    get awake() { return awake; }, get waits() { return act === 'standing' && !lifted; }, onFace: (x, z) => act === 'asleep' && !awake && onFace(x, z), off: (x, z) => awake && z > -14, atFeet: (x, z) => act === 'standing' && !lifted && z < -8.5, safe: (x, z) => act === 'asleep' ? z < -30 && upHead(x, z) > -14 ? FOOT : null : GATEWAY,
+    get awake() { return awake; }, get waits() { return act === 'standing' && !lifted; }, onFace: (x, z) => act === 'asleep' && !awake && onFace(x, z), off: (x, z) => awake && since > 7 && z > -9, atFeet: (x, z) => act === 'standing' && !lifted && z < -8.5, safe: (x, z) => act === 'asleep' ? z < -30 && upHead(x, z) > -14 ? FOOT : null : GATEWAY,
     heightAt: (x, z) => aloft ? S[act].cup.heightAt(x, z) : S[act].w.heightAt(x, z), collide: (p, r) => aloft ? S[act].cup.hold(p) : S[act].w.collide(p, r), areaAt: (x, z) => aloft ? { id: 'aloft', name: 'Above the Clouds' } : S[act].w.areaAt(x, z),
     get tips() { const p = aloft ? S[act].cup.tip() : [0, 0]; return { x: p[0], z: p[1] }; }, atTips: (x, z) => aloft && S[act].cup.out(x, z) > 10.3,
-    update(dt, p, ...a) { if (aloft) up(); if (tail) tail(dt); S[act].w.update(dt, p, ...a); },
+    update(dt, p, ...a) { if (aloft) up(); if (tail) tail(dt); if (awake && act === 'rising' && u.uRise.value > .05 && p.z < -20) p.z = Math.min(-20, p.z + 3 * dt); S[act].w.update(dt, p, ...a); },
   };
   const watch = keys => { // the camera: [time, from, to, field of view upright and wide]
     const A = new THREE.Vector3(), B = new THREE.Vector3(), top = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(); return (cam, asp, t, k, lift = 0) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; const a = keys[i], b = keys[i + 1], e = ease(t, a[0], b[0]), f = asp < .8 ? 3 : 4, p = mix3(a[1], b[1], e), l = mix3(a[2], b[2], e); A.set(p[0], p[1] + lift, p[2]); M.lookAt(A, B.set(l[0], l[1] + lift, l[2]), top); Q.setFromRotationMatrix(M); cam.position.lerp(A, k); cam.quaternion.slerp(Q, k); cam.fov = mix(cam.own ?? 30, mix(a[f], b[f], e), k); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }; };
   // Both rides run by the clock. who: { x, y, z, dx, dz, an } is where she is; veil how thick the cloud lies over the picture
-  const ride = (step, view, end, onEnd) => { let t = 0, last = 0, done = false; const at = (T, f) => { if (last < T && t >= T) f(); }, c = { focus: null, veil: 0, who: null, get t() { return t; }, get done() { return done; }, update(dt) { last = t; t += dt; step(t, at, c); if (t >= end && !done) { done = true; c.veil = 0; c.focus = null; onEnd(); } }, view: (cam, asp) => view(cam, asp, t) }; return c; };
+  const ride = (step, view, end, onEnd, t0 = 0) => { let t = t0, last = t0, done = false; const at = (T, f) => { if (last < T && t >= T) f(); }, c = { focus: null, veil: 0, who: null, get t() { return t; }, get done() { return done; }, update(dt) { last = t; t += dt; step(t, at, c); if (t >= end && !done) { done = true; c.veil = 0; c.focus = null; onEnd(); } }, view: (cam, asp) => view(cam, asp, t) }; return c; };
+  let since = 0; const getUp = () => { let q = since = 0; tail = dt => { since = q += dt; u.uOpen.value = ease(q, 0, 4); u.uFall.value = ease(q, 0, 1); POSE.hands[0] = ease(q, .1, 1.2) ** 1.4; POSE.hands[1] = ease(q, .8, 2) ** 1.4; u.uRise.value = .04 * ease(q, 0, .8) + .72 * ease(q, 1.6, 7); }; };
   // she stands on his cheek: a crack, it closes once more, then the eye is open right beside her. The hill tips, and she slides down his beard on her feet; from there she has to run
   api.wake = ({ sfx, shake, from, ended }) => {
     const cam = watch([[0, [-2.2, 20.5, -32.5], [-1.9, 11.7, -44.3], 38, 26], [4.9, [-2.0, 19.8, -33.4], [-1.8, 11.8, -44.6], 38, 26], [6.4, [1.8, 23.5, -17], [-.3, 9.6, -39], 48, 38], [9, [1.4, 25, -11], [.4, 9, -32], 44, 36]]);
     return ride((t, at, c) => { const w = c.who ||= { x: from.x, y: from.y, z: from.z, dx: 0, dz: -1, an: 'idle' }, k = ease(t, 0, .8);
       at(.1, () => { sfx('quake', { vol: .4 }); shake(.2); }); at(.9, () => sfx('groan', { vol: .8 })); at(2.6, () => { sfx('quake', { vol: .5 }); shake(.35); }); at(4.0, () => { sfx('groan', { pitch: .85 }); sfx('quake'); shake(.7); w.dz = 1; });
-      u.uEye.value = clamp(.34 * ease(t, .8, 1.4) - .30 * ease(t, 1.8, 2.1) + .96 * ease(t, 2.4, 3.6)); const q = clamp((t - 4.5) / 2.7), n = TRACK.length - 1; if (q <= 0) { w.x = mix(from.x, TRACK[0][0], k); w.z = mix(from.z, TRACK[0][1], k); } else { const f = q ** 1.5 * n * .9999, i = f | 0; w.x = mix(TRACK[i][0], TRACK[i + 1][0], f - i); w.z = mix(TRACK[i][1], TRACK[i + 1][1], f - i); } w.slide = q > 0 && q < 1; at(4.5, () => { sfx('quake'); shake(.6); }); at(6, () => { sfx('groan', { pitch: .8 }); shake(.5); }); w.y = S.asleep.w.heightAt(w.x, w.z);
-    }, (c, asp, t) => cam(c, asp, t, ease(t, 0, 1.4) * (1 - ease(t, 7.0, 8.2))), 7.6, () => { awake = true; u.uEye.value = 1; ended(); });
+      u.uEye.value = clamp(.34 * ease(t, .8, 1.4) - .30 * ease(t, 1.8, 2.1) + .96 * ease(t, 2.4, 3.6)); const q = clamp((t - 4.5) / 4.4), n = TRACK.length - 1; if (q <= 0) { w.x = mix(from.x, TRACK[0][0], k); w.z = mix(from.z, TRACK[0][1], k); } else { const f = q ** 1.5 * n * .9999, i = f | 0; w.x = mix(TRACK[i][0], TRACK[i + 1][0], f - i); w.z = mix(TRACK[i][1], TRACK[i + 1][1], f - i); } w.slide = q > 0 && q < 1; at(4.5, () => { sfx('quake'); shake(.6); }); at(6, () => { sfx('groan', { pitch: .8 }); shake(.5); }); c.veil = ease(t, 8.5, 8.9) * (1 - ease(t, 9.1, 9.7)) * .94; at(9, () => { show('rising'); u.uEye.value = 1; }); w.y = S[act].w.heightAt(w.x, w.z);
+    }, (c, asp, t) => cam(c, asp, t, ease(t, 0, 1.4) * (1 - ease(t, 7.6, 8.8))), 9.5, () => { awake = true; u.uEye.value = 1; getUp(); ended(); });
   };
-  // she is off him and looks back: he tears himself out of the hill, goes up into the cloud, and his legs stand there
+  // straight from the slide: the fog closes over her, and when it clears the hill is gone. There is only the islet, and his legs
   api.rise = ({ sfx, shake, from, ended }) => {
     const focus = new THREE.Vector3(.5, 9, -14), cam = watch([[0, [4.2, 20.5, 16.0], [.3, 10.5, -22], 54, 48], [2, [4.2, 20.5, 16.0], [.3, 10.8, -25], 54, 48], [8, [4.2, 18.5, 14.0], [.2, 14.5, -29], 54, 46], [12, [4.2, 16.5, 12.0], [.2, 19, -31], 56, 48], [14.2, [4.2, 15, 11.0], [.2, 27, -33], 58, 50], [14.6, [5.2, 13.2, 10.0], [.4, 22, -46], 60, 50], [21, [5.2, 13.6, 9.0], [.4, 19.5, -46], 58, 48]]);
     return ride((s, at, c) => { const w = c.who ||= { x: from.x, y: from.y, z: from.z, dx: 0, dz: 1, an: 'run' }, t = s + 6.2;
       c.veil = Math.max(ease(s, .3, .8) * (1 - ease(s, 1.0, 1.8)) * .94, ease(s, 12.5, 13.7) * (1 - ease(s, 14.6, 16.4))); at(.9, () => { show('rising'); u.uEye.value = 1; c.focus = focus; });
-      if (s < .9) { w.z = from.z + s * 5; w.x = mix(from.x, 2, ease(s, 0, .9)); } else { const k = ease(s, .9, 2.4); w.x = LOOK[0]; w.z = mix(-9, LOOK[1], k); w.an = k < 1 ? 'run' : 'idle'; w.dz = k < 1 ? 1 : -1; }
-      if (act === 'rising') {
+      if (act !== 'standing') { w.x = from.x; w.z = from.z; w.an = 'idle'; } else if (s < .9) { w.z = from.z + s * 5; w.x = mix(from.x, 2, ease(s, 0, .9)); } else { const k = ease(s, .9, 2.4); w.x = LOOK[0]; w.z = mix(-9, LOOK[1], k); w.an = k < 1 ? 'run' : 'idle'; w.dz = k < 1 ? 1 : -1; }
+      if (false) {
         const o = 6.5 + (t - 7.1) * 1.3; at(1.0, () => { sfx('quake'); shake(.55); }); at(2.3, () => { sfx('quake', { vol: .8 }); shake(.45); }); u.uOpen.value = .35 * ease(o, 6.5, 7.6) + .25 * ease(o, 8.3, 9.2) + .40 * ease(o, 12.2, 15.5); u.uFall.value = ease(o, 6.5, 8) * (.45 + .55 * ease(o, 12, 14));
         // the hands come up out of the cloud and fall on the hill, first one, then the other; he pushes, sinks back, and pushes again
         const g = ease(t, 16.6, 18.6); POSE.hands[0] = ease(o, 7.6, 9.0) ** 1.4 * (1 - g); POSE.hands[1] = ease(o, 9.3, 10.8) ** 1.4 * (1 - g); at(2.77, () => { sfx('thump'); shake(.8); }); at(4.2, () => { sfx('thump', { pitch: .9 }); shake(.9); }); at(4.8, () => sfx('groan', { pitch: .85 })); at(5.8, () => { sfx('quake'); shake(.4); }); at(6.9, () => { sfx('groan', { pitch: .75 }); sfx('quake'); shake(.6); }); at(8.5, () => { sfx('quake', { vol: .8 }); shake(.45); });
@@ -48,7 +49,7 @@ export function createFog(scene, opts) {
       }
       at(14.3, () => { show('standing'); c.focus = focus; POSE.step = 1; }); if (act === 'standing') { POSE.step = 1 - ease(s, 16.3, 17.3) ** 2; u.uFall.value = 1 - .9 * ease(s, 17.5, 20); at(17.25, () => { sfx('thump', { pitch: .7 }); sfx('quake'); shake(1); }); }
       w.y = S[act].w.heightAt(w.x, w.z);
-    }, (c, asp, s) => cam(c, asp, s, s < 1 ? ease(s, .2, .9) : 1 - ease(s, 18.6, 20.4)), 20.4, () => { POSE.step = 0; ended(); });
+    }, (c, asp, s) => cam(c, asp, s, 0), 18, () => { POSE.step = 0; ended(); }, 12.4);
   };
   // at his feet: his left arm goes up into the cloud, and the same hand comes down open before her
   api.lift = ({ sfx, shake, from, ended }) => {
