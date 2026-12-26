@@ -39,7 +39,7 @@ export const MAGIC = [
   { title: 'For the pocket, full again when you rest', list: [
     { id: 'bomb', toy: 3, cl: 'm', name: 'Pumpkin bomb', text: 'Three to throw, turquoise fire', price: 500, the: 'the pumpkin bombs' },
     { id: 'scare', toy: 1, cl: 'y', name: 'Scarecrow', text: 'They attack it and not you', price: 400, the: 'the scarecrow' },
-    { id: 'wasps', toy: 2, cl: 'g', name: 'Wasps in a bottle', text: 'Two to throw, blue wasps hunt them', price: 450, the: 'the wasps' }] },
+    { id: 'wasps', toy: 2, cl: 'g', name: 'Wasps in a bottle', text: 'Two to throw, they sting all in the ring', price: 450, the: 'the wasps' }] },
   { title: 'One of a kind', list: [
     { id: 'crowcloak', cl: '', name: 'Crow cloak', text: 'With the scythe in hand you dodge as crows', price: 700, the: 'the crow cloak' },
     { id: 'counter', cl: 'vi', name: 'Counter spell', text: 'Any parry sends a shot back', price: 600, the: 'the counter spell' },
@@ -67,6 +67,8 @@ export function createShop(G) {
   const toys = createToys(G, () => ghost); if (toys.any) want(['scare']); if (S.own.crowcloak) want(['crow']); const crows = [];
   const api = { GOODS, MAGIC, FOUND, toys, look, need, use, enchants: ench, spells, swing: ench.swing,
     // everything she can choose: weapons, what is on the one in her hand, and two spells
+    // whom she rides
+    rides: () => ({ title: 'To ride', parts: () => [{ title: 'Tap one to take it along', list: G.ride.list() }], done: save }),
     // what the flask button uses
     pocket: () => ({ title: 'In your pocket', parts: () => [{ title: 'Tap one to take it', list: [{ id: 'flask', icon: 'flask', name: 'Flask, ' + S.flask }, ...Object.keys(S.food).filter(k => S.food[k] > 0).map(id => ({ id, icon: id, name: (DISHES[id]?.name || 'Mushy stew') + ', ' + S.food[id] })), ...toys.list().map(id => ({ id, icon: 'w:' + id, name: ALL.find(g => g.id === id).name + ', ' + toys.left(id) }))].map(t => ({ ...t, on: S.slot === t.id, fn: () => { S.slot = t.id; } })) }], done: save }),
     gear: () => ({ title: 'Weapons and magic', parts: () => [
@@ -82,7 +84,7 @@ export function createShop(G) {
     // for the game's list of things to do: spots.trader {x, z, npc?}, spots.scale, spots.lens
     spots(sp, add) { if (sp.trader && !G.fight) add(sp.trader, 2.6, 'Trade', api.open, .6); for (const id in FOUND) if (sp[id] && !S.found[id]) add(sp[id], 2, FOUND[id].ask, () => api.take(id), .4); },
     weapons: () => ['sword', S.spear && 'spear', S.bow && 'bow', S.dagger && 'dagger', ...['scythe', 'maul'].filter(k => S.own[k] && S[k])].filter(Boolean),
-    hud: () => ({ weapons: api.weapons(), spells: spells.hud(), pocket: api.pocket, press: spells.press, gear: MAGIC.some(p => p.list.some(g => !g.bow && has(g))) && api.gear, dagger: !!S.dagger, violet: [S.own.swordV && 'sword', S.own.bowV && 'bow'].filter(Boolean), arrow: S.weapon === 'bow' && G.arrows?.any ? S.arrow || 'plain' : '', arrowN: S.arrow ? G.arrows?.left(S.arrow) : '' }),
+    hud: () => ({ weapons: api.weapons(), spells: spells.hud(), pocket: api.pocket, rides: G.ride.list().length > 1 ? api.rides : null, press: spells.press, gear: MAGIC.some(p => p.list.some(g => !g.bow && has(g))) && api.gear, dagger: !!S.dagger, violet: [S.own.swordV && 'sword', S.own.bowV && 'bow'].filter(Boolean), arrow: S.weapon === 'bow' && G.arrows?.any ? S.arrow || 'plain' : '', arrowN: S.arrow ? G.arrows?.left(S.arrow) : '' }),
     chests: (all, opened) => S.own.map ? all.filter((c, i) => !opened.includes(i)) : [],
     // a blow of hers has landed (melee or arrow): the violet echo and the dagger's gift
     onHit(f, dmg, dx, dz) { ench.onHit(f, dx, dz); const violet = S.weapon === 'sword' ? S.own.swordV : S.weapon === 'bow' && S.own.bowV;
