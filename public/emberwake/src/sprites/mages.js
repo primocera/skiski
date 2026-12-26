@@ -79,3 +79,4 @@ export const rot = { scale: .8, view: .4, line: 2.1, atlas: 2048, cell: [320, 28
   R.ell(H, [0, 5, 0], [15, 8, 13], M.fire, 0); for (const s of [-1, 1]) R.chain([h(s * 3, 4.2, 18.6), h(s * 9, 8.6, 16.4), h(s * 16.4, 10.4, 10)], [1.4, 2.4, 1], M.rind, 1, 1);
   if (p.fire > 3) for (let i = 0; i < 17; i++) { const g = i * 2.4, q = Math.sqrt(i / 17) * 12, l = p.fire * (1.1 - q / 17) + hash(i) * p.fire * .36, b = h(S(g) * q, 8, C(g) * q), w = S(i * 1.7 + p.t * TAU) * 5; R.chain(curve([b, V.add(b, [w * .5, l * .4, -l * .1]), V.add(b, [-w * .6, l * .72, -l * .3]), V.add(b, [w * .5, l, -l * .55])], 3), taper(18, 5 - q * .14, .4), i % 4 === 0 ? M.hot : M.fire, i % 3 - 1, 0); } if (p.fire > 20) for (let i = 0; i < 6; i++) { const b = h(-14 + hash(i, 3) * 28, 32 + i * 5, -10 - i * 2); R.ball(b, 1.6 - i * .15, M.fire, 1); }
 }); } };
+export { ramp, glow, COM, coat, sleeve, grip, open, bolt, orb, taper, above, clamp, ease, mixA, FRONT, FEW }; // also for witches.js

@@ -133,6 +133,7 @@ export { vat } from './vat.js';
 export { masked, maskman } from './masked.js';
 export { stump, stag, hand } from './thicket.js';
 export { moon, rot } from './mages.js';
+export { briar, candlew, raven, bride, gaoler } from './witches.js';
 export { roller, mantis, worm } from './ashfolk.js';
 export { burner, grave } from './dragonkin.js';
 export { widow, caller, binder, dancer, astronomer } from './wanted.js';

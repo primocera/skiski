@@ -14,6 +14,7 @@ import { createArrows } from './game/arrows.js';
 import { createSkaldra } from './game/skaldra.js';
 import { createGreat } from './game/greats.js';
 import { createOmen } from './game/omen.js';
+import { createEnding } from './game/ending.js';
 import { createGuardian } from './game/guardians.js';
 import { PASS, BESIDE } from './lands.js';
 
@@ -267,6 +268,8 @@ export function createGame(X) {
     scene2('depart', { steer: () => inp.mx, ended: () => { cine = null; G.calm = false; ui.glide(false); const c = go2(id, spot); if (c) { c.t = .3; c.k = 1; } G.calm = true; if (id === 'wood') setTimeoutG(function free() { if (land === 'wood') { G.calm = false; ui.cinema(false); } else setTimeoutG(free, .3); }, .3); } }); ui.cinema(false); ui.glide(true); } // the crossing is seen once
   function scene2(kind, more) { if (H.st !== 'free') go('free'); H.pend = null; G.calm = true; ui.cinema(true); cine = world[kind]({ from: H.p.clone(), sfx: (n, o) => audio.sfx(n, o), shake: k => { G.shake(k); if (k > .5) navigator.vibrate?.(60 * k | 0); }, ...more }); updateGiant(1e-4); }
   function setSail() { scene2('sail', { title: () => ui.banner('Chapter 2', NAMES2.sea), ended: () => { cine = null; enter('wood'); place(...at2('wood')); if (!world.land) return ashore(); scene2('land', { ended: ashore }); } }); }
+  // the end: over the map with all its fires, once they all burn and the World Serpent is beaten
+  const finale = G.finale = createEnding(G, { lands, play: c => { mount(false); go('free'); H.pend = null; scenePan = null; G.calm = true; ui.cinema(true); cine = c; }, done: p => { cine = null; H.an = ''; post.veil(0); G.calm = false; ui.cinema(false); place(p.x, p.z); moveCamera(1); save(); } });
   // up to the Sky Ruins on the ghost wolf, who is hers from then on
   // Cairn lies like a heap of stones on the island in the ash land until she climbs on; then it is hers
   let heap = null; function lies(here) { if (!here) { if (heap) { heap.remove(); heap = null; } return; } if (heap) return; const s = spots.stone; heap = sprites.make('cairn'); heap.setAnim('idle', { loop: true, speed: .6 }); heap.group.position.set(s.x, world.heightAt(s.x, s.z), s.z); heap.face(0, 1); }
@@ -279,7 +282,7 @@ export function createGame(X) {
   function ashore() { cine = null; H.an = ''; post.veil(0); G.calm = false; ui.cinema(false); S.f.landed = 1; place(...at2('wood')); H.dx = 0; H.dz = -1; lands.drop('sea'); rest({ x: H.p.x, z: H.p.z }); ui.area(NAMES2.wood); }
   function fire2(i) {
     if (G.fight) { ui.toast('Not while they are near'); audio.sfx('deny'); return; } const l = c2().fires, b = spots.beacons[i]; if (l.includes(i)) return; l.push(i); mount(false); { const x = b.x - H.p.x, z = b.z - H.p.z, d = Math.hypot(x, z) || 1; H.dx = x / d; H.dz = z / d; } go('cast'); H.sk = null; H.stage = 1; setAnim('cast'); world.lightBeacon(i, true); audio.sfx('beacon'); G.shake(.3); fx.ember(at(b, 2)); for (let k = 0; k < 6; k++) addPick('ember', b.x, b.z, { pop: 1, n: 10 }); rest({ x: H.p.x, z: H.p.z });
-    if (land === 'peaks') { ui.banner('The frozen beacon burns', ''); save(); return; }
+    if (finale.due()) { save(); return; } if (land === 'peaks') { ui.banner('The frozen beacon burns', ''); save(); return; }
     if (l.length < 4) { ui.banner(['The first fire', 'The second fire', 'The third fire'][l.length - 1], `${4 - l.length} still dark`); return; } if (land === 'grove') { ui.banner('Four fires burn', ''); save(); return; } G.calm = true; setTimeoutG(() => { scenePan = { s: spots.next, t: 0, d: 4 }; world.openWay?.(); audio.sfx('gate'); ui.banner('Four fires burn', 'The way on is open'); }, 1.4); setTimeoutG(() => { G.calm = false; }, 5.2); save(); }
   // the giant: he wakes when she steps onto his face, and lifts her over the clouds; from there his finger is the way down. What comes after the ride can start in `above`
   const above = () => { S.f.rode = 1; world.moor(true, !!S.f.boat, true); areaId = G.area = 'aloft'; save(); ui.banner('Above the Clouds', 'He holds you up to the moon'); };
@@ -422,7 +425,7 @@ export function createGame(X) {
       const n = Math.max(1, Math.ceil(dt / .0168)), h = dt / n; for (let i = 0; i < n; i++) { step(h); G.fight = foes.update(h); G.arrows.update(h); G.shop.update(h); warden.update(h * (warden.k ?? 1)); for (const g of guards) g.update(h * (g.k ?? 1), atHome(g)); }
       if (!land && !S.won && !boss.on && S.beacons[1] && H.st !== 'dead' && Math.hypot(H.p.x - spots.bossCentre.x, H.p.z - spots.bossCentre.z) < 13.5 && H.p.z < spots.bossGate.z - 2.5) startBoss(false);
       for (let i = later.length; i--;) if ((later[i].t -= dt) <= 0) { const l = later.splice(i, 1)[0]; l.fn(); }
-      updateHold(dt); updateGiant(dt); updateHare(dt); updateCross(dt); updatePicks(dt); updateMats(dt); tells.update(dt); if ((saveT += dt) > 8) { saveT = 0; if (!G.noSave && G.started && !G.fight) save(); }
+      updateHold(dt); updateGiant(dt); updateHare(dt); updateCross(dt); updatePicks(dt); updateMats(dt); finale.watch(dt); tells.update(dt); if ((saveT += dt) > 8) { saveT = 0; if (!G.noSave && G.started && !G.fight) save(); }
     }
     G.dark = land ? world.night > .5 : S.time === 1; world.update(G.paused ? real * .5 : dt || real * .1, cine?.focus || H.p, camera, G.size.h * (G.pr || 1)); omen.update(dt); if (dt && !cine) wanted.update(dt); ahead(real); if (land === 'high' && H.st !== 'dead' && H.p.z < -80 && !(S.rest?.z < -70)) S.rest = { x: 1, z: -81 }; fx.update(dt); moveCamera(real); behind.update(dt, H.p); town.update(); sprites.update(G.paused ? real : dt, camera); hud(real);
     const hp = project(V.set(H.p.x, H.p.y + 1, H.p.z)); post.setFocus(cine || land === 'fog' && world.aloft ? .6 : clamp(1 - hp.y / G.size.h, .1, .9)); audio.music({ mood: land ? (G.dark ? 1 : 0) : S.time, area: areaId, fight: G.fight ? 1 : 0, boss: boss.on && boss.st !== 'die' ? boss.phase : 0, quiet: H.st === 'dead' });

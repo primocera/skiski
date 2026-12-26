@@ -51,7 +51,7 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 game.init(); game.warm(renderer); console.info('ready', performance.now() | 0); let last = performance.now(), avg = 16, n = 0, shown = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (window.__hold) { last = now; return; } const ms = now - last; last = now; game.update(Math.min(.05, Math.max(.0001, ms / 1000)));
-  renderer.info.autoReset = false; renderer.info.reset(); post.render(ms / 1000);
+  renderer.info.autoReset = false; renderer.info.reset(); if (!game.finale.covers) post.render(ms / 1000);
   if (ms > 1 && ms < 200 && document.visibilityState === 'visible') { avg += (ms - avg) * .04; if (++n > 90) { n = 0; if (avg > (mobile ? 40 : 26) && pr > minPr) { ceil = pr * .95; pr = Math.max(minPr, pr * .88); resize(); } else if (avg < 14 && pr < ceil) { pr = Math.min(ceil, pr * 1.06); resize(); } } }
   if (++shown === 3) { const l = document.getElementById('load'); l.classList.add('off'); setTimeout(() => l.remove(), 1000); } game.fps = 1000 / avg; game.pr = pr;
 }
