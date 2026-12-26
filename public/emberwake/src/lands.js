@@ -17,8 +17,12 @@ export const DOORS = [ // used with the action button, both ways. A door without
 ];
 const LATE = { deeps: async () => { const [d, l] = await Promise.all([import('./areas/deeps.js'), import('./areas/land.js')]); return { U: null, make: (g, o) => l.createLand(g, d.deeps, o) }; },
   hills: async () => { const [b] = await Promise.all([import('./areas/body.js')]); return { U: null, make: (g, o) => b.createHills(g, o) }; },
+  sea: async () => { const [f] = await Promise.all([import('./areas/sea.js')]); return { U: null, make: (g, o) => f.createSea(g, o) }; },
+  wood: async () => { const [f] = await Promise.all([import('./areas/wood.js')]); return { U: null, make: (g, o) => f.createWood(g, o) }; },
+  marsh: async () => { const [f] = await Promise.all([import('./areas/marsh.js')]); return { U: null, make: (g, o) => f.createMarsh(g, o) }; },
+  peaks: async () => { const [f] = await Promise.all([import('./areas/peaks.js')]); return { U: null, make: (g, o) => f.createPeaks(g, o) }; },
   fog: async () => { const [f] = await Promise.all([import('./areas/waking.js')]); return { U: null, make: (g, o) => f.createFog(g, o) }; } };
-export const BESIDE = { hills: 'fog', fog: 'hills' }; // lands one walks between are always built as a pair
+export const BESIDE = { hills: 'fog', fog: 'hills', sea: 'wood' }; // lands one walks between are always built as a pair
 export function createLands(scene, region, opts) {
   const stage = f => { const g = new THREE.Group(); g.visible = false; scene.add(g); const w = f(g); return { g, w }; }, make = m => ({ ...stage(g => m.createWorld(g, opts)), U: m.U });
   const all = { '': make(valley), east: make(east) }, files = {}; let cur; dressDoors(DOORS, all);
@@ -30,6 +34,7 @@ export function createLands(scene, region, opts) {
     late: id => id in LATE,
     async load(id) { if (BESIDE[id]) await api.build(BESIDE[id]); await api.build(id); },
     async build(id) { if (all[id]) return; const m = await api.fetch(id), s = stage(g => m.make(g, opts)); all[id] = { ...s, get U() { return s.w.U; } }; },
+    drop(...ids) { for (const id of ids) { const o = all[id]; if (!o || o === cur) continue; o.g.traverse(m => { m.geometry?.dispose(); for (const k of [].concat(m.material || [])) k.dispose(); m.shadow?.map?.dispose(); }); scene.remove(o.g); delete all[id]; } }, // gives the memory back; the land is built again when somebody goes there
     doors: id => DOORS.flatMap(d => [[d, d.a, d.b], [d, d.b, d.a]]).filter(l => l[1]?.land === id).map(([d, here, there]) => ({ ...d, here, there })),
   };
   api.go('');

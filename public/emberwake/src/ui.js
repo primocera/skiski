@@ -1,5 +1,7 @@
 // HUD, touch controls, talk, cooking, map and menu. DOM only.
 import { ITEMS, DISHES, MUSH, BUFFS, WEAPONS } from './data.js';
+import { wareIcon } from './sprites/wares.js';
+import { dealerFace } from './sprites/dealer.js';
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const set = (e, v) => { if (e._v !== v) { e._v = v; e.textContent = v; } };
 const css = (e, k, v) => { const n = '_' + k; if (e[n] !== v) { e[n] = v; e.style.setProperty(k, v); } };
@@ -11,7 +13,7 @@ const COL = { x: '#f4e6c8', y: '#c08a4a', o: '#ffb347' };
 function pix(id) { const m = PIX[id] || PIX.spark, c = el('canvas'); c.width = m[0].length; c.height = m.length; const g = c.getContext('2d'); m.forEach((r, y) => [...r].forEach((k, x) => { if (COL[k]) { g.fillStyle = COL[k]; g.fillRect(x, y, 1, 1); } })); return c; }
 
 export function createUI(root, on, { mobile, sprites }) {
-  const src = {}; const raw = id => src[id] ||= (PIX[id] ? pix(id) : sprites.icon(id) || pix('spark'));
+  const src = {}; const raw = id => src[id] ||= (id.startsWith('w:') ? wareIcon(id.slice(2)) || pix('spark') : PIX[id] ? pix(id) : sprites.icon(id) || wareIcon(id) || pix('spark')); // w: the goods of Nix
   const icon = (id, c = 'ic') => { const s = raw(id), k = el('canvas', c); k.width = s.width; k.height = s.height; k.getContext('2d').drawImage(s, 0, 0); return k; };
   root.className = mobile ? 'touch' : 'desk';
   root.innerHTML = `<div class="hud"><div class="zone"></div><div class="vig"></div><div class="bars"></div><div class="words"></div><div class="mark"><i></i><b></b></div>
@@ -29,7 +31,7 @@ export function createUI(root, on, { mobile, sprites }) {
   const BT = {}; const mk = (id, ic, key, down, up, label) => { const b = el('button', 'k ' + id); b.type = 'button'; b.setAttribute('aria-label', label); b.append(icon(ic)); if (!mobile && key) b.append(el('kbd', '', key)); b.append(el('em')); press(b, down, up); BT[id] = b; return b; };
   const host = mobile ? $('.pad') : $('.belt');
   if (mobile) host.append(mk('atk', 'sword', '', () => on.attack(true), () => on.attack(false), 'Attack'), mk('par', 'shield', '', on.parry, null, 'Parry'), mk('dod', 'boot', '', on.dodge, null, 'Dodge'));
-  host.append(mk('wpn', 'sword', '1-3', () => on.weapon(), null, 'Change weapon'), mk('eat', 'flask', 'F', () => { eatT = setTimeout(() => { eatT = 0; on.slot(1); }, 380); }, () => { if (eatT) { clearTimeout(eatT); eatT = 0; on.eat(); } }, 'Drink or eat, hold to change'), mk('wave', 'wave', 'Q', () => on.skill('wave'), null, 'Ember wave'), mk('burst', 'burst', 'R', () => on.skill('burst'), null, 'Lantern burst'), mk('ride', 'hare', 'H', on.mount, null, 'Ride')); let eatT = 0;
+  host.append(mk('wpn', 'sword', '1-3', () => on.weapon(), null, 'Change weapon'), mk('eat', 'flask', 'F', () => { eatT = setTimeout(() => { eatT = 0; on.slot(1); }, 380); }, () => { if (eatT) { clearTimeout(eatT); eatT = 0; on.eat(); } }, 'Drink or eat, hold to change'), mk('wave', 'wave', 'Q', () => on.skill('wave'), null, 'Ember wave'), mk('burst', 'burst', 'R', () => on.skill('burst'), null, 'Lantern burst'), mk('ride', 'hare', 'H', on.mount, null, 'Ride'), mk('arw', 'w:plain', 'C', () => on.arrow?.(), null, 'Change arrows')); let eatT = 0;
   const swap = (b, ic) => { if (b._i === ic) return; b._i = ic; b.querySelector('.ic').replaceWith(icon(ic)); };
   for (const b of root.querySelectorAll('.bt')) { b.append(icon(b.dataset.k)); press(b, null, () => toggle(b.dataset.k)); }
   const use = $('.use'); press(use, () => useText === 'Leave' ? on.leave() : on.use(true), () => useText === 'Leave' || on.use(false)); let useText = null;
@@ -44,7 +46,7 @@ export function createUI(root, on, { mobile, sprites }) {
   const hp = $('.hp i'), hpg = $('.hp u'), en = $('.en i'), emb = $('.emb span'), buffs = $('.buffs');
   function hudf(s) {
     css(hp, '--v', (Math.max(0, s.hp / s.maxHp)).toFixed(3)); css(hpg, '--v', (Math.max(0, s.hp / s.maxHp)).toFixed(3)); css($me, '--w', Math.min(1.7, s.maxHp / 100).toFixed(2)); cls($me, 'low', s.hp < s.maxHp * .3); css(en, '--v', (s.en / 100).toFixed(2)); set(emb, String(s.embers)); cls(hud, 'fight', s.fight);
-    const own = ['sword', s.spear && 'spear', s.bow && 'bow'].filter(Boolean); swap(BT.wpn, mobile ? own[(own.indexOf(s.weapon) + 1) % own.length] : s.weapon); if (BT.atk) swap(BT.atk, on.fishing ? 'trout' : s.weapon); cls(BT.wpn, 'gone', !s.spear && !s.bow); swap(BT.eat, s.slot); set(BT.eat.lastChild, String(s.slotN)); cls(BT.eat, 'none', !s.slotN); cls(BT.wave, 'gone', !s.wave); cls(BT.burst, 'gone', !s.burst); cls(BT.wave, 'none', s.en < 35); cls(BT.burst, 'none', s.en < 60); cls(BT.ride, 'gone', !s.hare || s.fight); cls(BT.ride, 'lit', s.mount);
+    const own = ['sword', s.spear && 'spear', s.bow && 'bow', s.dagger && 'dagger'].filter(Boolean), pic = w => s.violet?.includes(w) ? `w:${w}V` : w; swap(BT.wpn, pic(mobile ? own[(own.indexOf(s.weapon) + 1) % own.length] : s.weapon)); if (BT.atk) swap(BT.atk, on.fishing ? 'trout' : pic(s.weapon)); cls(BT.wpn, 'gone', own.length < 2); cls(BT.arw, 'gone', !s.arrow); if (s.arrow) { swap(BT.arw, 'w:' + s.arrow); set(BT.arw.lastChild, String(s.arrowN ?? '')); } swap(BT.eat, s.slot); set(BT.eat.lastChild, String(s.slotN)); cls(BT.eat, 'none', !s.slotN); cls(BT.wave, 'gone', !s.wave); cls(BT.burst, 'gone', !s.burst); cls(BT.wave, 'none', s.en < 35); cls(BT.burst, 'none', s.en < 60); cls(BT.ride, 'gone', !s.hare || s.fight); cls(BT.ride, 'lit', s.mount);
     const b = Object.keys(s.buffs).join(); if (buffs._b !== b) { buffs._b = b; buffs.replaceChildren(...Object.keys(s.buffs).map(k => el('span', '', BUFFS[k]))); }
   }
   const $me = $('.me'), goal = $('.goal');
@@ -80,7 +82,7 @@ export function createUI(root, on, { mobile, sprites }) {
   const head = t => { const h = el('header'); h.append(el('h2', '', t), btn('x', '×', shut)); h.lastChild.setAttribute('aria-label', 'Close'); return h; };
 
   function talk(who, name, lines, done) {
-    const box = el('div', 'talk'), pic = sprites.portrait(who), p = el('p'); if (pic) { const f = el('div', 'pic'); f.append(pic); box.append(f); } const tx = el('div', 'tx'); tx.append(el('h3', '', name), p, el('i', 'nx')); box.append(tx); let i = 0, n = 0, T;
+    const box = el('div', 'talk'), pic = who === 'dealer' ? dealerFace() : sprites.portrait(who), p = el('p'); if (pic) { const f = el('div', 'pic'); f.append(pic); box.append(f); } const tx = el('div', 'tx'); tx.append(el('h3', '', name), p, el('i', 'nx')); box.append(tx); let i = 0, n = 0, T;
     const show = () => { n = 0; clearInterval(T); T = setInterval(() => { n += 2; p.textContent = lines[i].slice(0, n); if (n >= lines[i].length) clearInterval(T); }, 28); }; const next = () => { if (n < lines[i].length) { n = 999; p.textContent = lines[i]; clearInterval(T); return; } if (++i < lines.length) show(); else shut(); };
     open('talk', box, () => { clearInterval(T); done?.(); }, c => { if (['KeyE', 'Space', 'Enter', 'KeyJ'].includes(c)) next(); return true; }); const t0 = performance.now(); layer.onpointerup = () => { if (panel === 'talk' && performance.now() - t0 > 250) next(); }; show();
   }
@@ -99,20 +101,29 @@ export function createUI(root, on, { mobile, sprites }) {
     draw(); open('cook', box, done, c => { if (c === 'Escape' || c === 'KeyE') shut(); return true; });
   }
 
+  // the list of Nix. o: title, goods [{title, list: [{id, cl, name, text, price, the}]}], state(good) 'buy' | 'poor' | 'own' | 'bow', embers(), buy(id), say, sold(), done()
+  function shopPanel(o) {
+    let sel = null, say = o.say || ''; const box = el('div', 'card shop'), body = el('div', 'scroll'), h = head(o.title), who = el('div', 'who'), t = el('div'), sum = el('small'), line = el('p', 'say'), money = el('span'); t.append(h.firstChild, sum, line); sum.append(icon('ember'), money); who.append(dealerFace(), t); h.prepend(who); const go = btn('go', '', () => { if (sel && o.buy(sel.id)) { say = o.sold(); sel = null; draw(); } }); box.append(h, body, go);
+    const draw = () => { const top = body.scrollTop; money.textContent = String(o.embers()); line.textContent = say; body.replaceChildren(); for (const s of o.goods) { body.append(el('h3', '', s.title)); for (const g of s.list) { const st = o.state(g), b = btn(`good ${g.cl}${st === 'own' ? ' own' : ''}${st === 'poor' ? ' poor' : ''}${sel === g ? ' sel' : ''}`, '', () => { sel = g; draw(); }), m = el('div'), pr = el('i'); m.append(el('b', '', g.name), el('small', '', g.text)); if (st === 'own') pr.textContent = 'Yours'; else pr.append(icon('ember'), String(g.price)); b.append(icon('w:' + g.id), m, pr); b.setAttribute('aria-pressed', sel === g); body.append(b); } }
+      body.scrollTop = top; const st = sel && o.state(sel); go.disabled = st !== 'buy'; go.textContent = !sel ? 'Pick something' : st === 'buy' ? `Buy ${sel.the}` : st === 'own' ? 'Already yours' : st === 'bow' ? 'You need a bow first' : `${sel.price - o.embers()} embers short`; };
+    draw(); open('shop', box, o.done, c => { if (c === 'Escape' || c === 'KeyE') shut(); return true; });
+  }
+  function foundPanel(o) { const box = el('div', 'card shop found'), body = el('div', 'scroll'), g = el('div', 'good'), m = el('div'); m.append(el('b', '', o.name), el('small', '', o.text)); g.append(icon('w:' + o.id), m); body.append(g, btn('go', 'Keep it', shut)); box.append(head('Found, never sold'), body); open('found', box, null, c => { if (['Escape', 'KeyE', 'Enter', 'Space'].includes(c)) shut(); return true; }); }
+
   function mapPanel() {
     const m = on.map(), c = m.canvas, box = el('div', 'card map'), v = el('div', 'view'), k = el('canvas'); k.width = c.width; k.height = c.height; const g = k.getContext('2d'); g.drawImage(c, 0, 0); v.append(k); const b = c.bounds || { x0: -60, x1: 60, z0: -220, z1: 40 }; v.style.setProperty('--ar', c.width / c.height);
     const pin = (p, cl, t) => { if (!p) return; const e = el('i', cl); e.style.left = (p.x - b.x0) / (b.x1 - b.x0) * 100 + '%'; e.style.top = (p.z - b.z0) / (b.z1 - b.z0) * 100 + '%'; if (t) e.append(el('span', '', t)); v.append(e); return e; };
-    m.beacons.forEach(q => pin(q, 'bc' + (q.on ? ' lit' : ''))); pin(m.fire, 'fi', 'Camp'); pin(m.dock, 'fi', 'Dock'); pin(m.goal, 'goalp'); const h = pin(m.hero, 'mep'); h.style.setProperty('--r', Math.atan2(m.dir[1], m.dir[0]) + 'rad'); box.append(head(m.name || 'The valley'), v); open('map', box, null, c => { if (['Escape', 'KeyM'].includes(c)) shut(); return true; });
+    m.beacons.forEach(q => pin(q, 'bc' + (q.on ? ' lit' : ''))); pin(m.fire, 'fi', 'Camp'); pin(m.dock, 'fi', 'Dock'); (m.hidden || []).forEach(q => pin(q, 'chp')); pin(m.goal, 'goalp'); const h = pin(m.hero, 'mep'); h.style.setProperty('--r', Math.atan2(m.dir[1], m.dir[0]) + 'rad'); box.append(head(m.name || 'The valley'), v); open('map', box, null, c => { if (['Escape', 'KeyM'].includes(c)) shut(); return true; });
   }
   function menuPanel() {
     const S = on.state, box = el('div', 'card menu'), body = el('div', 'scroll'); let sure = 0; const tog = (t, k) => { const b = btn('row', '', () => { on[k](!S[k]); b.lastChild.textContent = S[k] ? 'On' : 'Off'; }); b.append(el('span', '', t), el('b', '', S[k] ? 'On' : 'Off')); return b; };
     const again = btn('row warn', 'Begin again', () => { if (!sure++) { again.textContent = 'Erase this journey? Tap again'; return; } on.again(); });
-    const keys = el('dl'); if (!mobile) for (const [a, b] of [['W A S D', 'Walk'], ['J, click', 'Strike, hold to go on'], ['K, right click', 'Parry'], ['Space', 'Dodge'], ['E', 'Use'], ['Q  R', 'Skills'], ['F  G', 'Eat, change food'], ['1 2 3', 'Weapons'], ['H', 'Ride'], ['M', 'Map']]) keys.append(el('dt', '', a), el('dd', '', b));
+    const keys = el('dl'); if (!mobile) for (const [a, b] of [['W A S D', 'Walk'], ['J, click', 'Strike, hold to go on'], ['K, right click', 'Parry'], ['Space', 'Dodge'], ['E', 'Use'], ['Q  R', 'Skills'], ['F  G', 'Eat, change food'], ['1 2 3 4', 'Weapons'], ['C', 'Arrows'], ['H', 'Ride'], ['M', 'Map']]) keys.append(el('dt', '', a), el('dd', '', b));
     body.append(btn('row main', 'Keep playing', shut), btn('row', on.region === 'fog' ? 'Go back to the high beacon' : on.region === 'hills' ? 'Go back down the old stair' : on.region === 'deeps' ? 'Climb back up to the bell yard' : on.region === 'east' ? 'Travel home to the valley' : 'Travel to the east', () => { shut(); on.travel(); }), tog('Sounds', 'sound'), tog('Music', 'music'), keys, again); box.append(head('Rest a moment'), body); open('menu', box, null, c => { if (c === 'Escape') shut(); return true; });
   }
   function toggle(n) { if (panel === n) return shut(); if (panel) return; on.start(); if (n === 'map') mapPanel(); else menuPanel(); }
 
-  return { raw, icon: raw, hud: hudf, objective, marker, bars, boss, prompt, hint, toast, gain, word, banner, area, hurt, title, fish, talk, cook: cookPanel, toggle, shut, get panel() { return panel; },
+  return { raw, icon: raw, hud: hudf, objective, marker, bars, boss, prompt, hint, toast, gain, word, banner, area, hurt, title, fish, talk, cook: cookPanel, shop: shopPanel, found: foundPanel, toggle, shut, get panel() { return panel; },
     set project(f) { project = f; }, noFocus() { const e = $('.en'); e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); }, fade(b) { $('.black').classList.toggle('on', b); }, glide(b) { root.classList.toggle('glide', b); }, cinema(b) { root.classList.toggle('cinema', b); }, ending() { const e = $('.end'); e.hidden = false; setTimeout(() => { e.hidden = true; }, 6500); },
     key(c, d) { if (panel) { if (d) keyFn?.(c); return true; } if (d && c === 'Escape') { toggle('menu'); return true; } if (d && (c === 'KeyM' || c === 'Tab')) { toggle('map'); return true; } return false; },
     pad(b, old) { if (!panel) return false; const hit = i => b[i] && !old[i]; if (panel === 'talk') { if (hit(0) || hit(2)) keyFn('KeyE'); return true; } if (hit(1) || hit(9) || hit(8)) { shut(); return true; } const l = [...layer.querySelectorAll('button:not(:disabled)')]; let i = l.indexOf(document.activeElement); if (hit(13) || hit(15)) i = (i + 1) % l.length; else if (hit(12) || hit(14)) i = (i - 1 + l.length) % l.length; else { if (hit(0) && i >= 0) { l[i].click(); const m = [...layer.querySelectorAll('button:not(:disabled)')]; m[Math.min(i, m.length - 1)]?.focus(); } return true; } l[i]?.focus(); return true; } };

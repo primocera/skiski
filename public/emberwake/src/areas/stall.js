@@ -1,0 +1,30 @@
+// The stall of Nix: crooked poles, torn black cloth, one red lantern. darkStall(ctx, x, z, turn) puts it into any land; it is open towards +z.
+import * as THREE from 'three';
+import { L } from '../world/tex.js';
+const S = Math.sin, C = Math.cos, POLE = '#4a3a30', CLOTH = '#35313d', CLOTH2 = '#453c4a', RED = '#8c1c22', IRON = '#4a4e5a', WOOD = '#5a4030', BONE = '#b9ad92', LX = -.06;
+export function darkStall(ctx, X, Z, turn = 0) {
+  const y0 = ctx.map.ground(X, Z), k = ctx.kit(Z, X), c = C(turn), s = S(turn), out = (x, y, z) => ({ x: X + x * c + z * s, y: y0 + y, z: Z - x * s + z * c });
+  // cloth from a rule, seen from both sides
+  const cloth = (f, nu, nv, col, o = {}) => { const p = [], q = (a, b) => f(a / nu, b / nv, a, b); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const A = q(i, j), B = q(i + 1, j), D = q(i + 1, j + 1), E = q(i, j + 1); p.push(...A, ...B, ...D, ...A, ...D, ...E, ...A, ...D, ...B, ...A, ...E, ...D); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); k.add(g, col, L.cloth, { shade: .15, ...o }); };
+  const jag = i => [0, .16, .05, .24, .02, .12, .28, .04, .2, .08][i % 10];
+  k.at(X, y0, Z, turn);
+  k.rod([-1.9, -.2, -1.2], [-1.72, 3.05, -1.05], .065, POLE, L.bark).rod([1.85, -.2, -1.25], [1.66, 2.85, -1.1], .065, POLE, L.bark).rod([-2.0, -.2, .95], [-1.9, 2.42, .8], .06, POLE, L.bark).rod([2.0, -.2, 1.0], [1.94, 2.3, .85], .06, POLE, L.bark).rod([-2.1, 2.36, .8], [2.2, 2.31, .9], .05, POLE, L.bark).rod([-1.9, 2.98, -1.06], [1.85, 2.80, -1.1], .05, POLE, L.bark);
+  const roof = (u, v) => { const x = -2.05 + u * 4.1, sag = S(u * Math.PI) * .20 * S(v * Math.PI) + S(u * 9) * .025; return [x, 3.05 - u * .18 - v * .64 - sag, -1.2 + v * 2.15]; };
+  cloth(roof, 10, 6, CLOTH); cloth((u, v, i) => { const [x, y, z] = roof(u, 1); return [x + S(i) * .02, y - v * (.26 + jag(i) * 1.5), z + .03 + v * .05]; }, 22, 1, CLOTH2); // the torn edge over the front
+  cloth((u, v, i) => [-1.8 + u * 3.6, 2.92 - u * .14 - v * (2.66 - jag(i)), -1.16 + S(u * 24) * .06 * (.3 + v)], 20, 3, CLOTH2); // behind
+  cloth((u, v, i) => [-1.92 - S(v * 2) * .05, 2.86 - u * .42 - v * (2.3 - jag(i + 3) * 1.4), -1.05 + u * 1.75 + S(v * 5) * .03 + S(u * 14) * .03], 9, 3, CLOTH); cloth((u, v, i) => [1.82 + S(u * 13) * .04, 2.72 - u * .34 - v * (1.2 + jag(i) * 2.6), -1.0 + u * .9], 6, 2, CLOTH);
+  cloth((u, v) => [.55 + u * .62, 2.62 - v * .95 + (v > .9 ? S(u * 9) * .08 : 0), -1.02 + S(u * 8) * .02], 4, 2, RED); // one red rag on the back wall
+  // the counter: an old chest on trestles with a black cloth, and what is for sale
+  k.at(.72, 0, .28, -.06); for (const x of [-.95, .95]) k.rod([x, 0, -.2], [x * .94, .74, .1], .05, POLE, L.bark).rod([x, 0, .25], [x * .94, .74, -.05], .05, POLE, L.bark); k.box(0, .72, 0, 2.25, .1, .78, WOOD, L.plank, { turn: 1 }); k.box(0, .822, 0, 2.05, .02, .82, CLOTH2, L.cloth);
+  cloth((u, v, i) => [-1.02 + u * 2.04, .84 - v * (.52 + jag(i + 2)), .415 + S(u * 26) * .018 * (1 + v)], 20, 2, CLOTH2); k.box(0, .80, .425, 2.06, .035, .02, RED, L.cloth);
+  [['#4a1610', '#ff4a18'], ['#1f2f4c', '#5cb8ff'], ['#1f3a1c', '#5cf04c']].forEach(([col, tip], i) => { k.at(-.84 + i * .27, .84, -.08, 0, .1, (i - 1) * .06).cyl(0, 0, 0, .08, .10, .36, col, L.cloth, 8).cyl(0, .30, 0, .108, .108, .045, IRON, L.metal, 8); for (let a = 0; a < 4; a++) { const u = a * 1.57 + .4, x = C(u) * .05, z = S(u) * .05; k.rod([x, .26, z], [x * 1.8, .58 + (a % 2) * .05, z * 1.8], .012, '#6d5a40', L.bark).box(x * 1.85, .56 + (a % 2) * .05, z * 1.85, .045, .09, .045, tip, L.soft, { e: 1.7, shade: 0 }); } k.end(); });
+  for (const [x, z, q, a] of [[.12, .04, .26, .2], [.22, .14, .16, -.3], [.03, .17, .14, .5]]) k.at(x, .84, z, a, 0, a * .7).cyl(0, 0, 0, q * .26, q * .34, q * .7, '#8a44e8', L.soft, 6, { e: .8, shade: .5 }).cyl(0, q * .7, 0, q * .34, .004, q * .6, '#b888ff', L.soft, 6, { e: .9, shade: .5 }).end();
+  k.at(.5, .84, .06, .4).box(0, 0, 0, .2, .13, .23, BONE, L.soft).box(0, .10, -.02, .21, .1, .2, BONE, L.soft).box(-.05, .06, .105, .05, .05, .03, '#120c10', L.soft).box(.05, .06, .105, .05, .05, .03, '#120c10', L.soft).end(); // a small skull
+  k.rod([.68, .86, .22], [1.0, .86, .0], .018, IRON, L.metal).rod([.74, .86, .1], [.82, .86, .2], .014, RED, L.metal).box(.9, .84, -.2, .2, .1, .16, WOOD, L.plank).end();
+  // things that hang: hooks with bottles, bundles, bones
+  for (const [x, l, col, e] of [[-1.35, .42, '#46d850', 1.5], [-.98, .6, '#a45cff', 1.4], [-.62, .36, '#8a7a60', 0], [.1, .5, '#8a7a60', 0], [1.5, .46, '#4aa0ff', 1.4]]) { const z = .72, y = 2.28; k.rod([x, y, z], [x, y - l, z], .009, IRON, L.metal); if (e) k.cyl(x, y - l - .2, z, .055, .075, .14, col, L.soft, 7, { e, shade: 0 }).cyl(x, y - l - .06, z, .03, .03, .07, IRON, L.metal, 6); else k.rod([x - .05, y - l - .28, z], [x + .02, y - l, z], .022, BONE, L.soft).rod([x + .06, y - l - .24, z], [x, y - l, z], .02, BONE, L.soft); }
+  // the only light: a red lantern at the end of the pole
+  { const x = LX, y = 1.42, z = 1.05; k.rod([x, 2.33, .85], [x, 2.30, z], .02, IRON, L.metal).rod([x, 2.30, z], [x, y + .5, z], .012, IRON, L.metal).cyl(x, y + .38, z, .19, .05, .14, IRON, L.metal, 6).cyl(x, y + .05, z, .13, .13, .34, '#ff2a14', L.soft, 6, { e: 2.5, shade: 0 }).cyl(x, y - .03, z, .18, .18, .08, IRON, L.metal, 6); for (let i = 0; i < 6; i++) { const a = i * 1.047 + .5; k.rod([x + C(a) * .145, y + .04, z + S(a) * .145], [x + C(a) * .145, y + .4, z + S(a) * .145], .012, IRON, L.metal); } }
+  k.at(-2.75, 0, -.2, .5).box(0, 0, 0, .78, .56, .62, WOOD, L.plank, { turn: 1 }).box(0, .56, 0, .82, .05, .66, IRON, L.metal).end(); cloth((u, v) => [-3.2 + u * .9, .66 - (v < .2 ? 0 : v * .5), -.05 + v * .34], 5, 3, CLOTH);
+  k.end(); const lamp = out(LX, 1.65, 1.1); ctx.lamps.push({ ...lamp, size: 1.7, c: '#ff2c14', k: 2.4, hex: '#ff3a1c' }); return { lamp, stand: out(-1.0, 0, 1.4), front: out(-.75, 0, 2.7) }; // the red point light comes with the lamp; Nix stands at .stand, the player talks to him from .front
+}

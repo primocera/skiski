@@ -1,0 +1,55 @@
+// Chapter 2: the numbers of the northern foes, what arrows leave behind on anyone, and the ice that runs along the ground.
+import * as THREE from 'three';
+export const FOES2 = {
+  // shape 'ice': both fists down, and spikes run away from them in a straight line. `near`: a swing for whoever stands under it
+  rimehorn: { name: 'Rimehorn', hp: 290, speed: 2.3, dmg: 26, see: 10, reach: 6, r: .95, h: 3.7, poise: 95, tell: 1.15, act: .2, rec: 1.35, shape: 'ice', range: 8, width: 2.1, heavy: true, near: { dist: 2.7, chance: .5, shape: 'cone', range: 3.2, arc: 130, dmg: 20, tell: .8 }, drop: ['root', 'herb', 'mushroom'], embers: 22 },
+};
+
+// ---- what arrows leave behind. t.status.add('burn' | 'slow' | 'frost' | 'thorn', { dmg, time }); arrows.js reads burn, slow, freeze and thorn (seconds left) and frost (hits so far, 0 to 2)
+const STEP = { burn: .5, thorn: .6 };
+export function makeStatus(G, t, boss = false) {
+  const s = { burn: 0, slow: 0, freeze: 0, thorn: 0, frost: 0, gen: 0, hit: { burn: 0, thorn: 0 }, tick: { burn: 0, thorn: 0 }, jump: 0,
+    get on() { return s.burn > 0 || s.slow > 0 || s.freeze > 0 || s.thorn > 0; },
+    get k() { return s.freeze > 0 ? 0 : s.slow > 0 ? boss ? .72 : .55 : 1; }, // how fast it still walks and rests; blows it has announced keep their time
+    add(kind, o = {}) {
+      if (t.st === 'die' || t.inv) return false;
+      if (kind === 'burn') { s.burn = o.time || 4; s.hit.burn = (o.dmg || 20) * STEP.burn / s.burn; s.tick.burn = STEP.burn; }
+      else if (kind === 'slow') s.slow = Math.max(s.slow, o.time || 3);
+      else if (kind === 'frost') { if (s.freeze > 0) return true; s.slow = Math.max(s.slow, o.time || 3.5); if (boss) return true; if (++s.frost >= 3) { s.frost = 0; s.freeze = o.freeze || 2.2; t.frozen?.(); } }
+      else if (kind === 'thorn') { s.thorn = o.time || 3.6; s.hit.thorn = (o.dmg || 14) * STEP.thorn / s.thorn; s.tick.thorn = STEP.thorn; s.gen = o.gen || 0; s.jump = .45; s.o = o; }
+      else return false; return true;
+    },
+    clear() { s.burn = s.slow = s.freeze = s.thorn = s.frost = 0; },
+    update(dt) {
+      if (t.st === 'die' || t.st === 'rest') return s.clear();
+      for (const k of ['burn', 'thorn']) if (s[k] > 0) { s[k] = Math.max(0, s[k] - dt); if ((s.tick[k] -= dt) <= 1e-4) { s.tick[k] += STEP[k]; t.hurt(s.hit[k], 0, 0, { dot: k, poise: .001, knock: 0 }); if (t.st === 'die') return s.clear(); } }
+      // thorns reach for whoever stands close, twice at most
+      if (s.thorn > 0 && s.jump > 0 && (s.jump -= dt) <= 0 && s.gen < 2) for (const n of G.targets()) if (n !== t && n.status && !(n.status.thorn > 0) && Math.hypot(n.p.x - t.p.x, n.p.z - t.p.z) < 3.4 + n.r) n.status.add('thorn', { ...s.o, gen: s.gen + 1 });
+      s.slow = Math.max(0, s.slow - dt); if (!s.slow) s.frost = 0; s.freeze = Math.max(0, s.freeze - dt);
+    } };
+  return s;
+}
+
+// ---- ice: every spike in one draw call. `run` sends a line of it over the ground, `burst` puts a ring of it up
+const MAX = 96, Q = new THREE.Quaternion(), E = new THREE.Euler(), M = new THREE.Matrix4(), P = new THREE.Vector3(), Z = new THREE.Vector3(), rnd = (a, b) => a + Math.random() * (b - a);
+export function makeIce(G) {
+  const geo = new THREE.ConeGeometry(.3, 1, 5, 1).translate(0, .5, 0).toNonIndexed(); geo.computeVertexNormals(); const y = geo.attributes.position, c = new Float32Array(y.count * 3); for (let i = 0; i < y.count; i++) { const k = y.getY(i); c.set([.26 + k * .5, .5 + k * .42, .86 + k * .14], i * 3); } geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: '#6fb4e8', emissiveIntensity: .6 }), MAX); mesh.name = 'ice'; mesh.frustumCulled = false; mesh.count = 1; mesh.setMatrixAt(0, M.makeScale(0, 0, 0)); G.scene.add(mesh); let warm = 3;
+  const list = [], runs = [];
+  const spike = (x, z, h, life = .8, lean = .3, dx = 0, dz = 1) => { if (list.length >= MAX) list.shift(); list.push({ x, z, y: G.world.heightAt(x, z), h, w: h * rnd(.8, 1.15), t: 0, life, rx: dz * lean + rnd(-.18, .18), rz: -dx * lean + rnd(-.18, .18), ry: rnd(0, 6) }); };
+  return { mesh, list, runs, spike,
+    // o: x, z, dx, dz, len, width, speed, dmg, src, red
+    run(o) { runs.push({ speed: 14, s: .5, last: 0, y: G.world.heightAt(o.x, o.z), hit: false, ...o }); },
+    burst(x, z, r, n = 14) { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + rnd(-.15, .15), q = r * rnd(.55, .95); spike(x + Math.sin(a) * q, z + Math.cos(a) * q, rnd(.7, 1.4), rnd(.6, .9), .45, Math.sin(a), Math.cos(a)); } },
+    clear() { runs.length = 0; for (const s of list) s.t = Math.max(s.t, s.life - .2); },
+    update(dt) {
+      const h = G.H;
+      for (let i = runs.length; i--;) { const r = runs[i], s0 = r.s; r.s = Math.min(r.len, r.s + r.speed * dt); let stop = r.s >= r.len;
+        while (r.last < r.s) { r.last += .5; const x = r.x + r.dx * r.last, z = r.z + r.dz * r.last, g = G.world.heightAt(x, z); P.set(x, g, z); G.world.collide(P, .3); if (Math.abs(g - r.y) > 1.1 || Math.hypot(P.x - x, P.z - z) > .35) { stop = true; break; } r.y = g; // a wall or an edge ends it
+          for (let k = 0; k < 2; k++) { const q = (k ? 1 : -1) * rnd(.1, .42) * r.width; spike(x - r.dz * q, z + r.dx * q, rnd(.7, 1.25) + r.last * .05, rnd(.6, .85), .35, r.dx, r.dz); } if (Math.random() < .4) G.fx.dust({ x, y: g, z }); }
+        const ox = h.p.x - r.x, oz = h.p.z - r.z, a = ox * r.dx + oz * r.dz, b = Math.abs(ox * -r.dz + oz * r.dx); if (!r.hit && a > s0 - .9 && a < r.s + .3 && b < r.width / 2 + h.r * .5) { const v = G.strike(r.dmg, r.src, null, !!r.red); r.hit = true; if (v === 'perfect') stop = true; }
+        if (stop) runs.splice(i, 1); }
+      let n = 0; for (let i = list.length; i--;) { const s = list[i]; s.t += dt; if (s.t >= s.life) { list.splice(i, 1); continue; } const u = Math.min(1, s.t / .09), d = Math.min(1, (s.life - s.t) / .22), k = u * (1.15 - .15 * Math.min(1, s.t / .2)) * d; M.compose(P.set(s.x, s.y - .08, s.z), Q.setFromEuler(E.set(s.rx, s.ry, s.rz, 'ZXY')), Z.set(s.w * (.5 + .5 * d), s.h * k, s.w * (.5 + .5 * d))); mesh.setMatrixAt(n++, M); }
+      if (warm > 0 && !n) { warm--; mesh.count = 1; mesh.visible = true; return; } mesh.count = n; mesh.visible = n > 0; if (n) mesh.instanceMatrix.needsUpdate = true;
+    } };
+}
