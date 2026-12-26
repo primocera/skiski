@@ -1,13 +1,16 @@
-// The people of Locke Town. They stand where the land says (spots.people), look a little towards her when she comes near, and talk. No goods and no quests yet.
+// The people of Locke Town. Each has a place (spots.people), stands there a while, walks through the town and comes back; when she comes near they stop, look at her and talk. No goods and no quests yet.
 // createTown({ sprites, ui, H, G, TALK, mount }): enter(id, world) on every change of land, spots(add) for the use button, update() once a frame
 import { createTock } from './tock.js';
 export const FOLK = { vane: ['Doctor Vane', .66], harl: ['Harl One-Arm', .70], pim: ['Pim Cages', .68], wick: ['Old Wick', .68], tock: ['Tock', .58], nemo: ['The Masked One', 1, 'maskman'] }; // name, size, drawing
 export function createTown({ sprites, ui, H, G, TALK, mount }) {
-  let here = [], who = null; const tock = createTock({ sprites, H, G, talk: (a, done) => talk({ s: { who: 'tock' }, a }, done) });
+  let here = [], who = null, land = null, last = 0; const PACE = { vane: 1.5, harl: 1.4, pim: 1.7, wick: 1.05, nemo: 1.3 }, anim = (p, n) => { if (p.an !== n) { p.an = n; p.a.setAnim(n, { loop: true }); } }; const tock = createTock({ sprites, H, G, talk: (a, done) => talk({ s: { who: 'tock' }, a }, done) });
   function enter(id, world) { for (const p of here) p.a.remove(); here = []; who = null; tock.leave(); if (id !== 'locke') return; const l = world.spots.people; tock.enter(world);
-    for (const s of l) { const a = sprites.make(FOLK[s.who][2] || 'lockefolk'); a.scale = FOLK[s.who][1]; a.glow = .3; a.group.position.set(s.x, world.heightAt(s.x, s.z), s.z); a.setAnim(s.who, { loop: true, speed: .9 + here.length * .05 }); a.face(s.face.x, s.face.z); here.push({ s, a }); } }
-  const talk = (p, then) => { mount(false); G.paused = true; who = p; p.a.setAnim(p.s.who + 'T', { loop: true }); ui.talk(p.s.who, FOLK[p.s.who][0], TALK[p.s.who], () => { G.paused = false; if (who === p) who = null; p.a.setAnim(p.s.who, { loop: true }); then?.(); }); };
+    for (const s of l) { const a = sprites.make(FOLK[s.who][2] || 'lockefolk'), p = { s, a, x: s.x, z: s.z, way: [], out: false, wait: 2 + here.length * 2.5 + Math.random() * 3, an: s.who, dx: s.face.x, dz: s.face.z }; a.scale = FOLK[s.who][1]; a.glow = .3; a.group.position.set(s.x, world.heightAt(s.x, s.z), s.z); a.setAnim(s.who, { loop: true, speed: .9 + here.length * .05 }); a.face(s.face.x, s.face.z); here.push(p); } land = world; last = G.T; }
+  const talk = (p, then) => { mount(false); G.paused = true; who = p; p.an = p.s.who + 'T'; p.a.setAnim(p.an, { loop: true }); ui.talk(p.s.who, FOLK[p.s.who][0], TALK[p.s.who], () => { G.paused = false; if (who === p) who = null; p.an = p.s.who; p.a.setAnim(p.an, { loop: true }); if (p.wait !== undefined) p.wait = Math.max(p.wait, 2); then?.(); }); };
   return { enter, tock, get people() { return here; },
-    spots(add) { for (const p of here) if (!p.a.waiting) add(p.s, 2.4, 'Talk', () => talk(p), .5); tock.spots(add); },
-    update() { for (const { s, a } of here) { const x = H.p.x - s.x, z = H.p.z - s.z, l = Math.hypot(x, z) || 1, k = l < 9 ? .8 : 0; a.face(s.face.x + x / l * k, s.face.z + z / l * k); } tock.update(); } };
+    spots(add) { for (const p of here) if (!p.a.waiting) add(p, 2.4, 'Talk', () => talk(p), .5); tock.spots(add); },
+    update() { const dt = Math.min(.05, Math.max(0, G.T - last)); last = G.T; for (const p of here) { const { s, a } = p, x = H.p.x - p.x, z = H.p.z - p.z, l = Math.hypot(x, z) || 1; if (p === who || a.waiting) continue;
+        if (l < 3) { anim(p, s.who); if (p.way.length || p.out) a.face(x / l, z / l); else a.face(s.face.x + x / l * .8, s.face.z + z / l * .8); continue; } // she is here: he stands and looks
+        if (!p.way.length) { anim(p, s.who); const k = l < 9 && !p.out ? .8 : 0; a.face((p.out ? p.dx : s.face.x) + x / l * k, (p.out ? p.dz : s.face.z) + z / l * k); if ((p.wait -= dt) < 0) { p.wait = 4 + Math.random() * 7; const home = p.out && Math.random() < .45, way = tock.route(p.x, p.z, home ? s : null); if (way.length) { p.way = way; p.out = !home; } } continue; }
+        anim(p, s.who + 'W'); let d = PACE[s.who] * dt; while (d > 0 && p.way.length) { const [u, v] = p.way[0], m = Math.hypot(u - p.x, v - p.z); if (m > .02) { p.dx = (u - p.x) / m; p.dz = (v - p.z) / m; } if (m <= d) { p.x = u; p.z = v; p.way.shift(); d -= m; } else { p.x += p.dx * d; p.z += p.dz * d; d = 0; } } a.face(p.dx, p.dz); a.group.position.set(p.x, land.heightAt(p.x, p.z), p.z); } tock.update(); } };
 }

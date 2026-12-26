@@ -44,5 +44,6 @@ export const maskman = { ...masked, anims: {
     idle: { n: 1, fps: 1, loop: 1, dirs: [0, 1, 1, 1, 1], fn: () => ({}) }, // every sheet needs one: an actor begins with it
     // he breathes and the mask lets a little green out; a finger taps the lid of the chest, it opens a crack and shuts again
     nemo: { n: 10, fps: 3.6, loop: 1, dirs: [0, 1, 1, 1, 1], fn: t => { const b = S(t * TAU), v = ease(.44, .56, t) * (1 - ease(.8, .92, t)); return { t, hip: [0, 22.2 + b * .4, -1], lean: .30 + b * .012, head: [S(t * TAU + 2) * .15, -.24 + b * .02 + v * .16, b * .03 - v * .05], lid: v * .3, hr: [-8.4 + v * 4, 1 + v * 2.4, 9 + v * 1.4], blink: t > .2 && t < .27 ? 1 : 0, puff: (t * 2) % 1 }; } },
+    nemoW: { ...masked.anims.run, fps: 7 },
     // the lid stands open, the light goes up over the mask, and he holds something up against it
     nemoT: { n: 8, fps: 6, loop: 1, dirs: [0, 1, 1, 1, 1], fn: t => { const b = S(t * TAU); return { t, hip: [0, 22.6 + abs(b) * .3, -1], lean: .22, roll: -.03, head: [-.12 + b * .06, -.14 + b * .03, -.06 + b * .05], hr: [-15 - b * .3, 11.4 + b * .8, 10], hl: [8.6, 1 + b * .3, 10], lid: 1, vial: 1, blink: t > .8 && t < .92 ? 1 : 0, puff: (t + .3) % 1 }; } } } };

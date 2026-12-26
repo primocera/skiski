@@ -12,6 +12,8 @@ function coat(R, F, prof, m, { a0 = 0, a1 = TAU, n = 44, fold = .07, folds = 8, 
   const Q = curve(prof.map(p => [p[0], p[1], p[2], p[3] || 0]), 4), N = Q.length - 1, rows = Q.map(([y, rx, rz, z], j) => { const v = j / N; return Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n, k = 1 + fold * v * (S(a * folds + seed) + .5 * S(a * folds * 1.7 + seed * 3)); return at(F, S(a) * rx * k + sway * v * v, y + rag * v ** 4 * hash(i, seed) * 1.0, z + C(a) * rz * k); }); }); R.sheet(rows, m, o, hem); if (a1 - a0 < TAU - .01) for (const i of [0, n]) R.chain(rows.map(r => r[i]), [.9], m, 1, .5); return rows;
 }
 const limb = (R, pts, rs, m, o = {}) => loft(R, pts, rs, m, { hint: [1, 0, 0], ...o });
+// one leg of somebody who walks: hip, knee, foot as they stand, or the same leg in the middle of a step
+const pace = (p, s, h, K, A, l1, l2) => { const g = s < 0 ? p.wr : p.wl; if (!g) return [h, K, A]; const k = ik(h, [A[0], A[1] + g[0], g[1]], l1, l2, [s * .15, .1, 1]); return [h, k.mid, k.end]; };
 function leg(R, s, H, K, A, r, mat, boot, { toe = .25, cuff = 1 } = {}) {
   limb(R, [H, V.mix(H, K, .5), K, V.mix(K, A, .5), A], [r * 1.25, r * 1.15, r * .92, r * .9, r * .66], mat, { pat: (q, a) => S(q * .9 + C(a) * 2) > .93 ? -1 : 0 });
   const y = r * .62, F = [A[0], y, A[2]]; limb(R, [V.mix(K, A, .4), V.mix(K, A, .8), [A[0], y + r * .6, A[2]]], [r * 1.02, r * .84, r * .86], boot, { bias: .4 }); if (cuff) R.chain(Array.from({ length: 11 }, (_, i) => { const a = i / 10 * TAU, c = V.mix(K, A, .42); return V.add(c, [S(a) * r * 1.02, 0, C(a) * r * 1.02]); }), [r * .24], boot, 1);
@@ -48,9 +50,9 @@ const ring = (R, F, r, w, m, o = 0, bias = .4) => R.chain(Array.from({ length: 2
 const cage = (R, M, o, k, sd) => { const F = frame(o, .2 * sd), q = (x, y, z) => at(F, x * k, y * k, z * k); rat(R, M, sub(F, [0, 1.6 * k, -1 * k], sd > 0 ? -.7 : .8), k * .78, { tail: 0, sd }); R.box(F, [0, 0, 0], [10 * k, 1.2 * k, 9 * k], M.wood); for (let i = 0; i < 16; i++) { const e = fl(i / 4), t = (i % 4) / 4 * 2 - 1, [x, z] = [[t, 1], [1, -t], [-t, -1], [-1, t]][e]; R.chain([q(x * 9.4, 1, z * 8.4), q(x * 9.4, 13, z * 8.4), q(x * 5, 18, z * 4.6)], [i % 4 ? .5 : .9], M.iron, 1); } for (const y of [1.6, 12.6]) R.chain([[-1, 1], [1, 1], [1, -1], [-1, -1], [-1, 1]].map(([x, z]) => q(x * 9.4, y, z * 8.4)), [1], M.iron, 0, .3); R.ell(F, [0, 18.4 * k, 0], [5.4 * k, 1.4 * k, 5 * k], M.brass); return q(0, 20, 0); };
 const jaws = (R, M, F, r, opn = 1) => { const q = (x, y, z) => at(F, x, y, z); for (const s of [-1, 1]) { const P = []; for (let i = 0; i <= 12; i++) { const a = (i / 12 - .5) * PI; P.push(q(S(a) * r, s * C(a) * r * opn, 0)); } R.chain(P, [r * .13], M.iron, 0); for (let i = 1; i < 12; i += 2) { const v = V.mix(P[i], q(0, 0, 0), .32); spike(R, P[i], v, r * .15, M.iron, { n: 4, o: 1, bias: .6 }); } } R.ell(F, [0, 0, 0], [r * .3, r * .3, 1.4], M.brass, 0); R.chain([q(-r * 1.2, 0, 0), q(r * 1.2, 0, 0)], [r * .1], M.brass, 0); };
 const GLASS = ramp('#0c1a1c', '#4a7470', '#c8f4e4');
-const vane = (R, M) => {
+const vane = (R, M, p = {}) => {
   const B = frame([0, 52, 0], 0, .10), Q = (x, y, z) => at(B, x, y, z);
-  for (const s of [-1, 1]) leg(R, s, [s * 6, 50, 0], [s * 7, 28, 3], [s * 8, 7, s * 2], 5.4, M.cape, M.leather);
+  for (const s of [-1, 1]) leg(R, s, ...pace(p, s, [s * 6, 50, 0], [s * 7, 28, 3], [s * 8, 7, s * 2], 22, 22), 5.4, M.cape, M.leather);
   // the rack: two posts, shelves, bottles above the shoulders
   { const K = sub(B, [0, 0, 0], 0, -.10); for (const s of [-1, 1]) R.chain([at(K, s * 19, -4, -15), at(K, s * 21, 62, -17)], [1.8], M.wood); for (const y of [6, 36, 60]) R.box(K, [0, y, -17], [24, 1.6, 6], M.wood, 0); [[-19, 37, 1.5, 'green', 1.3], [-9, 37, 1.1, 'liqA', 1], [18, 37, 1.45, 'liqB', 1.1], [8, 37, 1.1, 'glass', 1.4], [-20, 61, 1.15, 'liqB', 1], [21, 61, 1.3, 'green', 1.1], [-8, 61, 1.2, 'liqA', 1.2]].forEach(([x, y, k, m, h]) => bottle(R, M, sub(K, [x, y, -16]), k, M[m], { h })); R.chain([at(K, -23, 60, -11), at(K, 0, 59, -10), at(K, 23, 60, -11)], [.7], M.bone, 0); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const o = at(K, s * (25 + i * .4), 56 - i * 14, -14); tufts(R, M.cape, [[o, V.add(o, [s * 2, -5, 1]), V.add(o, [s, -11, 1]), 2.2]], 1); } }
   coat(R, B, [[37, 13, 9], [22, 14, 10], [2, 12.4, 10.4], [-18, 18, 15], [-43, 25, 20]], M.coat, { a0: .16, a1: TAU - .10, rag: 7, fold: .09 }); R.ell(B, [0, 18, 0], [12, 20, 9], M.cape, -1);
@@ -67,9 +69,9 @@ const vane = (R, M) => {
   for (const s of [-1, 1]) { const E = sub(H, [s * 5.2, 3, 8.8], s * .42); R.ell(E, [0, 0, 0], [3.9, 3.9, 1.8], M.brass, 0, null, .8); R.ell(E, [0, 0, 1], [2.7, 2.7, 1.3], M.green, 1, (x, y) => x < -.2 && y > .2 ? [0, 2] : 0, 1.6); }
   const T = sub(H, [0, 11, -1.6], 0, -.26, .05); hatBrim(R, T, [[6, 1.6], [14, .6], [21, -1.4]], M.cape); limb(R, [at(T, 0, 0, 0), at(T, 0, 6, 0), at(T, .6, 12, -1)], [9, 8.4, 7.8], M.cape); belt(R, T, 2.4, 9, 9, 1.4, M.brass);
 };
-const harl = (R, M) => {
+const harl = (R, M, p = {}) => {
   const B = frame([0, 45, 0], 0, .12), Q = (x, y, z) => at(B, x, y, z);
-  for (const s of [-1, 1]) leg(R, s, [s * 9, 44, -1], [s * 13, 25, 4], [s * 14, 8, s * -2], 7.6, M.cloth, M.leather);
+  for (const s of [-1, 1]) leg(R, s, ...pace(p, s, [s * 9, 44, -1], [s * 13, 25, 4], [s * 14, 8, s * -2], 20, 18), 7.6, M.cloth, M.leather);
   loft(R, [Q(0, -4, 0), Q(0, 8, 1), Q(0, 24, 0), Q(0, 36, -1), Q(0, 42, -2)], [[17, 14], [19, 15.5], [22, 15], [21, 13], [11, 9]], M.cloth, { N: 40, pat: (s, a) => abs(abs(a) - PI) < .05 ? -1 : 0 });
   for (const s of [-1, 1]) R.ell(sub(B, [s * 10, 30, 11], s * .3), [0, 0, 0], [10, 7.6, 4.6], M.cloth, 0, null, .3);
   coat(R, B, [[30, 13, 15.5, 1.6], [10, 16, 17.4, 1], [-4, 18, 17, 1], [-32, 21, 19, 2]], M.apron, { a0: -.92, a1: .92, n: 24, fold: .04, rag: 3 }); strap(R, M.leather, B, [[-13, 29, 12], [-14, 39, 4], [-10, 42, -4]], 2); strap(R, M.leather, B, [[13, 29, 12], [14, 39, 4], [10, 42, -4]], 2); belt(R, B, -1, 19, 17.6, 2.4, M.leather, 1); R.box(B, [0, -1, 20], [4.4, 3.8, 1], M.brass);
@@ -80,12 +82,12 @@ const harl = (R, M) => {
   const a = Q(-21, 33, -1), e = [-40, 62, 4], h = [-37, 84, 17], d = V.norm([-.36, .84, -.34]); R.ell(frame(V.add(a, [-2, 0, 0])), [0, 0, 0], [10, 10.4, 10], M.skin); loft(R, [a, V.mix(a, e, .5), e], [9, 9.4, 7], M.skin, { hint: [0, 0, 1] }); loft(R, [e, V.mix(e, h, .36), V.mix(e, h, .7), h], [7, 8.8, 6.6, 5], M.skin, { hint: [0, 0, 1] }); for (const t of [.60, .74, .88]) R.ell(along(V.mix(e, h, t), h), [0, 0, 0], [7.6 - t * 2, 1.6, 7.6 - t * 2], M.leather, 0);
   const P = k => V.add(h, V.mul(d, k)); R.chain([P(-24), P(44)], [2.1, 2.3], M.wood); grip(R, h, 5.6, d, M.skin); { const F = along(P(44), P(50), [1, 0, .2]); block(R, F, [0, 0, 0], [8.4, 8.6, 17], M.iron, { cor: .2, seed: 3 }); for (const z of [-11, 11]) block(R, F, [0, 0, z], [9.4, 9.6, 2], M.brass, { cor: .2, seed: 3 }); }
   // anvil with a hot bar
-  { const A = frame([36, 0, 20], -.35); block(R, A, [0, 6, 0], [9, 6, 8], M.wood, { cor: .1 }); block(R, A, [0, 15, 0], [5, 4.4, 5], M.iron, { cor: .2 }); block(R, A, [0, 22, 0], [12, 3.8, 6.6], M.iron, { cor: .2 }); spike(R, at(A, 9, 22.6, 0), at(A, 23, 24.4, 0), 4.4, M.iron, { n: 6 }); R.box(A, [-1, 27.6, 1], [9, 1.6, 2.4], M.amber, 0); }
+  if (!p.walk) { const A = frame([36, 0, 20], -.35); block(R, A, [0, 6, 0], [9, 6, 8], M.wood, { cor: .1 }); block(R, A, [0, 15, 0], [5, 4.4, 5], M.iron, { cor: .2 }); block(R, A, [0, 22, 0], [12, 3.8, 6.6], M.iron, { cor: .2 }); spike(R, at(A, 9, 22.6, 0), at(A, 23, 24.4, 0), 4.4, M.iron, { n: 6 }); R.box(A, [-1, 27.6, 1], [9, 1.6, 2.4], M.amber, 0); }
   const H = sub(B, [0, 49, 6], 0, .02), q = face(R, M, H, 1.12, { nose: 1.1, wide: 1.12, mouth: 0, mood: .5 }); for (let i = 0; i < 21; i++) { const u = (i / 20 - .5) * 2, l = 21 * (1 - abs(u) * .62), o = q(u * 7.6, -3.4 + abs(u) * 3.6, 7 - abs(u) * 5.4); R.chain([o, V.add(o, [u * 3, -l * .55, 3.4]), V.add(o, [u * 1.4, -l, 3])], [2.7, 2.3, .6], M.hair, i % 3 - 1, .6); } for (const s of [-1, 1]) { R.chain([q(s * .8, -4.6, 10.6), q(s * 4, -5.6, 9.8), q(s * 8, -9, 8)], [1.6, 1.7, .5], M.hair, 1, 1.8); const o = q(s * 3.6, -18, 10.5); R.ell(frame(o), [0, 0, 0], [2.4, 1.7, 2.4], M.brass, 1, null, 2); } goggles(R, M, q, 1.12, 8.4, 6.6, M.dark, 3.2);
 };
-const pim = (R, M) => {
+const pim = (R, M, p = {}) => {
   const B = frame([0, 54, 0], 0, .26), Q = (x, y, z) => at(B, x, y, z);
-  for (const s of [-1, 1]) leg(R, s, [s * 6, 54, 0], [s * 9, 30, 6], [s * 9, 7, s * 3], 5, M.shirt, M.leather);
+  for (const s of [-1, 1]) leg(R, s, ...pace(p, s, [s * 6, 54, 0], [s * 9, 30, 6], [s * 9, 7, s * 3], 25, 24), 5, M.shirt, M.leather);
   loft(R, [Q(0, -3, 0), Q(0, 18, 0), Q(0, 34, -1), Q(0, 40, -1)], [[9, 7], [10, 8], [12, 8], [6, 6]], M.shirt, { N: 30 }); coat(R, B, [[38, 12, 9], [20, 13.4, 10], [0, 13, 10.6], [-22, 19, 17, -2], [-38, 23, 21, -5]], M.coat, { a0: .5, a1: TAU - .5, rag: 12, fold: .1 }); belt(R, B, 0, 13.4, 11, 1.7, M.leather);
   jaws(R, M, sub(B, [-11, -11, 12], -.5), 7, .9); jaws(R, M, sub(B, [12, -12, 11], .6), 6.4, .4); for (let i = 0; i < 5; i++) { const o = Q(-4 + i * 2.4, 0, 11.6); R.chain(curve([o, V.add(o, [S(i) * 2, -7, 2]), V.add(o, [S(i * 2) * 3, -13 - i % 3 * 3, 1])], 2), [1, .9, .8, .7, .5], M.pink, i % 2, 1.4); }
   // the yoke
@@ -97,9 +99,9 @@ const pim = (R, M) => {
   const T = sub(H, [0, 8.4, -1.4], 0, -.10, -.08); hatBrim(R, T, [[6, 1.4], [13, .6], [20, -3]], M.coat); R.chain(curve([at(T, 0, 0, 0), at(T, .4, 5, -.6), at(T, 2, 10, -1.6)], 2), [9, 8.8, 8.6, 8.8, 8.6, 8, 7], M.coat); R.ell(T, [2.4, 13.4, -2], [7.4, 2.6, 7], M.coat, -1); belt(R, T, 3, 9.2, 9, 1.4, M.red);
   rat(R, M, sub(B, [17, 38, 0], .35, -.2), 1.25, { sd: 4, up: .5 });
 };
-const wick = (R, M) => {
+const wick = (R, M, p = {}) => {
   const B = frame([0, 34, -2], 0, .62), Q = (x, y, z) => at(B, x, y, z);
-  for (const s of [-1, 1]) leg(R, s, [s * 6, 26, 0], [s * 7, 16, 4], [s * 7, 6, 2], 4.6, M.dress, M.leather);
+  for (const s of [-1, 1]) leg(R, s, ...pace(p, s, [s * 6, 26, 0], [s * 7, 16, 4], [s * 7, 6, 2], 11, 10.6), 4.6, M.dress, M.leather);
   coat(R, frame([0, 34, 0]), [[4, 12, 10, -1], [-10, 17, 14, 1], [-28, 23, 18, 1]], M.dress, { rag: 6, fold: .09, folds: 9 }); coat(R, frame([0, 34, 0]), [[4, 9, 11, 0], [-10, 11, 15.6, 1], [-21, 12, 18.4, 2]], M.sack, { a0: -.7, a1: .7, n: 18, rag: 3 });
   loft(R, [Q(0, -4, 0), Q(0, 10, 0), Q(0, 24, -1), Q(0, 30, -1)], [[12, 10], [13, 10.4], [12, 9], [7, 7]], M.dress, { N: 30 });
   // the pack: one great bundle, roped, everything sticks out of it
@@ -146,10 +148,12 @@ const DRAW = { vane, harl, pim, wick, tock }, OWN = {
 const mats = { ...COM }, NAMES = {}; for (const k in OWN) { NAMES[k] = {}; for (const m in OWN[k]) { mats[k + m] = OWN[k][m]; NAMES[k][m] = k + m; } }
 // they breathe, sway a little and nod: everything above the knees is bent on its way to the picture, the feet stay. up: breath, tw: turn of the shoulders, sway: to the side, bow: head forward, hand: the free hand (left) lifts
 const soft = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-const bend = (R, p, head) => { R.pt = v => { const k = soft(18, 60, v[1]), a = p.tw * k, c = C(a), s = S(a), n = soft(head - 12, head + 14, v[1]), h = p.hand * soft(12, 24, v[0]) * soft(32, 44, v[1]) * (1 - soft(head - 8, head + 8, v[1])); return Raster.prototype.pt.call(R, [v[0] * c + v[2] * s + p.sway * k, v[1] + p.up * k + h - p.bow * n * .35, v[2] * c - v[0] * s + p.bow * n + h * .4 + (p.run ? Math.max(0, v[1] - 26) * .30 : 0)]); }; };
+const bend = (R, p, head) => { R.pt = v => { const k = soft(18, 60, v[1]), a = p.tw * k, c = C(a), s = S(a), n = soft(head - 12, head + 14, v[1]), h = p.hand * soft(12, 24, v[0]) * soft(32, 44, v[1]) * (1 - soft(head - 8, head + 8, v[1])); return Raster.prototype.pt.call(R, [v[0] * c + v[2] * s + p.sway * k, v[1] + p.up * k + h - p.bow * n * .35, v[2] * c - v[0] * s + p.bow * n + h * .4 + (p.run ? Math.max(0, v[1] - 26) * .30 : p.walk ? Math.max(0, v[1] - 26) * .07 : 0)]); }; };
 const HEAD = { vane: 98, harl: 92, pim: 104, wick: 66, tock: 72 }, wave = (t, o = 0) => S((t + o) * TAU), still = { up: 0, tw: 0, sway: 0, bow: 0, hand: 0 };
 const idle = (n = 4) => ({ n, fps: 2.6, loop: true, dirs: [0, 1, 1, 1, 1], fn: t => ({ up: 1.1 * wave(t), tw: .025 * wave(t, .25), sway: .6 * wave(t, .25), bow: .5 * wave(t, .1), hand: 0 }) }), talk = k => ({ n: 4, fps: 5, loop: true, dirs: [0, 1, 1, 1, 1], fn: t => ({ up: .8 * wave(t), tw: .07 * wave(t, .25), sway: 1.2 * wave(t, .25), bow: 2.4 + 2.2 * wave(t, .5), hand: k * (1 + wave(t)) }) });
 const HAND = { vane: 3.4, harl: 0, pim: 3, wick: 3, tock: 2.4 }, anims = { idle: { ...idle(1), fps: 1 } }; for (const k in DRAW) if (k !== 'tock') { anims[k] = idle(); anims[k + 'T'] = talk(HAND[k]); }
+// walking: a calm step, the small one trips along faster
+const GAIT = { vane: [13, 5], harl: [12, 4], pim: [15, 6], wick: [6, 3] }; for (const k in GAIT) { const [l, h] = GAIT[k], st = q => { q = (q % 1 + 1) % 1; return q < .5 ? [0, l * (1 - q * 4)] : [S((q - .5) * TAU) * h, l * (-1 + (q - .5) * 4)]; }; anims[k + 'W'] = { n: 6, fps: k === 'wick' ? 9 : 7, loop: true, fn: t => ({ walk: 1, wr: st(t), wl: st(t + .5), up: 1.8 * abs(C(t * TAU)), tw: .07 * wave(t), sway: 1.2 * wave(t, .25), bow: 1, hand: 0 }) }; }
 export const lockefolk = { scale: .7, view: .42, line: 2.2, atlas: 2048, cell: [190, 176, 95, 146], base: still, mats, anims, dirs: [0, PI / 4, PI / 2, PI * .75, PI], draw(R, p, cl, id, t, a, d) { const k = DRAW[a] ? a : DRAW[a.slice(0, -1)] ? a.slice(0, -1) : p.who || 'vane', M = { ...id }; for (const m in NAMES[k]) M[m] = id[NAMES[k][m]]; if (k === 'pim') M.eye = id.green; bend(R, p, HEAD[k]); if (k === 'tock' && d) { const pt = R.pt; R.pt = v => pt([-v[0], v[1], v[2]]); R.dir = v => Raster.prototype.dir.call(R, [-v[0], v[1], v[2]]); } /* from the side he shows the great glove, so he is drawn the other way round */ DRAW[k](R, M, p); delete R.pt; delete R.dir; } };
 // Tock has a sheet of his own, because he runs (tockR, all directions): the knees come up high and he holds the glove out of the way
 const step = q => { q = (q % 1 + 1) % 1; return q < .5 ? [0, 15 * (1 - q * 4)] : [S((q - .5) * TAU) * 11, 15 * (-1 + (q - .5) * 4)]; };
