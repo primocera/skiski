@@ -13,6 +13,7 @@ export const WEAPONS = {
     { anim: 'atk3', fx: 'spear', wind: .18, act: .10, rec: .32, dmg: 30, reach: 4.2, arc: 40, push: 2.2, stop: .1, knock: 5, poise: 34 }] },
   bow: { name: 'Willow bow', steps: [
     { anim: 'bow', shot: true, wind: .24, act: .05, rec: .22, dmg: 12, reach: 13, arc: 0, push: 0, stop: .03, knock: 1.4, poise: 8 }] },
+  dagger: { name: 'Blood dagger', steps: ['atk1', 'atk2', 'atk3', 'atk4'].map((anim, i) => ({ anim, fx: 'spear', wind: .05, act: .06, rec: i < 3 ? .09 : .16, dmg: i < 3 ? 6 : 10, reach: 1.75, arc: 80, push: i < 3 ? .45 : .9, stop: .02, knock: i < 3 ? .4 : 1.6, poise: i < 3 ? 5 : 10 })) },
 };
 export const SKILLS = {
   wave: { name: 'Ember wave', cost: 35, dmg: 34, key: 'Q', beacon: 0 },

@@ -5,6 +5,8 @@ import { WEAPONS, SKILLS, PARRY, DODGE, FOES, ITEMS, DISHES, MUSH, BUFFS, CHESTS
 import { createTells } from './game/tells.js';
 import { createFoes } from './game/foes.js';
 import { createBoss } from './game/boss.js';
+import { createShop } from './game/shop.js';
+import { createArrows } from './game/arrows.js';
 import { createGuardian } from './game/guardians.js';
 import { PASS, BESIDE } from './lands.js';
 
@@ -19,6 +21,7 @@ export function createGame(X) {
   const hero = sprites.hero, inp = { mx: 0, mz: 0, keys: new Set(), stick: { x: 0, z: 0 }, atk: false, act: false, buf: null, aim: null };
   G.tells = createTells(scene, world); G.foes = createFoes(G); G.boss = createBoss(G); G.foes.list.forEach(G.foes.wrap);
   const spawn0 = G.foes.spawn; G.foes.spawn = (...a) => G.foes.wrap(spawn0(...a));
+  G.save = save; G.arrows = createArrows(G); G.shop = createShop(G);
   const { foes, tells } = G, warden = G.boss; let boss = warden; // whoever is fighting right now
   G.setBoss = b => { boss = G.boss = b || warden; }; const guards = G.guards = ['rootback', 'gravewarden'].map(k => createGuardian(G, k));
   G.guardDead = (b, D) => { const n = S.guards[b.id] = (S.guards[b.id] || 0) + 1; setTimeoutG(() => { ui.banner(D.title, D.rest); audio.sfx('treasure'); for (let i = 0; i < 8; i++) addPick('ember', b.p.x, b.p.z, { pop: 1, n: Math.ceil(D.embers / 8 * (n > 1 ? .5 : 1)) }); setTimeoutG(G.smile, 1.5); if (n === 1) { S.maxHp += 15; H.hp = S.maxHp; setTimeoutG(() => ui.toast(D.win, 'heart'), 3); } save(true); }, 2.2); };
@@ -49,7 +52,7 @@ export function createGame(X) {
   let parked = null; // foes and things on the ground wait elsewhere while he is up
   const behind = createBehind(scene, camera, lands); post.under(behind);
   function enter(id, how) { behind.stop(); if (id === 'hills' && land === 'fog' && world.awake) how = 'chase'; if (id === 'fog' || id === 'hills') lands.of(id).begin(how); camera.far = id === 'fog' ? 220 : 90; if (camera.fov !== 30) camera.fov = 30; camera.updateProjectionMatrix(); // change the land under the hero's feet
-    const old = land; if (id !== old) { foes.clearShots(); tells.clear(); }
+    const old = land; if (id !== old) { foes.clearShots(); tells.clear(); G.arrows.clear(); }
     if (id !== old) { lands.go(id); banks.foes[old] = foes.swap(banks.foes[id]); for (const p of picks) p.m.visible = false; banks.picks[old] = picks.splice(0); if (parked) { banks.foes[old] = parked.foes; banks.picks[old] = parked.picks; parked = null; } }
     east = id === 'east'; land = id; S.region = id === 'sea' ? 'wood' : id; if (id === 'fog') world.moor(!!S.f.rode, !!S.f.boat); spots = world.spots; opened = east ? S.east : land === 'deeps' ? S.deep : land === 'hills' ? S.hill : land === 'fog' ? S.fog : CH2[land] ? c2()?.chests || [] : S.chests; post.land(lands.U, !!land); areaId = ''; G.region = id; if (CH2[id]) sprites.north('rimehorn'); else sprites.south();
     for (const k in extras) for (const o of extras[k]) o.visible = k === id; if (banks.picks[id]) picks.push(...banks.picks[id]); else wild(); if (how) { parked = { foes: foes.swap([]), picks: picks.splice(0) }; for (const p of parked.picks) p.m.visible = false; } if (id === 'hills') tamAt(); world.setTime(S.time, true);
@@ -105,10 +108,10 @@ export function createGame(X) {
   function damage(dmg, src, guarded) {
     dmg = Math.round(dmg * (H.buffs.ward ? .65 : 1)); H.hp -= dmg; S.hp = H.hp; const x = H.p.x - src.p.x, z = H.p.z - src.p.z, l = Math.hypot(x, z) || 1; H.kx += x / l * (guarded ? 3 : 7); H.kz += z / l * (guarded ? 3 : 7);
     ui.hurt(guarded ? .3 : 1); if (!guarded) { hero.flash('#ff5a40'); audio.sfx('hurt'); G.stop(.06); G.shake(.45); nudge.set(x / l * .5, z / l * .5); fx.number(V.set(H.p.x, H.p.y + 2, H.p.z), dmg, false); }
-    if (H.hp <= 0) return fall(); if (!guarded) { H.inv = .7; if (H.mount) mount(false); cancelFish(); go('hurt'); setAnim('hurt'); }
+    if (H.hp <= 0 && !G.shop.onDeath()) return fall(); if (!guarded) { H.inv = .7; if (H.mount) mount(false); cancelFish(); go('hurt'); setAnim('hurt'); }
   }
   function fall() { H.hp = 0; go('dead'); setAnim('die'); audio.sfx('fall'); G.slow(.3, .7); H.pend = null; tells.clear(); setTimeoutG(() => ui.fade(true), 1.5); setTimeoutG(rise, 2.4); }
-  function rise() { const inCourt = boss.on && !boss.wild; boss.stop(); foes.clearShots(); world.setGate(S.beacons[1]); const r = inCourt ? { x: spots.bossGate.x, z: spots.bossGate.z + 5 } : S.rest || spots.spawn; place(r.x, r.z); H.hp = S.maxHp; S.flask = S.maxFlask; H.en = Math.max(H.en, 30); H.buffs = {}; H.inv = 1.5; go('free'); for (const f of foes.list) if (f.st !== 'die') { f.tell?.end(); f.tell = null; f.p.x = f.home.x; f.p.z = f.home.z; f.st = 'idle'; f.seen = 0; f.hp = f.max; } ui.fade(false); save(); }
+  function rise() { G.shop.onRest(); const inCourt = boss.on && !boss.wild; boss.stop(); foes.clearShots(); world.setGate(S.beacons[1]); const r = inCourt ? { x: spots.bossGate.x, z: spots.bossGate.z + 5 } : S.rest || spots.spawn; place(r.x, r.z); H.hp = S.maxHp; S.flask = S.maxFlask; H.en = Math.max(H.en, 30); H.buffs = {}; H.inv = 1.5; go('free'); for (const f of foes.list) if (f.st !== 'die') { f.tell?.end(); f.tell = null; f.p.x = f.home.x; f.p.z = f.home.z; f.st = 'idle'; f.seen = 0; f.hp = f.max; } ui.fade(false); save(); }
   const later = []; function setTimeoutG(fn, t) { later.push({ fn, t }); }
 
   // ---------- moves ----------
@@ -127,7 +130,7 @@ export function createGame(X) {
     if (s.shot) { const dir = new THREE.Vector3(H.dx, 0, H.dz), from = new THREE.Vector3(H.p.x + H.dx * .5, H.p.y + 1, H.p.z + H.dz * .5), tgt = H.near && H.near.f; foes.shot({ pr: fx.projectile('arrow', from, dir), dir, sp: 21, t: 0, life: .75, mine: true, dmg: s.dmg * might(), y: tgt ? tgt.p.y + Math.min(1.6, tgt.h * .5) : H.p.y + .9, r: .4, o: { knock: s.knock, poise: s.poise } }); audio.sfx('bow'); return; }
     V.set(H.p.x, H.p.y + .85, H.p.z); fx.slash(V, { x: H.dx, z: H.dz }, s.fx); audio.sfx(s.fx, { pitch: 1 }); nudge.set(H.dx * .16, H.dz * .16);
   }
-  function sweepHit(s) { for (const f of G.targets()) { if (H.hits.has(f)) continue; const x = f.p.x - H.p.x, z = f.p.z - H.p.z, l = Math.hypot(x, z) || 1, d = l - f.r; if (d > s.reach || Math.abs(f.p.y - H.p.y) > 2.2) continue; const c = (x * H.dx + z * H.dz) / l, half = Math.cos((s.arc / 2) * DEG + Math.atan2(f.r, l)); if (c < half && d > .25) continue; H.hits.add(f); if (f.hurt(s.dmg * might(), x / l, z / l, { knock: s.knock, poise: s.poise, crit: H.riposte > 0 })) { G.stop(s.stop); G.shake(s.stop * 3); H.en = Math.min(100, H.en + (H.buffs.focus ? 7 : 3.5)); H.riposte = 0; } } }
+  function sweepHit(s) { for (const f of G.targets()) { if (H.hits.has(f)) continue; const x = f.p.x - H.p.x, z = f.p.z - H.p.z, l = Math.hypot(x, z) || 1, d = l - f.r; if (d > s.reach || Math.abs(f.p.y - H.p.y) > 2.2) continue; const c = (x * H.dx + z * H.dz) / l, half = Math.cos((s.arc / 2) * DEG + Math.atan2(f.r, l)); if (c < half && d > .25) continue; H.hits.add(f); if (f.hurt(s.dmg * might(), x / l, z / l, { knock: s.knock, poise: s.poise, crit: H.riposte > 0 })) { G.shop.onHit(f, s.dmg * might(), x / l, z / l); G.stop(s.stop); G.shake(s.stop * 3); H.en = Math.min(100, H.en + (H.buffs.focus ? 7 : 3.5)); H.riposte = 0; } } }
   function castNow() {
     if (H.sk === 'wave') { const dir = new THREE.Vector3(H.dx, 0, H.dz), from = V.set(H.p.x + H.dx, H.p.y + .8, H.p.z + H.dz).clone(); fx.slash(from, { x: H.dx, z: H.dz }, 'wave'); foes.shot({ pr: fx.projectile('cinder', from, dir), dir, sp: 15, t: 0, life: .7, mine: true, pierce: true, dmg: SKILLS.wave.dmg * might(), y: H.p.y + .8, r: 1.1, o: { knock: 4, poise: 40, skill: true } }); audio.sfx('wave'); G.shake(.3); world.pulse?.(from.x, from.y, from.z, '#ff9a40', 2, 6); }
     else { fx.slash(V.set(H.p.x, H.p.y + .8, H.p.z), { x: H.dx, z: H.dz }, 'burst'); fx.ring(H.p, 5, .35); fx.ember(H.p); world.pulse?.(H.p.x, H.p.y + 1, H.p.z, '#ff9a40', 3, 9); post.flash('#ffb050', .3); audio.sfx('burst'); G.shake(.7); G.stop(.06); for (const f of G.targets()) { const x = f.p.x - H.p.x, z = f.p.z - H.p.z, l = Math.hypot(x, z) || 1; if (l - f.r < 5) f.hurt(SKILLS.burst.dmg * might(), x / l, z / l, { knock: 6, poise: 80, skill: true }); } }
@@ -137,7 +140,7 @@ export function createGame(X) {
     if (!d) { d = DISHES[id] || MUSH; S.food[id]--; if (S.food[id] <= 0) { delete S.food[id]; S.slot = 'flask'; } }
     H.hp = Math.min(S.maxHp, H.hp + d.heal); if (d.buff) { H.buffs[d.buff] = d.time; ui.toast(BUFFS[d.buff], id); } fx.heal(H.p); audio.sfx('eat'); H.slowEat = .45; S.f.ate = 1; }
   function cycleSlot(n = 1) { const l = ['flask', ...Object.keys(S.food).filter(k => S.food[k] > 0)]; S.slot = l[(l.indexOf(S.slot) + n + l.length) % l.length]; audio.sfx('ui'); }
-  function weapon(id) { if (typeof id === 'number') { const l = ['sword', S.spear && 'spear', S.bow && 'bow'].filter(Boolean); id = l[(l.indexOf(S.weapon) + 1) % l.length]; } if (id === S.weapon || (id !== 'sword' && !S[id])) return; S.weapon = id; hero.setWeapon(id); H.step = 0; audio.sfx('draw'); }
+  function weapon(id) { if (typeof id === 'number') { const l = G.shop.weapons(); id = l[(l.indexOf(S.weapon) + 1) % l.length]; } if (id === S.weapon || (id !== 'sword' && !S[id])) return; S.weapon = id; hero.setWeapon(id); H.step = 0; audio.sfx('draw'); }
 
   // ---------- hare ----------
   let hare = null; if (spots.mount || S.hare) { hare = sprites.make('hare'); hare.p = at(spots.mount || spots.spawn).clone(); hare.setAnim('idle', { loop: true }); hare.group.position.copy(hare.p); if (!S.hare) extras[''].push(hare.group); }
@@ -188,10 +191,10 @@ export function createGame(X) {
 
   // ---------- things to do with E ----------
   const chestInfo = i => (l => l[i % l.length])(east ? ECHESTS : land === 'deeps' ? DCHESTS : land === 'hills' ? HCHESTS : CHESTS2[land] || CHESTS);
-  function rest(s) { S.flask = S.maxFlask; H.hp = S.maxHp; S.rest = { x: s.x, z: s.z }; save(); }
+  function rest(s) { G.shop.onRest(); S.flask = S.maxFlask; H.hp = S.maxHp; S.rest = { x: s.x, z: s.z }; save(); }
   function spotNow() {
     if (H.st !== 'free' || boss.on || G.calm || world.awake || world.chase) return null; const L = [], q = story(), add = (s, r, text, fn, pr = 0) => { if (!s) return; const d = dist(s); if (d < r) L.push({ d: d - pr, text, fn }); };
-    add(spots.hobb, 2.4, 'Talk', talkHobb, .5); if (!G.fight) add(spots.keeper, 2.2, 'Talk', talkTam, .8); add(spots.dock, 1.9, 'Fish', startFish);
+    G.shop.spots(spots, add); add(spots.hobb, 2.4, 'Talk', talkHobb, .5); if (!G.fight) add(spots.keeper, 2.2, 'Talk', talkTam, .8); add(spots.dock, 1.9, 'Fish', startFish);
     add(spots.campfire, 2.6, 'Cook', openCook);
     if (land !== 'hills' || !world.wide) spots.chests.forEach((c, i) => opened.includes(i) || add(c, 1.9, 'Open', () => chest(i), land === 'hills' ? 2.4 : 0));
     spots.beacons.forEach((b, i) => { if (land === 'hills') { if (!burns(i)) add(b, 4.4, 'Light the high beacon', lightHigh, 3); else if (!siege) add(b, 4.2, 'Rest', restHere); } else if (CH2[land]) { if (!burns(i)) add(b, 3.2, 'Light the fire', () => fire2(i), 3); else add(b, 2.6, 'Rest', restHere); } else if (!burns(i)) { if (east) add(b, 3.2, 'Light the flame', () => flame(i), 3); else if (i < 2 || S.won) add(b, 3.2, 'Light the beacon', () => beacon(i), 3); } else add(b, 2.6, 'Rest', restHere); });
@@ -341,7 +344,7 @@ export function createGame(X) {
   let spot = null, hint = '', useT = 0;
   function hints() { if (cine?.steer && cine.t < 4) return mobile ? 'Steer with your thumb' : 'A and D to steer'; if (!G.started || G.calm || G.paused || H.st === 'dead') return ''; if (!S.f.moved) return mobile ? 'Left thumb to walk' : 'W A S D to walk'; if (G.fight && !boss.on) { if (!S.f.swung) return mobile ? 'Tap the blade' : 'J or click to strike'; if (!S.f.dodged) return mobile ? 'Dodge with the boot' : 'Space to dodge'; if (!S.f.parried && S.kills.imp > 0) return mobile ? 'Shield just before the blow lands' : 'K just before the blow lands'; } if (H.hp < S.maxHp * .45 && !S.f.ate) return mobile ? 'Tap the flask to drink' : 'F to drink'; return ''; }
   function hud(dt) {
-    const q = story(), t = q && AT[q.at](); ui.hud({ hp: H.hp, maxHp: S.maxHp, en: H.en, embers: S.embers, weapon: S.weapon, spear: S.spear, bow: S.bow, slot: S.slot, slotN: S.slot === 'flask' ? S.flask : S.food[S.slot] || 0, wave: S.beacons[0], burst: S.beacons[1], buffs: H.buffs, hare: S.hare, mount: H.mount, fight: G.fight || boss.on });
+    const q = story(), t = q && AT[q.at](); ui.hud({ ...G.shop.hud(), hp: H.hp, maxHp: S.maxHp, en: H.en, embers: S.embers, weapon: S.weapon, spear: S.spear, bow: S.bow, slot: S.slot, slotN: S.slot === 'flask' ? S.flask : S.food[S.slot] || 0, wave: S.beacons[0], burst: S.beacons[1], buffs: H.buffs, hare: S.hare, mount: H.mount, fight: G.fight || boss.on });
     ui.objective(q ? q.text : '', q && q.n ? `${Math.min(q.n, q.count(S))} / ${q.n}` : ''); ui.boss(boss.on && boss.st !== 'die' && !(boss.wild && boss.st === 'intro') ? { name: boss.title ? boss.title : boss.hard ? 'Cinder Warden, white heat' : 'The Cinder Warden', hp: boss.hp / boss.max, poise: boss.stun ? 1 : 1 - boss.poise / 100, stun: boss.stun } : null);
     if (t && !world.awake && !world.wide && !G.fight && !boss.on && !G.calm && !F.on && G.started) { const p = project(V.set(t.x, world.heightAt(t.x, t.z) + (land === 'fog' && world.aloft ? 1 : 3.1), t.z)), d = dist(t), behind = t.z > H.p.z + 22; ui.marker({ x: behind ? G.size.w / 2 + (t.x - H.p.x) * 40 : p.x, y: behind ? G.size.h * 2 : p.y, d }); } else ui.marker(null);
     ui.bars(foes.list.filter(f => f.st !== 'die' && (f.show > 0 || f.st === 'stagger') && f.hp < f.max).map(f => ({ id: f, k: f.hp / f.max, stun: f.st === 'stagger', ...project(V.set(f.p.x, f.p.y + f.h + .45, f.p.z)) })));
@@ -355,12 +358,12 @@ export function createGame(X) {
     start() { if (G.started) return; G.started = true; ui.title(false); audio.unlock(); },
     stick(x, z) { inp.stick.x = x; inp.stick.z = z; }, attack(d, aimAt) { if (F.on) return fishPress(d); inp.atk = d; if (d) { inp.atkT = 0; inp.aim = aimAt || null; press('attack'); } }, parry() { press('parry'); }, dodge() { if (F.on) return cancelFish(); press('dodge'); }, skill(k) { press(k); },
     use(d = true) { if (F.on) { if (F.ph === 'ready' && d === 'leave') cancelFish(); else fishPress(d); return; } if (d && !G.paused) { if (spot) { audio.sfx('ui'); const s = spot; spot = null; useT = 0; s.fn(); } else useT = .45; } }, leave() { if (F.on) cancelFish(); else on.use(true); }, eat() { if (['free', 'atk', 'dodge'].includes(H.st) && !G.calm) eat(); }, slot(n) { cycleSlot(n); }, weapon(w) { if (H.st !== 'atk' || H.t > .2) weapon(w ?? 0); }, mount() { if (S.hare) mount(!H.mount); },
-    pause(b) { G.paused = b; if (b) { inp.atk = false; inp.keys.clear(); inp.stick.x = inp.stick.z = 0; } }, sound(b) { S.sound = b; audio.setSound(b); save(); }, music(b) { S.music = b; audio.setMusic(b); save(); }, again() { try { localStorage.removeItem(KEY); } catch { /* nothing saved */ } G.noSave = true; location.reload(); },
-    get state() { return S; }, get fishing() { return F.on; }, map() { return { canvas: world.minimap, hero: H.p, dir: [H.dx, H.dz], goal: (q => q && AT[q.at]())(story()), beacons: spots.beacons.map((b, i) => ({ ...b, on: burns(i) })), dock: spots.dock, fire: spots.campfire, chests: opened.map(i => spots.chests[i]), name: NAMES2[land] ? NAMES2[land] : land === 'fog' ? world.aloft ? 'Above the Clouds' : 'The Hill in the Clouds' : land === 'hills' ? 'The Beacon Hills' : land === 'deeps' ? 'The Undercroft' : east ? 'The east' : 'The valley' }; },
+    arrow() { if (!G.paused) G.arrows.cycle(); }, pause(b) { G.paused = b; if (b) { inp.atk = false; inp.keys.clear(); inp.stick.x = inp.stick.z = 0; } }, sound(b) { S.sound = b; audio.setSound(b); save(); }, music(b) { S.music = b; audio.setMusic(b); save(); }, again() { try { localStorage.removeItem(KEY); } catch { /* nothing saved */ } G.noSave = true; location.reload(); },
+    get state() { return S; }, get fishing() { return F.on; }, map() { return { canvas: world.minimap, hero: H.p, dir: [H.dx, H.dz], goal: (q => q && AT[q.at]())(story()), beacons: spots.beacons.map((b, i) => ({ ...b, on: burns(i) })), dock: spots.dock, fire: spots.campfire, chests: opened.map(i => spots.chests[i]), hidden: G.shop.chests(spots.chests, opened), name: NAMES2[land] ? NAMES2[land] : land === 'fog' ? world.aloft ? 'Above the Clouds' : 'The Hill in the Clouds' : land === 'hills' ? 'The Beacon Hills' : land === 'deeps' ? 'The Undercroft' : east ? 'The east' : 'The valley' }; },
   };
   const MOVE = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
   G.key = (c, d) => { if (d) audio.unlock(); if (ui.key(c, d)) return; if (d && inp.keys.has(c)) return; if (d) { inp.keys.add(c); if (!G.started) on.start(); } else inp.keys.delete(c); if (G.paused) return;
-    if (c === 'KeyJ' || c === 'Enter') on.attack(d); else if (c === 'KeyE') on.use(d); else if (!d) return; else if (c === 'KeyK' || c === 'ShiftLeft') on.parry(); else if (c === 'Space') on.dodge(); else if (c === 'KeyQ') on.skill('wave'); else if (c === 'KeyR') on.skill('burst'); else if (c === 'KeyF') on.eat(); else if (c === 'KeyG') on.slot(1); else if (c === 'KeyH') on.mount(); else if (c === 'Digit1') on.weapon('sword'); else if (c === 'Digit2') on.weapon('spear'); else if (c === 'Digit3') on.weapon('bow'); };
+    if (c === 'KeyJ' || c === 'Enter') on.attack(d); else if (c === 'KeyE') on.use(d); else if (!d) return; else if (c === 'KeyK' || c === 'ShiftLeft') on.parry(); else if (c === 'Space') on.dodge(); else if (c === 'KeyQ') on.skill('wave'); else if (c === 'KeyR') on.skill('burst'); else if (c === 'KeyF') on.eat(); else if (c === 'KeyG') on.slot(1); else if (c === 'KeyH') on.mount(); else if (c === 'Digit1') on.weapon('sword'); else if (c === 'Digit2') on.weapon('spear'); else if (c === 'Digit3') on.weapon('bow'); else if (c === 'Digit4') on.weapon('dagger'); else if (c === 'KeyC') on.arrow(); };
   let padOld = []; function pad() { const p = navigator.getGamepads?.()[0]; if (!p) return null; const b = p.buttons.map(x => x.pressed), hit = i => b[i] && !padOld[i], rel = i => !b[i] && padOld[i]; if (b.some(Boolean) && !G.started) on.start(); if (ui.pad(b, padOld)) { padOld = b; return null; } if (!G.paused) { if (hit(2)) on.attack(true); if (rel(2)) on.attack(false); if (hit(0)) on.use(true); if (rel(0)) on.use(false); if (hit(1)) on.dodge(); if (hit(5) || hit(4)) on.parry(); if (hit(3)) on.eat(); if (hit(6)) on.skill('wave'); if (hit(7)) on.skill('burst'); if (hit(12)) on.weapon(0); if (hit(13)) on.slot(1); if (hit(14)) on.mount(); } if (hit(9)) ui.toggle('menu'); if (hit(8)) ui.toggle('map'); padOld = b; const [x, y] = p.axes; return Math.hypot(x, y) > .25 ? { x, z: y } : null; }
 
   // ---------- frame ----------
@@ -368,7 +371,7 @@ export function createGame(X) {
     const p = pad(); inp.mx = inp.stick.x + (p ? p.x : 0); inp.mz = inp.stick.z + (p ? p.z : 0); for (const k of inp.keys) if (MOVE[k]) { inp.mx += MOVE[k][0]; inp.mz += MOVE[k][1]; } if (inp.atk) inp.atkT += real; if (!S.f.moved && G.started && Math.hypot(inp.mx, inp.mz) > .3) S.f.moved = 1;
     let dt = real; if (stop > 0) { stop -= real; dt = 0; } else if (slowT > 0) { slowT -= real; dt *= slowK; } G.T += dt;
     if (!G.paused && dt > 0) {
-      const n = Math.max(1, Math.ceil(dt / .0168)), h = dt / n; for (let i = 0; i < n; i++) { step(h); G.fight = foes.update(h); warden.update(h * (warden.k ?? 1)); for (const g of guards) g.update(h * (g.k ?? 1), east); }
+      const n = Math.max(1, Math.ceil(dt / .0168)), h = dt / n; for (let i = 0; i < n; i++) { step(h); G.fight = foes.update(h); G.arrows.update(h); G.shop.update(h); warden.update(h * (warden.k ?? 1)); for (const g of guards) g.update(h * (g.k ?? 1), east); }
       if (!land && !S.won && !boss.on && S.beacons[1] && H.st !== 'dead' && Math.hypot(H.p.x - spots.bossCentre.x, H.p.z - spots.bossCentre.z) < 13.5 && H.p.z < spots.bossGate.z - 2.5) startBoss(false);
       for (let i = later.length; i--;) if ((later[i].t -= dt) <= 0) { const l = later.splice(i, 1)[0]; l.fn(); }
       updateHold(dt); updateGiant(dt); updateHare(dt); updateCross(dt); updatePicks(dt); updateMats(dt); tells.update(dt); if ((saveT += dt) > 8) { saveT = 0; if (!G.noSave && G.started && !G.fight) save(); }

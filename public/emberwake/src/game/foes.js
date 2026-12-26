@@ -38,7 +38,7 @@ export function createFoes(G) {
 
   function think(f, dt) {
     if (f.a.waiting) return; // its picture is still being drawn
-    const h = G.H, d = f.d, slow = f.st === 'tell' || f.st === 'act' || f.st === 'die' ? 1 : f.status.k; f.a.rate = slow; dt *= slow; if (!slow) { f.show = Math.max(f.show || 0, .1); f.a.group.position.copy(f.p); return; } f.t += dt; f.cool -= dt; f.show = (f.show || 0) - dt;
+    const h = G.lure || G.H, d = f.d, slow = f.st === 'tell' || f.st === 'act' || f.st === 'die' ? 1 : f.status.k; f.a.rate = slow; dt *= slow; if (!slow) { f.show = Math.max(f.show || 0, .1); f.a.group.position.copy(f.p); return; } f.t += dt; f.cool -= dt; f.show = (f.show || 0) - dt;
     const dx = h.p.x - f.p.x, dz = h.p.z - f.p.z, dist = Math.hypot(dx, dz) || .01, nx = dx / dist, nz = dz / dist, sees = h.st !== 'dead' && !G.calm && Math.abs(h.p.y - f.p.y) < 2.6;
     f.p.x += f.kx * dt; f.p.z += f.kz * dt; const fr = Math.exp(-9 * dt); f.kx *= fr; f.kz *= fr;
     let vx = 0, vz = 0, face = true; const m = f.m || d; // the blow it has chosen
@@ -63,7 +63,7 @@ export function createFoes(G) {
         if (f.t >= f.tt) { go(f, 'act'); anim(f, f.m ? 'atk2' : 'atk'); f.hitDone = false; f.tell = null; if (d.shot) shoot(f); else if (m.shape === 'ice') { f.hitDone = true; audio.sfx('slam', { pitch: 1.15, pan: G.pan(f.p) }); G.shake(.35); G.ice.run({ x: f.p.x, z: f.p.z, dx: f.dx, dz: f.dz, len: m.range, width: m.width, dmg: m.dmg, src: f }); } else { audio.sfx(m.shape === 'circle' ? 'slam' : 'swipe', { pan: G.pan(f.p) }); V.copy(f.p); V.y += .7; m.shape === 'circle' ? (fx.dust(f.p), G.shake(.35)) : fx.slash(V, { x: f.dx, z: f.dz }, 'claw'); } } break; }
       case 'act':
         if (d.lunge) { vx = f.dx * d.lunge / d.act * .6; vz = f.dz * d.lunge / d.act * .6; }
-        if (!d.shot && !f.hitDone && dist < m.range + h.r && (m.shape === 'circle' || (nx * f.dx + nz * f.dz) > Math.cos(m.arc * Math.PI / 360 + .12))) { f.hitDone = true; G.strike(m.dmg, f); }
+        if (!d.shot && !f.hitDone && dist < m.range + h.r && (m.shape === 'circle' || (nx * f.dx + nz * f.dz) > Math.cos(m.arc * Math.PI / 360 + .12))) { f.hitDone = true; if (G.lure) G.lure.hit(f); else G.strike(m.dmg, f); }
         if (f.t > d.act) { if (d.second && !f.combo && dist < 4 && f.st === 'act') { f.combo = 1; begin(f, d.second); } else { f.combo = 0; go(f, 'rec'); } } break;
       case 'rec': if (f.t > .25) anim(f, 'idle', true); if (f.t > d.rec) { f.cool = rnd(.6, 1.5); f.side *= Math.random() < .4 ? -1 : 1; go(f, 'chase'); } face = false; break;
       case 'hurt': if (f.t > .26) go(f, 'chase'); break;

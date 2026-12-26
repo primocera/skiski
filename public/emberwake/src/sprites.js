@@ -7,7 +7,10 @@ import { gravewarden, rootback } from './sprites/cast.js';
 import { hobb, keeper, fish, crow, frog } from './sprites/critters.js';
 import { bird } from './sprites/bird.js';
 import { icon, portrait } from './sprites/icons.js';
-const DEFS = { sword: HERO.sword, spear: HERO.spear, bow: HERO.bow, imp, husk, archer, brute, boss, hare: bird, hobb, keeper, fish, crow, frog, rootback, gravewarden }, SLOW = ['keeper', 'rootback', 'gravewarden', 'boss'], HOME = { keeper: 3, boss: 1, rootback: 2, gravewarden: 3 }, ROW = Object.fromEntries(Object.keys(DEFS).map((k, i) => [k, i]));
+import { dealer } from './sprites/dealer.js';
+import { dagger } from './sprites/dagger.js';
+import { violet, ice, vines } from './sprites/wares.js';
+const DEFS = { dealer, dagger, swordV: violet('sword'), bowV: violet('bow'), ice, vines, sword: HERO.sword, spear: HERO.spear, bow: HERO.bow, imp, husk, archer, brute, boss, hare: bird, hobb, keeper, fish, crow, frog, rootback, gravewarden }, SLOW = ['keeper', 'rootback', 'gravewarden', 'boss'], HOME = { dealer: 2, ice: 2, vines: 2, dagger: 3, swordV: 3, bowV: 3, keeper: 3, boss: 1, rootback: 2, gravewarden: 3 }, ROW = Object.fromEntries(Object.keys(DEFS).map((k, i) => [k, i]));
 const SIZE = 2048, LAYERS = 4, MAX = 48, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // default length in seconds where the game stretches an animation, and [strike time given by the game, strike time in the drawing]
 const DUR = { atk1: .4, atk2: .4, atk3: .4, bow: .4, dodge: .4, tell: 1, tell2: 1, tell3: 1 }, WARP = { atk1: [.22, .36], atk2: [.2, .34], atk3: [.25, .5], bow: [.48, .72] };
@@ -105,7 +108,7 @@ export function createSprites(scene, world, { mobile = false, renderer = null } 
   const hero = actor('hero'), seen = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
   if (renderer) renderer.domElement.addEventListener('webglcontextrestored', () => { const ks = Object.keys(books).filter(k => !NORTH[k]); used[0] = { y: 0, l: 0, r: 0 }; used[1] = { y: 0 }; used[2] = { y: 0 }; used[3] = { y: 0 }; pend.length = 0; for (const k of ks) { const old = books[k]; delete books[k]; const b = place(k, bake(DEFS[k])); old.x = b.x; old.y = b.y; old.anims = b.anims; books[k] = old; } for (const k of Object.keys(vaults)) { drop(k); north(k); } });
   return {
-    hero, north, south, make: actor, ready: k => !!books[k] && !books[k].empty, portrait, icon, mesh, kinds: Object.keys(DEFS), books, list: actors,
+    hero, north, south, make: actor, want(...ks) { for (const k of ks) if (!books[k] && !SLOW.includes(k)) SLOW.unshift(k); }, ready: k => !!books[k] && !books[k].empty, portrait, icon, mesh, kinds: Object.keys(DEFS), books, list: actors,
     update(dt, camera) {
       age += dt; if (!sun) scene.traverse(o => { if (o.isDirectionalLight && (!sun || o.castShadow)) sun = o; if (o.isHemisphereLight) hemi = o; });
       if (sun) { U.uSun.value.copy(sun.position).sub(sun.target.position).normalize(); U.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity); U.uNight.value = clamp((2.6 - sun.intensity) / 1.2, 0, 1); }
