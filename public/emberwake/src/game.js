@@ -237,7 +237,7 @@ export function createGame(X) {
   }
   function endHold() { for (const f of foes.list) if (f.wave && f.st !== 'die') f.hurt(9999, 0, 0); }
   // ---------- chapter 2 ----------
-  const NEXT = { wood: 'high', high: 'lake', lake: 'peaks', peaks: 'waste', grove: 'ash' }, BACK = { waste: 'peaks', grove: 'waste', ash: 'grove', high: 'wood', lake: 'high', peaks: 'lake' };
+  const NEXT = { wood: 'high', high: 'lake', lake: 'peaks', peaks: 'waste', waste: 'grove', grove: 'ash' }, BACK = { waste: 'peaks', grove: 'waste', ash: 'grove', high: 'wood', lake: 'high', peaks: 'lake' };
   function go2(id, spot) { if (cross) return; if (G.fight || boss.on) { ui.toast('Not while they are near'); audio.sfx('deny'); return; } mount(false); const c = cross = { t: 0, id, veil: 1, get to() { const s = lands.of(id)?.spots[spot] || lands.of(id)?.spots.spawn; return s ? [s.x, s.z] : [0, 0]; } }; audio.sfx('step'); return c; }
   // from the map of the continent to the waypoint of a region
   function journey(to) { if (cross || cine) return; if (G.fight || boss.on || siege || world.awake || world.chase) { ui.toast('Not while they are near'); audio.sfx('deny'); return; } mount(false); audio.sfx('step'); cross = { t: 0, id: to, veil: 1, get to() { if (!to) return [spots0.spawn.x, spots0.spawn.z]; return at2(to); } }; }
