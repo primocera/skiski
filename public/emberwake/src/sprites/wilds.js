@@ -121,3 +121,4 @@ export const orc = {
     for (let i = 0; i < 30; i++) { const k = (i % 10) / 9, s = fl(i / 10) - 1, o = Q(s * 2.6, 11 - k * 4, 5 - k * 13); R.chain([o, V.add(o, dirOf(H, s * 2, 6 - k * 5, -5)), V.add(o, dirOf(H, s * 3, 3 - k * 14, -12 - k * 5))], [2.7, 2.2, .5], M.hair, i % 4 ? 0 : 1, .6); } eye(R, M, H, 4.4, 2.2, 8, 1.5, .9);
   }
 };
+export { mage } from './mage.js';

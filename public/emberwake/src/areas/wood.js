@@ -91,7 +91,7 @@ function build(ctx) {
 export const spots = { arrive: { x: 1.1, z: 7 }, spawn: { x: 1.1, z: 7 }, scale: { x: -.35, z: 5.3 }, trader: { ...TRADE, npc: DEALER, face: { x: s0, z: c0 } }, next: { x: -3.6, z: -90 }, gate: { x: GATE.x + .1, z: -83.6 },
   chests: [{ x: 23.6, z: -26.2 }, { x: -8, z: -39.7 }, { x: KNOLL.x + .2, z: KNOLL.z + 1.7 }], beacons: FIRES.map(({ x, z, name }) => ({ x, z, name })), campfire: { x: FIRE.x, z: FIRE.z }, climbs: [{ from: { x: 10.0, z: -43.9 }, to: { x: 14.2, z: -45.2 } }], bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 },
   arrival: { x: 1.1, z: 7, face: [.1, -1], cam: [.4, 7.4, 21.5], to: [.5, 6.9, -14], fov: 54, focus: .42, far: 400 } };
-export const camps = [{ x: -.6, z: -31.4, r: 3.4, kinds: ['rimehorn'] }, { x: 19, z: -26.8, r: 3.2, kinds: ['rimehorn'] }, { x: 7.4, z: -43.2, r: 3, kinds: ['rimehorn'] }, { x: 1.6, z: -60, r: 3.8, kinds: ['rimehorn', 'rimehorn'] }];
+export const camps = [{ x: -.6, z: -31.4, r: 3.4, kinds: ['rimehorn'] }, { x: 19, z: -26.8, r: 3.2, kinds: ['rimehorn', 'mage'] }, { x: 7.4, z: -43.2, r: 3, kinds: ['rimehorn', 'mage'] }, { x: 1.6, z: -60, r: 3.8, kinds: ['rimehorn', 'rimehorn', 'mage'] }];
 const HULL = [-2.3, .55, 3, -.62, .08, -.24]; // where the boat lies in the end: x y z, turn, pitch, list
 const wood = {
   areaAt: (x, z) => z > -15 ? { id: 'strand', name: 'The Stranding' } : z < -53 ? { id: 'cup', name: 'The Bone Beacon' } : x > 11 ? z < -38 ? { id: 'stone', name: 'The High Stone' } : { id: 'glade', name: 'The Quiet Glade' } : x < -6.4 && z < -33 ? { id: 'lookout', name: 'The Lookout' } : { id: 'ribs', name: 'The Bone Wood' },

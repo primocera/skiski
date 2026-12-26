@@ -22,6 +22,9 @@ const LATE = { deeps: async () => { const [d, l] = await Promise.all([import('./
   high: async () => { const [f] = await Promise.all([import('./areas/high.js')]); return { U: null, make: (g, o) => f.createHigh(g, o), steps: f.steps }; },
   lake: async () => { const [f] = await Promise.all([import('./areas/lake.js')]); return { U: null, make: (g, o) => f.createLake(g, o), steps: f.steps }; },
   peaks: async () => { const [f] = await Promise.all([import('./areas/peaks.js')]); return { U: null, make: (g, o) => f.createPeaks(g, o), steps: f.steps }; },
+  waste: async () => { const f = await import('./areas/waste.js'); return { U: null, make: (g, o) => f.createWaste(g, o), steps: f.steps }; },
+  grove: async () => { const f = await import('./areas/grove.js'); return { U: null, make: (g, o) => f.createGrove(g, o), steps: f.steps }; },
+  ash: async () => { const f = await import('./areas/ash.js'); return { U: null, make: (g, o) => f.createAsh(g, o), steps: f.steps }; },
   fog: async () => { const [f] = await Promise.all([import('./areas/waking.js')]); return { U: null, make: (g, o) => f.createFog(g, o) }; } };
 export const BESIDE = { hills: 'fog', fog: 'hills', sea: 'wood' }; // lands one walks between are always built as a pair
 export function createLands(scene, region, opts) {

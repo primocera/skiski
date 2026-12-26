@@ -14,6 +14,12 @@ export const FOES2 = {
     feat: { kind: 'breath', cool: 14, tell: 1.6, range: 6.6, arc: 64, dmg: 18, blow: .7, hits: .45, chill: 2.5 }, drop: ['root', 'herb', 'mushroom'], embers: 34 },
 };
 
+// the casters: the ones of the winter are the same creatures ('orc*', 'ogre*' in a camp), who keep their distance and throw light at her
+const cast = (d, o) => ({ ...d, shot: true, near: undefined, heavy: d.heavy, ...o });
+FOES2['orc*'] = cast(FOES2.orc, { name: 'Ice orc caster', reach: 7.5, dmg: 20, tell: .95, rec: 1.5, bolt: 10 });
+FOES2['ogre*'] = cast(FOES2.ogre, { name: 'Frost ogre caster', reach: 8, dmg: 26, tell: 1.25, rec: 1.7, bolt: 9, fan: 3 });
+FOES2.mage = { name: 'Hooded mage', hp: 130, speed: 2.9, dmg: 22, see: 12, reach: 8, r: .5, h: 1.9, poise: 40, tell: .9, act: .3, rec: 1.3, shot: true, bolt: 10.5, drop: ['root', 'herb', 'mushroom'], embers: 18 };
+
 // ---- what arrows leave behind. t.status.add('burn' | 'slow' | 'frost' | 'thorn', { dmg, time }); arrows.js reads burn, slow, freeze and thorn (seconds left) and frost (hits so far, 0 to 2)
 const STEP = { burn: .5, thorn: .6 };
 export function makeStatus(G, t, boss = false) {

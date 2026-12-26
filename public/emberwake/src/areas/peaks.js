@@ -104,7 +104,7 @@ function* build(ctx) {
   yield;
   sky(ctx, MIST); mountains(ctx, MIST); sheets(ctx, MIST); ctx.lair = lair(ctx, MIST, ARENA.y); ctx.storm = bolts(ctx);
 }
-export const spots = { arrive: { x: -1.6, z: 13.4 }, spawn: { x: -1.6, z: 13.4 }, campfire: { x: 2.2, z: 1.5 }, bossGate: { x: GATE.x, z: GATE.z }, bossCentre: { x: ARENA.x, z: ARENA.z }, chests: [{ x: -7, z: 5.4 }, { x: 14.4, z: -57 }, { x: 16.4, z: -35.8 }], beacons: [{ x: -10.6, z: -63.8 }], climbs: [], secret: { x: 16.8, z: -34.2 } };
+export const spots = { next: { x: ARENA.x, z: ARENA.z - ARENA.r + 1.6 }, arrive: { x: -1.6, z: 13.4 }, spawn: { x: -1.6, z: 13.4 }, campfire: { x: 2.2, z: 1.5 }, bossGate: { x: GATE.x, z: GATE.z }, bossCentre: { x: ARENA.x, z: ARENA.z }, chests: [{ x: -7, z: 5.4 }, { x: 14.4, z: -57 }, { x: 16.4, z: -35.8 }], beacons: [{ x: -10.6, z: -63.8 }], climbs: [], secret: { x: 16.8, z: -34.2 } };
 export const camps = [{ x: -8.6, z: -36.6, r: 3.4, kinds: ['rimehorn'] }, { x: 9.8, z: -55, r: 3.4, kinds: ['rimehorn', 'rimehorn'] }, { x: -7.4, z: -61.6, r: 2, kinds: ['rimehorn'] }];
 const COLD = 'normalize(vec3(.045, .42, -1.))';
 export const MIST = { head: `uniform float uFlash; vec3 skyAt(vec3 r) { float h = clamp(r.y, 0., 1.), d = max(dot(r, ${COLD}), 0.); vec3 c = mix(vec3(.120, .215, .400), vec3(.016, .034, .100), smoothstep(.0, .55, h)); c += vec3(.30, .58, .82) * (pow(d, 26.) * .26 + pow(d, 160.) * .34); return c * (1. + uFlash * .9) + vec3(.05, .07, .11) * uFlash; }

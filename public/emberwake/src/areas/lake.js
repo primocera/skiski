@@ -99,7 +99,7 @@ function* build(ctx) {
   ctx.wall = [-1, 1, 0].map((s, n) => { const k = new Kit(), g = mulberry(n + 40), x = GATE.x + s * 2.2; for (let i = 0; i < 5; i++) ice.spire(k, (i - 2) * .52, -.6, (i % 2) * .5 - .25 + (s ? 0 : .3), 3.4 + g() * 1.6 + (s ? 0 : .7), .50, i + n * 7 + 30, g); return { k, n, s, x, y: map.ground(x, GATE.z), z: GATE.z }; });
 }
 export const spots = { arrive: { x: 0, z: 8 }, spawn: { x: 0, z: 8 }, next: NEXT, chests: [], beacons: FIRES.map(({ x, z }) => ({ x, z })), climbs: [], bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
-export const camps = [[1.6, -23.5], [-3.5, -41], [6, -52.5], [-5, -69.5]].map(([x, z]) => ({ x, z, r: 3.4, kinds: ['ogre'] })); // out on the ice, never by a fire
+export const camps = [[1.6, -23.5], [-3.5, -41], [6, -52.5], [-5, -69.5]].map(([x, z], i) => ({ x, z, r: 3.4, kinds: [i % 2 ? 'ogre*' : 'ogre'] })); // out on the ice, never by a fire
 const lake = {
   id: 'lake', name: 'The Frozen Lake', box: BOX, spots, camps, roomD, dry: 1, tall: 1, lean: 1, void: 999, seed: 21, night: 1, fire: 1.6, shadow: 23, east: 1, pitch: 46, grain: .85, mist: MIST, lantern: [6, '#ffa050', .5], at, build,
   areaAt: () => ({ id: 'lake', name: 'The Frozen Lake' }),

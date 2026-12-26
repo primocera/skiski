@@ -8,7 +8,7 @@ export function createFoes(G) {
   const { world, sprites, fx, tells, audio } = G, list = [], shots = [];
   const V = new THREE.Vector3(); let ice = null; Object.defineProperty(G, 'ice', { get: () => ice ||= makeIce(G) }); // made when the first one who needs it is there
   function spawn(kind, x, z, camp, art) {
-    const d = FOES[kind] || FOES2[kind], f = { kind, d, a: art || sprites.make(kind), p: new THREE.Vector3(x, 0, z), home: { x, z }, hp: d.hp, max: d.hp, poise: d.poise, st: 'idle', t: rnd(2), dx: 0, dz: 1, kx: 0, kz: 0, cool: rnd(1, 2), side: Math.random() < .5 ? -1 : 1, camp, r: d.r, h: d.h, seen: 0, ab: d.feat ? rnd(1.5, 4) : 0, air: 0, rage: 0, rest: 0 };
+    const d = FOES[kind] || FOES2[kind], cast = kind.endsWith('*'); if (cast) kind = kind.slice(0, -1); const f = { kind, d, cast: cast || kind === 'mage', a: art || sprites.make(kind), p: new THREE.Vector3(x, 0, z), home: { x, z }, hp: d.hp, max: d.hp, poise: d.poise, st: 'idle', t: rnd(2), dx: 0, dz: 1, kx: 0, kz: 0, cool: rnd(1, 2), side: Math.random() < .5 ? -1 : 1, camp, r: d.r, h: d.h, seen: 0, ab: d.feat ? rnd(1.5, 4) : 0, air: 0, rage: 0, rest: 0 };
     world.collide(f.p, d.r); f.home.x = f.p.x; f.home.z = f.p.z; f.p.y = world.heightAt(f.p.x, f.p.z); f.a.group.position.copy(f.p); anim(f, 'idle', true); f.status = makeStatus(G, f); f.frozen = () => frozen(f); if (d.shape === 'ice') G.ice.run; list.push(f); return f;
   }
   function anim(f, n, loop = false, speed = 1) { if (f.an === n && loop) return; f.an = n; f.a.setAnim(n, { loop, speed }); }
@@ -38,13 +38,13 @@ export function createFoes(G) {
   function die(f, dx, dz) { f.status.clear(); f.a.rate = 1; f.tell?.end(); go(f, 'die'); anim(f, 'die'); f.kx += dx * 6; f.kz += dz * 6; audio.sfx('foedie', { pan: G.pan(f.p) }); G.S.kills[f.kind] = (G.S.kills[f.kind] || 0) + 1; if (f.camp && --f.camp.alive <= 0) f.camp.clearedAt = G.T; G.drop(f.p, f.d.drop, f.d.embers); }
   function alert(f) { for (const o of list) if (o.camp === f.camp && f.camp && o.st === 'idle' && o.p.distanceTo(f.p) < 7) { o.seen = 6; } }
 
-  function shoot(f) { const h = G.H, dy = 1, dir = V.set(f.dx, 0, f.dz).clone(), from = new THREE.Vector3(f.p.x + f.dx * .5, f.p.y + dy, f.p.z + f.dz * .5), pr = fx.projectile('wisp', from, dir); shots.push({ pr, dir, sp: 9.5, t: 0, dmg: f.d.dmg, src: f, y: h.p.y + 1 }); audio.sfx('wisp', { pan: G.pan(f.p) }); }
+  function shoot(f) { const h = G.H, dy = f.cast ? f.h * .7 : 1, n = f.d.fan || 1; for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * .3, dir = new THREE.Vector3(f.dx * Math.cos(a) + f.dz * Math.sin(a), 0, f.dz * Math.cos(a) - f.dx * Math.sin(a)), o = f.cast ? f.r + .2 : .5, from = new THREE.Vector3(f.p.x + dir.x * o, f.p.y + dy, f.p.z + dir.z * o), pr = fx.projectile('wisp', from, dir); shots.push({ pr, dir, sp: f.d.bolt || 9.5, t: 0, dmg: f.d.dmg, src: f, y: h.p.y + 1 }); } audio.sfx('wisp', { pan: G.pan(f.p) }); }
   function shot(o) { shots.push(o); }
 
   function think(f, dt) {
     if (f.a.waiting) return; // its picture is still being drawn
     const h = G.lure || G.H, d = f.d, slow = f.st === 'tell' || f.st === 'act' || f.st === 'die' || f.st === 'feat' ? 1 : f.status.k; f.a.rate = slow; dt *= slow; if (!slow) { f.show = Math.max(f.show || 0, .1); f.a.group.position.copy(f.p); return; } f.t += dt; f.cool -= dt; f.show = (f.show || 0) - dt; f.ab -= dt; f.flinch = (f.flinch || 0) - dt;
-    if (f.rage > 0) { f.rage -= dt; if (f.st === 'die' || f.rage <= 0) { f.rage = 0; f.a.aura('', 0); } else f.a.aura('#ff2010', .075 + .03 * Math.sin(G.T * 9)); } const hot = f.rage > 0 ? d.feat : null; if (f.on && f.st !== 'feat') { f.on = false; if (f.air > 0) feats.calm(f); else if (!hot) f.a.aura('', 0); } // its great move is over, or something ended it
+    if (f.rage > 0) { f.rage -= dt; if (f.st === 'die' || f.rage <= 0) { f.rage = 0; f.a.aura('', 0); } else f.a.aura('#ff2010', .075 + .03 * Math.sin(G.T * 9)); } const hot = f.rage > 0 ? d.feat : null; if (f.cast && !hot && f.st !== 'feat' && f.lit !== (f.st === 'tell')) { f.lit = f.st === 'tell'; f.a.aura(f.lit ? '#58b8ff' : '', f.lit ? .04 : 0); } if (f.on && f.st !== 'feat') { f.on = false; if (f.air > 0) feats.calm(f); else if (!hot) f.a.aura('', 0); } // its great move is over, or something ended it
     const dx = h.p.x - f.p.x, dz = h.p.z - f.p.z, dist = Math.hypot(dx, dz) || .01, nx = dx / dist, nz = dz / dist, sees = h.st !== 'dead' && !G.calm && Math.abs(h.p.y - f.p.y) < 2.6;
     f.p.x += f.kx * dt; f.p.z += f.kz * dt; const fr = Math.exp(-9 * dt); f.kx *= fr; f.kz *= fr;
     let vx = 0, vz = 0, face = true; const m = f.m || d; // the blow it has chosen
