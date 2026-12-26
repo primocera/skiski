@@ -1,4 +1,5 @@
 // HUD, touch controls, talk, cooking, map and menu. DOM only.
+import { CONTINENT, panel as worldPanel } from './worldmap.js';
 import { ITEMS, DISHES, MUSH, BUFFS, WEAPONS } from './data.js';
 import { wareIcon } from './sprites/wares.js';
 import { dealerFace } from './sprites/dealer.js';
@@ -113,7 +114,9 @@ export function createUI(root, on, { mobile, sprites }) {
   function mapPanel() {
     const m = on.map(), c = m.canvas, box = el('div', 'card map'), v = el('div', 'view'), k = el('canvas'); k.width = c.width; k.height = c.height; const g = k.getContext('2d'); g.drawImage(c, 0, 0); v.append(k); const b = c.bounds || { x0: -60, x1: 60, z0: -220, z1: 40 }; v.style.setProperty('--ar', c.width / c.height);
     const pin = (p, cl, t) => { if (!p) return; const e = el('i', cl); e.style.left = (p.x - b.x0) / (b.x1 - b.x0) * 100 + '%'; e.style.top = (p.z - b.z0) / (b.z1 - b.z0) * 100 + '%'; if (t) e.append(el('span', '', t)); v.append(e); return e; };
-    m.beacons.forEach(q => pin(q, 'bc' + (q.on ? ' lit' : ''))); pin(m.fire, 'fi', 'Camp'); pin(m.dock, 'fi', 'Dock'); (m.hidden || []).forEach(q => pin(q, 'chp')); pin(m.goal, 'goalp'); const h = pin(m.hero, 'mep'); h.style.setProperty('--r', Math.atan2(m.dir[1], m.dir[0]) + 'rad'); box.append(head(m.name || 'The valley'), v); open('map', box, null, c => { if (['Escape', 'KeyM'].includes(c)) shut(); return true; });
+    m.beacons.forEach(q => pin(q, 'bc' + (q.on ? ' lit' : ''))); pin(m.fire, 'fi', 'Camp'); pin(m.dock, 'fi', 'Dock'); (m.hidden || []).forEach(q => pin(q, 'chp')); pin(m.goal, 'goalp'); const h = pin(m.hero, 'mep'); h.style.setProperty('--r', Math.atan2(m.dir[1], m.dir[0]) + 'rad'); 
+    const tabs = el('div', 'tabs'), a = btn('sel', 'This zone', () => flip(0)), w = btn('', CONTINENT, () => flip(1)); let world; const title = head(m.name || 'The valley'), flip = n => { a.classList.toggle('sel', !n); w.classList.toggle('sel', !!n); v.hidden = !!n; title.firstChild.textContent = n ? CONTINENT : m.name || 'The valley'; if (n && !world) box.append(world = worldPanel({ el, btn, state: m.world, travel: l => { shut(); on.journey(l); } })); if (world) world.hidden = !n; };
+    tabs.append(a, w); box.append(title, tabs, v); open('map', box, null, c => { if (['Escape', 'KeyM'].includes(c)) shut(); return true; });
   }
   function menuPanel() {
     const S = on.state, box = el('div', 'card menu'), body = el('div', 'scroll'); let sure = 0; const tog = (t, k) => { const b = btn('row', '', () => { on[k](!S[k]); b.lastChild.textContent = S[k] ? 'On' : 'Off'; }); b.append(el('span', '', t), el('b', '', S[k] ? 'On' : 'Off')); return b; };

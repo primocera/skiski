@@ -67,3 +67,11 @@ button:focus-visible{outline:3px solid var(--ember);outline-offset:-3px}
 .found .good{grid-template-columns:64px 1fr;padding:12px!important;margin-bottom:8px}.found .ic{width:64px;height:64px}.found small{font-size:17px;line-height:1.25;margin-top:3px}.found .go{margin-bottom:10px}
 .chp{background:#e2b256;box-shadow:0 0 0 2px #0f1b24;width:9px!important;height:8px!important;margin:-4px!important}
 @media (max-height:480px){.shop.card{width:min(720px,100%)}.shop .who>canvas{width:44px;height:44px}.shop header{padding:4px 6px 2px 12px}.shop>.go{margin:4px 14px 8px}}
+
+/* the continent */
+.map .tabs{margin:0 20px 10px}.world{display:flex;flex-direction:column;min-height:0;margin:0 14px 14px;gap:10px;align-items:center}.wv{position:relative;height:min(60vh,600px);aspect-ratio:var(--ar);max-width:calc(100vw - 44px);flex:none}.wv>canvas{width:100%;height:100%;display:block}
+#ui .wv button,.wv>b,.wv>span{position:absolute;transform:translate(-50%,-50%)}#ui .wz{padding:9px 4px;font:800 13.5px/1.05 'Alegreya Sans',sans-serif;color:#fff6e0;text-shadow:0 1px 2px #000,0 0 4px #000,0 0 4px #000;width:86px;text-align:center}#ui .wz.sel{color:var(--ember)}.wz .wme{position:absolute;left:50%;top:-1px;width:10px;height:10px;margin-left:-5px;background:var(--coral);clip-path:polygon(50% 100%,0 20%,30% 0,70% 0,100% 20%)}
+#ui .wp{width:30px;height:30px;background:radial-gradient(circle,#3a4a58 0 24%,#0a1218 25% 38%,transparent 39%)}#ui .wp.lit{background:radial-gradient(circle,#ffe9a8 0 16%,var(--ember) 17% 27%,#2a1608 28% 38%,transparent 39%)}
+.wr{font:500 15px 'Pixelify Sans',monospace;color:#ffd48a;text-shadow:0 2px 0 #0a1218,0 0 5px #000;white-space:nowrap;pointer-events:none}.wq{font:500 24px 'Pixelify Sans',monospace;color:#3a4a5c;pointer-events:none}
+.winfo{width:100%;max-width:440px;display:grid;gap:8px}.winfo b{font:500 21px 'Pixelify Sans',monospace;color:var(--ember);display:block}.winfo small{color:var(--dim);font-size:15px}.winfo p{margin:2px 0 0;font-size:16px;line-height:1.25}
+@media (max-height:480px){.world{flex-direction:row}.wv{height:calc(100vh - 128px)}}
