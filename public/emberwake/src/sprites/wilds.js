@@ -139,4 +139,5 @@ export { widow, caller, binder, dancer, astronomer } from './wanted.js';
 export { orsevar, nythera } from './greats.js';
 export { bearer, long } from './plainfolk.js';
 export { frog, frogB } from './frog.js';
+export { pale, debt, rime } from './sellers.js';
 export { robe, gate, gargoyle } from './sky.js';

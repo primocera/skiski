@@ -46,7 +46,7 @@ export function createFoes(G) {
   function shot(o) { shots.push(o); }
 
   function think(f, dt) {
-    if (f.a.waiting) return; // its picture is still being drawn
+    if (f.a.waiting) { f.show = 0; G.sprites.pre?.(f.a.kind); return; } // its picture is still being drawn
     const h = G.lure || G.H, d = f.d, slow = f.st === 'tell' || f.st === 'act' || f.st === 'die' || f.st === 'feat' ? 1 : f.status.k; f.a.rate = slow; dt *= slow; if (!slow) { f.show = Math.max(f.show || 0, .1); f.a.group.position.copy(f.p); return; } f.t += dt; f.cool -= dt; f.show = (f.show || 0) - dt; f.ab -= dt; f.flinch = (f.flinch || 0) - dt;
     if (f.rage > 0) { f.rage -= dt; if (f.st === 'die' || f.rage <= 0) { f.rage = 0; f.a.aura('', 0); } else f.a.aura('#ff2010', .075 + .03 * Math.sin(G.T * 9)); } const hot = f.rage > 0 ? d.feat : null; if (f.cast && !hot && f.st !== 'feat' && f.lit !== (f.st === 'tell')) { f.lit = f.st === 'tell'; f.a.aura(f.lit ? d.light || '#58b8ff' : '', f.lit ? .04 : 0); } if (f.on && f.st !== 'feat') { f.on = false; if (f.air > 0) feats.calm(f); else if (!hot) f.a.aura('', 0); } // its great move is over, or something ended it
     const dx = h.p.x - f.p.x, dz = h.p.z - f.p.z, dist = Math.hypot(dx, dz) || .01, nx = dx / dist, nz = dz / dist, sees = h.st !== 'dead' && !G.calm && !G.H.buffs.ghost && Math.abs(h.p.y - f.p.y) < 2.6;

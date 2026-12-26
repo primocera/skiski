@@ -94,7 +94,7 @@ export function createGreat(G, id, place = {}) {
   function update(dt, here) {
     if (!here) { if (b.a) b.a.group.visible = false; if (floors.length || wave.length) clear(); return; }
     const h = G.H, d0 = Math.hypot(h.p.x - D.x, h.p.z - D.z); if (!b.a) { if (d0 > 48) return; b.a = sprites.make(id); b.a.scale = D.size; b.a.glow = .6; rest(); } // drawn only when she comes nearer
-    if (b.a.waiting) { sprites.north(id); b.a.group.visible = true; return; } b.a.group.visible = d0 < 40; dtNow = dt;
+    if (b.a.waiting) { sprites.pre(id); /* never north(): that throws away the drawings of everybody else here */ b.a.group.visible = true; return; } b.a.group.visible = d0 < 40; dtNow = dt;
     if (b.st === 'rest') { if (!done() && d0 < D.wake && G.started && !G.calm && (!G.fight || d0 < D.wake - 1.5) && h.st !== 'dead' && h.st !== 'fish') start(); }
     else {
       if (b.status.on) b.status.update(dt); if (run) run.next(); if (b.st === 'die') { b.air = Math.max(0, b.air - dt * 6); b.t += dt; if (b.t > 3.2) { b.on = false; b.st = 'rest'; G.setBoss(null); } }
