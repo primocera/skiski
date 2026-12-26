@@ -85,3 +85,6 @@ button:focus-visible{outline:3px solid var(--ember);outline-offset:-3px}
 .scroll,.world{-webkit-overflow-scrolling:touch}.world{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y!important}.world *{touch-action:pan-y!important}.wv{height:auto;width:min(calc(100vw - 44px),440px)}.world{margin:0 4px 10px}.winfo{padding:0 12px 6px}#ui .wp{scale:.72}.winfo{position:sticky;bottom:0;z-index:3;background:var(--ink);padding-top:8px;flex:none}
 @media (max-height:480px){.world{flex-direction:row;align-items:flex-start}.wv{width:min(56vw,440px)}}
 @media (max-height:480px){.pad .sp0,.pad .sp1{right:calc(72px + var(--sr));bottom:calc(143px + var(--sb))}.pad .lo{right:calc(16px + var(--sr));bottom:calc(108px + var(--sb))}}
+
+/* things to choose from while the flask or ride button is held; the game goes on */
+.strip{position:absolute;right:calc(12px + var(--sr));bottom:calc(224px + var(--sb));display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;gap:8px;max-width:min(300px,86vw);pointer-events:auto;z-index:3;touch-action:none}.strip .k,.pad .strip .k{position:relative;width:52px;height:52px;background:#0f1b24f0!important}.strip .k.sel{background:#6b4a1e!important}@media (max-height:480px){.strip{bottom:calc(200px + var(--sb))}}
