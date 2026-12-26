@@ -3,6 +3,15 @@ import * as THREE from 'three';
 export const FOES2 = {
   // shape 'ice': both fists down, and spikes run away from them in a straight line. `near`: a swing for whoever stands under it
   rimehorn: { name: 'Rimehorn', hp: 290, speed: 2.3, dmg: 26, see: 10, reach: 6, r: .95, h: 3.7, poise: 95, tell: 1.15, act: .2, rec: 1.35, shape: 'ice', range: 8, width: 2.1, heavy: true, near: { dist: 2.7, chance: .5, shape: 'cone', range: 3.2, arc: 130, dmg: 20, tell: .8 }, drop: ['root', 'herb', 'mushroom'], embers: 22 },
+  // shape 'dash': it goes along the shown line itself. `feat`: its one great move (feats.js), `cool` seconds apart
+  griffin: { name: 'Griffin', hp: 260, speed: 3, dmg: 26, see: 11, reach: 6.4, r: .95, h: 3.2, poise: 115, tell: 1.05, act: .5, rec: 1.7, shape: 'dash', range: 8.5, width: 2.2, heavy: true, near: { dist: 3, chance: .5, shape: 'cone', range: 3.1, arc: 110, dmg: 20, tell: .75, act: .18, rec: 1.1 },
+    feat: { kind: 'sky', cool: 13, aloft: 1.35, follow: 9.5, tell: 1, range: 2.7, dmg: 30, rest: 2 }, drop: ['root', 'herb', 'mushroom'], embers: 22 },
+  // `shield`: from the front it stops blows while he only stands or walks. `turn`: how fast he can follow somebody round him, in radians a second
+  orc: { name: 'Ice orc', hp: 200, speed: 3.8, dmg: 22, see: 10, reach: 2.5, r: .7, h: 3.3, poise: 70, tell: .8, act: .16, rec: 1.15, shape: 'cone', range: 3.1, arc: 110, shield: true, turn: 3.2, turns: true,
+    feat: { kind: 'cry', cool: 15, near: 9, tell: 1, time: 6, speed: 1.3, dmg: 1.25, quick: .8 }, drop: ['root', 'herb', 'mushroom'], embers: 18 },
+  // `ahead`: the circle lies where the club comes down, not round his feet
+  ogre: { name: 'Frost ogre', hp: 520, speed: 1.9, dmg: 38, see: 11, reach: 4.4, r: 1.2, h: 4.9, poise: 150, tell: 1.5, act: .2, rec: 1.7, shape: 'circle', range: 2.7, ahead: 3.3, heavy: true, near: { dist: 3.4, chance: .55, shape: 'cone', range: 4, arc: 200, dmg: 30, tell: 1.05, act: .2, rec: 1.4 },
+    feat: { kind: 'breath', cool: 14, tell: 1.6, range: 6.6, arc: 64, dmg: 18, blow: .7, hits: .45, chill: 2.5 }, drop: ['root', 'herb', 'mushroom'], embers: 34 },
 };
 
 // ---- what arrows leave behind. t.status.add('burn' | 'slow' | 'frost' | 'thorn', { dmg, time }); arrows.js reads burn, slow, freeze and thorn (seconds left) and frost (hits so far, 0 to 2)

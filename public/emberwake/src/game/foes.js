@@ -2,31 +2,36 @@
 import * as THREE from 'three';
 import { FOES } from '../data.js';
 import { FOES2, makeStatus, makeIce } from './foes2.js';
+import { makeFeats } from './feats.js';
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 export function createFoes(G) {
   const { world, sprites, fx, tells, audio } = G, list = [], shots = [];
   const V = new THREE.Vector3(); let ice = null; Object.defineProperty(G, 'ice', { get: () => ice ||= makeIce(G) }); // made when the first one who needs it is there
   function spawn(kind, x, z, camp, art) {
-    const d = FOES[kind] || FOES2[kind], f = { kind, d, a: art || sprites.make(kind), p: new THREE.Vector3(x, 0, z), home: { x, z }, hp: d.hp, max: d.hp, poise: d.poise, st: 'idle', t: rnd(2), dx: 0, dz: 1, kx: 0, kz: 0, cool: rnd(1, 2), side: Math.random() < .5 ? -1 : 1, camp, r: d.r, h: d.h, seen: 0 };
+    const d = FOES[kind] || FOES2[kind], f = { kind, d, a: art || sprites.make(kind), p: new THREE.Vector3(x, 0, z), home: { x, z }, hp: d.hp, max: d.hp, poise: d.poise, st: 'idle', t: rnd(2), dx: 0, dz: 1, kx: 0, kz: 0, cool: rnd(1, 2), side: Math.random() < .5 ? -1 : 1, camp, r: d.r, h: d.h, seen: 0, ab: d.feat ? rnd(1.5, 4) : 0, air: 0, rage: 0, rest: 0 };
     world.collide(f.p, d.r); f.home.x = f.p.x; f.home.z = f.p.z; f.p.y = world.heightAt(f.p.x, f.p.z); f.a.group.position.copy(f.p); anim(f, 'idle', true); f.status = makeStatus(G, f); f.frozen = () => frozen(f); if (d.shape === 'ice') G.ice.run; list.push(f); return f;
   }
   function anim(f, n, loop = false, speed = 1) { if (f.an === n && loop) return; f.an = n; f.a.setAnim(n, { loop, speed }); }
   const go = (f, st) => { f.st = st; f.t = 0; };
+  const feats = makeFeats(G, { go, anim, stagger: (f, t) => stagger(f, t), list });
   function fillCamp(c, i) { c.alive = c.kinds.length; c.clearedAt = 0; c.kinds.forEach((k, j) => { const a = j / c.kinds.length * 6.28 + i, r = c.kinds.length > 1 ? c.r * .6 : 0; spawn(k, c.x + Math.cos(a) * r, c.z + Math.sin(a) * r, c); }); }
   world.camps.forEach(fillCamp);
 
   function hurt(f, dmg, dx, dz, o = {}) {
-    if (f.st === 'die') return false; if (o.dot) return sting(f, dmg); let crit = o.crit, shell = false;
+    if (f.st === 'die' || f.air > .5) return false; if (o.dot) return sting(f, dmg); let crit = o.crit, shell = false;
     if (f.d.shell && f.st !== 'stagger' && !o.skill && dx * f.dx + dz * f.dz < -.25) { dmg *= .3; shell = true; if (!G.once.shell) { G.once.shell = 1; G.ui.toast('Its shell is thick. Get behind it, or parry.'); } }
+    const stop = f.d.shield && ['idle', 'notice', 'chase', 'back', 'feat'].includes(f.st) && !(f.status.freeze > 0) && !o.skill && dx * f.dx + dz * f.dz < -.25; if (stop) { dmg *= .1; shell = true; crit = false; }
     if (f.st === 'stagger') { dmg *= 1.6; crit = true; }
     dmg = Math.max(1, Math.round(dmg * rnd(.92, 1.08))); f.hp -= dmg; f.poise -= (o.poise || 8) * (shell ? .3 : 1); f.seen = 6; f.show = 3; alert(f);
     f.a.flash(shell ? '#ffd9a0' : '#ffffff'); V.copy(f.p); V.y += f.h * .55; fx.hit(V, { x: dx, z: dz }, !!crit); V.y += f.h * .6; fx.number(V, dmg, !!crit); audio.sfx(shell ? 'clang' : crit ? 'crit' : 'hit', { pan: G.pan(f.p) });
     const k = (o.knock || 1) * (f.d.r > .7 ? .3 : 1) * (f.status.freeze > 0 ? 0 : 1) * (shell ? .3 : 1); f.kx += dx * k * 4; f.kz += dz * k * 4;
     if (f.hp <= 0) return die(f, dx, dz), true;
-    if (f.status.freeze > 0) return true; if (f.poise <= 0) stagger(f, 1.1); else if (!f.d.heavy && f.st !== 'tell' && f.st !== 'act' && f.st !== 'stagger' && !f.d.shell) { go(f, 'hurt'); anim(f, 'hurt'); }
+    if (f.status.freeze > 0) return true; if (stop) return false; if (f.d.shield && f.st === 'feat') return stagger(f, .9), true; // a blow past the shield cuts the war cry short
+    if (f.d.shield && f.poise > 0) { if (f.st === 'rec' || f.flinch > 0) return true; f.flinch = 1.4; }
+    if (f.poise <= 0) stagger(f, 1.1); else if (!f.d.heavy && f.st !== 'tell' && f.st !== 'act' && f.st !== 'stagger' && !f.d.shell) { go(f, 'hurt'); anim(f, 'hurt'); }
     return true;
   }
-  function stagger(f, time = 1.5) { f.tell?.end(); f.tell = null; f.poise = f.d.poise; go(f, 'stagger'); f.stagger = time; anim(f, 'stagger', true); audio.sfx('stagger', { pan: G.pan(f.p) }); }
+  function stagger(f, time = 1.5) { f.tell?.end(); f.tell = null; f.rest = 0; if (f.st === 'feat') feats.calm(f); f.poise = f.d.poise; go(f, 'stagger'); f.stagger = time; anim(f, 'stagger', true); audio.sfx('stagger', { pan: G.pan(f.p) }); }
   // fire and thorns go on hurting, but never throw anyone out of what they do
   function sting(f, dmg) { dmg = Math.max(1, Math.round(dmg)); f.hp -= dmg; f.seen = 6; f.show = 3; V.copy(f.p); V.y += f.h * 1.1; fx.number(V, dmg, false); if (f.hp <= 0) die(f, 0, 0); return true; }
   function frozen(f) { f.tell?.end(); f.tell = null; f.combo = 0; f.cool = Math.max(f.cool, .5); go(f, 'chase'); audio.sfx('clang', { pitch: 1.5, pan: G.pan(f.p) }); }
@@ -38,7 +43,8 @@ export function createFoes(G) {
 
   function think(f, dt) {
     if (f.a.waiting) return; // its picture is still being drawn
-    const h = G.lure || G.H, d = f.d, slow = f.st === 'tell' || f.st === 'act' || f.st === 'die' ? 1 : f.status.k; f.a.rate = slow; dt *= slow; if (!slow) { f.show = Math.max(f.show || 0, .1); f.a.group.position.copy(f.p); return; } f.t += dt; f.cool -= dt; f.show = (f.show || 0) - dt;
+    const h = G.lure || G.H, d = f.d, slow = f.st === 'tell' || f.st === 'act' || f.st === 'die' || f.st === 'feat' ? 1 : f.status.k; f.a.rate = slow; dt *= slow; if (!slow) { f.show = Math.max(f.show || 0, .1); f.a.group.position.copy(f.p); return; } f.t += dt; f.cool -= dt; f.show = (f.show || 0) - dt; f.ab -= dt; f.flinch = (f.flinch || 0) - dt;
+    if (f.rage > 0) { f.rage -= dt; if (f.st === 'die' || f.rage <= 0) { f.rage = 0; f.a.aura('', 0); } else f.a.aura('#ff2010', .075 + .03 * Math.sin(G.T * 9)); } const hot = f.rage > 0 ? d.feat : null; if (f.on && f.st !== 'feat') { f.on = false; if (f.air > 0) feats.calm(f); else if (!hot) f.a.aura('', 0); } // its great move is over, or something ended it
     const dx = h.p.x - f.p.x, dz = h.p.z - f.p.z, dist = Math.hypot(dx, dz) || .01, nx = dx / dist, nz = dz / dist, sees = h.st !== 'dead' && !G.calm && Math.abs(h.p.y - f.p.y) < 2.6;
     f.p.x += f.kx * dt; f.p.z += f.kz * dt; const fr = Math.exp(-9 * dt); f.kx *= fr; f.kz *= fr;
     let vx = 0, vz = 0, face = true; const m = f.m || d; // the blow it has chosen
@@ -52,36 +58,43 @@ export function createFoes(G) {
       case 'notice': if (f.t > .35) go(f, 'chase'); f.dx = nx; f.dz = nz; break;
       case 'chase': {
         if (!sees || Math.hypot(f.p.x - f.home.x, f.p.z - f.home.z) > 20) { f.seen -= dt * (sees ? 3 : 2); if (f.seen <= 0) { go(f, 'back'); break; } } else f.seen = 6;
-        f.dx = nx; f.dz = nz; const busy = list.filter(o => o !== f && (o.st === 'tell' || o.st === 'act')).length, ready = f.cool <= 0 && busy < 2;
+        if (d.turn) follow(f, nx, nz, dt); else { f.dx = nx; f.dz = nz; } const busy = list.filter(o => o !== f && (o.st === 'tell' || o.st === 'act' || o.st === 'feat')).length, ready = f.cool <= 0 && busy < (d.turns && !hot ? 1 : 2); // `turns`: one after the other, until the war cry
+        if (d.feat && f.ab <= 0 && ready && feats.start(f, dist)) break;
         if (d.shot) { // keep a good distance
           const want = dist < 5 ? -1 : dist > d.reach ? 1 : 0; vx = nx * want - nz * f.side * .45; vz = nz * want + nx * f.side * .45; if (ready && dist < d.reach + 2 && dist > 2.5) { begin(f); break; }
         } else { const near = ready ? d.reach * .92 : 3.6; if (dist > near + .3) { vx = nx; vz = nz; } else if (!ready) { const b = dist < 2.6 ? -.7 : 0; vx = -nz * f.side * .5 + nx * b; vz = nx * f.side * .5 + nz * b; } if (ready && dist <= d.reach + .35) { const n = d.near; f.m = n && dist < n.dist && Math.random() < n.chance ? n : null; begin(f); break; } }
         for (const o of list) if (o !== f && o.st !== 'die') { const ex = f.p.x - o.p.x, ez = f.p.z - o.p.z, ed = Math.hypot(ex, ez) || .01, m = f.r + o.r + .5; if (ed < m) { vx += ex / ed * (m - ed) * 2; vz += ez / ed * (m - ed) * 2; } }
-        const sp = d.speed * (dist > 6 ? 1.15 : 1); vx *= sp; vz *= sp; const mv = Math.hypot(vx, vz); if (mv > sp * 1.2) { vx *= sp * 1.2 / mv; vz *= sp * 1.2 / mv; } anim(f, mv > .3 ? 'run' : 'idle', true, Math.min(1.2, mv / 3)); break; }
+        const sp = d.speed * (dist > 6 ? 1.15 : 1) * (hot ? hot.speed : 1); vx *= sp; vz *= sp; const mv = Math.hypot(vx, vz); if (mv > sp * 1.2) { vx *= sp * 1.2 / mv; vz *= sp * 1.2 / mv; } anim(f, mv > .3 ? 'run' : 'idle', true, Math.min(1.2, mv / 3)); break; }
       case 'tell': {
-        if (f.t < f.tt * .6) { f.dx = nx; f.dz = nz; } if (f.tell) f.tell.place(f.p.x, f.p.z, f.dx, f.dz);
-        if (f.t >= f.tt) { go(f, 'act'); anim(f, f.m ? 'atk2' : 'atk'); f.hitDone = false; f.tell = null; if (d.shot) shoot(f); else if (m.shape === 'ice') { f.hitDone = true; audio.sfx('slam', { pitch: 1.15, pan: G.pan(f.p) }); G.shake(.35); G.ice.run({ x: f.p.x, z: f.p.z, dx: f.dx, dz: f.dz, len: m.range, width: m.width, dmg: m.dmg, src: f }); } else { audio.sfx(m.shape === 'circle' ? 'slam' : 'swipe', { pan: G.pan(f.p) }); V.copy(f.p); V.y += .7; m.shape === 'circle' ? (fx.dust(f.p), G.shake(.35)) : fx.slash(V, { x: f.dx, z: f.dz }, 'claw'); } } break; }
+        if (f.t < f.tt * .6) { f.dx = nx; f.dz = nz; } const ah = m.ahead || 0; if (f.tell) f.tell.place(f.p.x + f.dx * ah, f.p.z + f.dz * ah, f.dx, f.dz);
+        if (f.t >= f.tt) { go(f, 'act'); anim(f, f.m ? 'atk2' : 'atk'); f.hitDone = false; f.tell = null; if (d.shot) shoot(f); else if (m.shape === 'dash') { f.run = { x: f.p.x, z: f.p.z, y: f.p.y, s: 0 }; fx.dust(f.p); audio.sfx('bossswing', { pitch: 1.3, vol: .7, pan: G.pan(f.p) }); } else if (m.shape === 'ice') { f.hitDone = true; audio.sfx('slam', { pitch: 1.15, pan: G.pan(f.p) }); G.shake(.35); G.ice.run({ x: f.p.x, z: f.p.z, dx: f.dx, dz: f.dz, len: m.range, width: m.width, dmg: m.dmg, src: f }); } else { audio.sfx(m.shape === 'circle' ? 'slam' : 'swipe', { pan: G.pan(f.p) }); V.copy(f.p); V.y += .7; m.shape === 'circle' ? (fx.dust(ah ? V.set(f.p.x + f.dx * ah, f.p.y, f.p.z + f.dz * ah) : f.p), G.shake(ah ? .55 : .35)) : fx.slash(V, { x: f.dx, z: f.dz }, 'claw'); } } break; }
+      case 'feat': feats.step(f, dt); break;
       case 'act':
+        if (m.shape === 'dash') { // along the line, until its end or something in the way
+          const R = f.run, a = (h.p.x - R.x) * f.dx + (h.p.z - R.z) * f.dz, b = Math.abs((h.p.x - R.x) * -f.dz + (h.p.z - R.z) * f.dx), v = (m.range - 1) / m.act, was = (f.p.x - R.x) * f.dx + (f.p.z - R.z) * f.dz;
+          if (!f.hitDone && a > -.3 && a < m.range + h.r && Math.abs(a - was - .7) < 1.1 && b < m.width / 2 + h.r * .5) { f.hitDone = true; if (G.lure) G.lure.hit(f); else G.strike(m.dmg, f); if (f.st !== 'act') break; }
+          if (f.t > m.act || R.s - was > .6 || Math.abs(world.heightAt(f.p.x + f.dx * .5, f.p.z + f.dz * .5) - f.p.y) > 1.1) { go(f, 'rec'); fx.dust(f.p); break; } vx = f.dx * v; vz = f.dz * v; R.s = was + v * dt; break; }
         if (d.lunge) { vx = f.dx * d.lunge / d.act * .6; vz = f.dz * d.lunge / d.act * .6; }
-        if (!d.shot && !f.hitDone && dist < m.range + h.r && (m.shape === 'circle' || (nx * f.dx + nz * f.dz) > Math.cos(m.arc * Math.PI / 360 + .12))) { f.hitDone = true; if (G.lure) G.lure.hit(f); else G.strike(m.dmg, f); }
-        if (f.t > d.act) { if (d.second && !f.combo && dist < 4 && f.st === 'act') { f.combo = 1; begin(f, d.second); } else { f.combo = 0; go(f, 'rec'); } } break;
-      case 'rec': if (f.t > .25) anim(f, 'idle', true); if (f.t > d.rec) { f.cool = rnd(.6, 1.5); f.side *= Math.random() < .4 ? -1 : 1; go(f, 'chase'); } face = false; break;
-      case 'hurt': if (f.t > .26) go(f, 'chase'); break;
+        if (!d.shot && !f.hitDone && (m.ahead ? Math.hypot(dx - f.dx * m.ahead, dz - f.dz * m.ahead) : dist) < m.range + h.r && (m.shape === 'circle' || (nx * f.dx + nz * f.dz) > Math.cos(m.arc * Math.PI / 360 + .12))) { f.hitDone = true; if (G.lure) G.lure.hit(f); else G.strike(m.dmg * (hot ? hot.dmg : 1), f); }
+        if (f.t > (m.act ?? d.act)) { if (d.second && !f.combo && dist < 4 && f.st === 'act') { f.combo = 1; begin(f, d.second); } else { f.combo = 0; go(f, 'rec'); } } break;
+      case 'rec': if (f.t > .25) anim(f, f.rest ? 'stagger' : 'idle', true); if (f.t > (f.rest || (m.rec ?? d.rec) * (hot ? hot.quick : 1))) { f.rest = 0; f.cool = rnd(.6, 1.5); f.side *= Math.random() < .4 ? -1 : 1; go(f, 'chase'); } face = false; break;
+      case 'hurt': if (d.turn) follow(f, nx, nz, dt); if (f.t > .26) go(f, 'chase'); break;
       case 'stagger': face = false; if (f.t > f.stagger) { f.cool = .4; go(f, 'chase'); } break;
       case 'back': { const bx = f.home.x - f.p.x, bz = f.home.z - f.p.z, bd = Math.hypot(bx, bz); f.hp = Math.min(f.max, f.hp + 30 * dt); if (bd < .4 || f.t > 9) { if (f.t > 9) { f.p.x = f.home.x; f.p.z = f.home.z; } go(f, 'idle'); f.seen = 0; } else { f.dx = bx / bd; f.dz = bz / bd; vx = f.dx * d.speed; vz = f.dz * d.speed; anim(f, 'run', true); if (sees && dist < d.see * .6 && f.t > 1) { f.seen = 6; go(f, 'chase'); } } break; }
       case 'die': f.p.y = world.heightAt(f.p.x, f.p.z); if (f.t > 1.1) { f.a.remove(); f.gone = true; } break;
     }
     f.p.x += vx * dt; f.p.z += vz * dt; world.collide(f.p, f.r); f.p.y += (world.heightAt(f.p.x, f.p.z) - f.p.y) * Math.min(1, dt * 14);
-    f.a.group.position.copy(f.p); f.a.face(f.dx, f.dz);
+    f.a.group.position.copy(f.p); f.a.group.position.y += f.air; f.a.face(f.dx, f.dz);
   }
-  function begin(f, time) { const d = f.d, m = f.m || d; go(f, 'tell'); f.tt = time || m.tell; anim(f, f.m ? 'tell2' : 'tell', false, 1 / Math.max(.4, f.tt)); audio.sfx('tell', { vol: .5, pan: G.pan(f.p) }); if (!d.shot) f.tell = m.shape === 'ice' ? tells.line(f.p.x, f.p.z, f.dx, f.dz, m.range, m.width, f.tt) : m.shape === 'circle' ? tells.circle(f.p.x, f.p.z, m.range, f.tt) : tells.cone(f.p.x, f.p.z, f.dx, f.dz, m.range, m.arc, f.tt); }
+  function follow(f, x, z, dt) { const a = Math.atan2(f.dx, f.dz), q = Math.atan2(x, z) - a, w = Math.atan2(Math.sin(q), Math.cos(q)), m = f.d.turn * dt, b = a + Math.max(-m, Math.min(m, w)); f.dx = Math.sin(b); f.dz = Math.cos(b); }
+  function begin(f, time) { const d = f.d, m = f.m || d; f.rest = 0; go(f, 'tell'); f.tt = (time || m.tell) * (f.rage > 0 ? d.feat.quick : 1); anim(f, f.m ? 'tell2' : 'tell', false, 1 / Math.max(.4, f.tt)); audio.sfx('tell', { vol: .5, pan: G.pan(f.p) }); if (!d.shot) f.tell = m.shape === 'ice' || m.shape === 'dash' ? tells.line(f.p.x, f.p.z, f.dx, f.dz, m.range, m.width, f.tt) : m.shape === 'circle' ? tells.circle(f.p.x + f.dx * (m.ahead || 0), f.p.z + f.dz * (m.ahead || 0), m.range, f.tt) : tells.cone(f.p.x, f.p.z, f.dx, f.dz, m.range, m.arc, f.tt); }
 
   function update(dt) {
-    const h = G.H; let fight = 0; ice?.update(dt);
+    const h = G.H; let fight = 0; ice?.update(dt); feats.update(dt);
     const B = G.boss; if (B?.on && !B.ownStatus) { const s = B.status ||= makeStatus(G, B, true); s.update(dt); B.k = B.now || B.extra?.length || B.waves?.length || B.st !== 'fight' ? 1 : s.k; } // the old bosses burn too
     for (let i = list.length; i--;) { const f = list[i], far = Math.abs(f.p.z - h.p.z) > 34 || Math.abs(f.p.x - h.p.x) > 34; f.a.group.visible = !far; if (far && f.st === 'idle') continue; if (f.status.on) f.status.update(dt); think(f, dt); if (f.gone) list.splice(i, 1); else if (f.st !== 'idle' && f.st !== 'die' && f.st !== 'back') fight++; }
     for (let i = shots.length; i--;) { const s = shots[i], p = s.pr.pos; s.t += dt; p.x += s.dir.x * s.sp * dt; p.z += s.dir.z * s.sp * dt; p.y += (s.y - p.y) * Math.min(1, dt * 3); let end = s.t > (s.life || 2.2) || p.y < world.heightAt(p.x, p.z) - .2;
-      if (s.mine) { for (const f of G.targets()) if (Math.hypot(f.p.x - p.x, f.p.z - p.z) < f.r + (s.r || .35) && !(s.hit ||= new Set()).has(f)) { s.hit.add(f); f.hurt(s.dmg, s.dir.x, s.dir.z, s.o); if (!s.pierce) { end = true; break; } } }
+      if (s.mine) { for (const f of G.targets()) if (!(f.air > .5) && Math.hypot(f.p.x - p.x, f.p.z - p.z) < f.r + (s.r || .35) && !(s.hit ||= new Set()).has(f)) { s.hit.add(f); f.hurt(s.dmg, s.dir.x, s.dir.z, s.o); if (!s.pierce) { end = true; break; } } }
       else if (Math.hypot(h.p.x - p.x, h.p.z - p.z) < h.r + .3) { const r = G.strike(s.dmg, s.src, s); if (r === 'perfect') { s.mine = true; s.dir.set(s.src.p.x - p.x, 0, s.src.p.z - p.z).normalize(); s.sp *= 1.7; s.t = 0; s.dmg *= 2.4; s.y = s.src.p.y + s.src.h * .5; s.o = { crit: true, poise: 30 }; } else if (r !== 'evade') end = true; }
       if (end) { s.pr.remove(); shots.splice(i, 1); } }
     world.camps.forEach((c, i) => { if (c.alive <= 0 && c.clearedAt && G.T - c.clearedAt > 150 && Math.hypot(c.x - h.p.x, c.z - h.p.z) > 40) fillCamp(c, i); });
@@ -89,6 +102,6 @@ export function createFoes(G) {
   }
   const wrap = f => (f.hurt ||= (a, b, c, o) => hurt(f, a, b, c, o), f);
   // foes of the land one leaves wait where they are; camps of a new land are filled the first time
-  function swap(bank) { ice?.clear(); const old = list.splice(0); for (const f of old) { f.tell?.end(); f.tell = null; if (f.st !== 'idle' && f.st !== 'die') { go(f, 'back'); f.seen = 0; } f.a.group.visible = false; } if (bank) list.push(...bank); else { world.camps.forEach(fillCamp); list.forEach(wrap); } return old; }
-  return { swap, list, shots, spawn, update, hurt, stagger, shot, wrap, clearShots() { for (const s of shots) s.pr.remove(); shots.length = 0; }, reset() { for (const f of list) { f.tell?.end(); f.a.remove(); } list.length = 0; world.camps.forEach(fillCamp); }, removeSummons() { for (let i = list.length; i--;) if (!list[i].camp) { list[i].tell?.end(); list[i].a.remove(); list.splice(i, 1); } } };
+  function swap(bank) { ice?.clear(); feats.clear(); const old = list.splice(0); for (const f of old) { f.tell?.end(); f.tell = null; if (f.d.feat) feats.calm(f); if (f.st !== 'idle' && f.st !== 'die') { go(f, 'back'); f.seen = 0; } f.a.group.visible = false; } if (bank) list.push(...bank); else { world.camps.forEach(fillCamp); list.forEach(wrap); } return old; }
+  return { swap, feats, list, shots, spawn, update, hurt, stagger, shot, wrap, clearShots() { for (const s of shots) s.pr.remove(); shots.length = 0; }, reset() { for (const f of list) { f.tell?.end(); f.a.remove(); } list.length = 0; world.camps.forEach(fillCamp); }, removeSummons() { for (let i = list.length; i--;) if (!list[i].camp) { list[i].tell?.end(); list[i].a.remove(); list.splice(i, 1); } } };
 }
