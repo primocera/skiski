@@ -1,9 +1,9 @@
 // Skaldra, the storm on the mountain. Same interface as the guardians of the east: rests, wakes, three phases, lets go, falls.
-// Amber blows can be parried, red ones must be left. Her great one: the spines on her back light up one by one, and when the last one is lit the ray comes and sweeps the ground.
+// She gives nothing away: no marks on the ground and no long wind-up, one blow after the other (the user's wish). The claw and the wings can still be parried by whoever is quick enough.
 import * as THREE from 'three';
 import { makeStatus } from './foes2.js';
 const V = new THREE.Vector3(), W = new THREE.Vector3(), R3 = new THREE.Vector3(), U3 = new THREE.Vector3(), S = Math.sin, C = Math.cos, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-export const SKALDRA = { title: 'Skaldra', sub: 'The storm sleeps in her spines', x: 0, z: -92, face: [.35, .94], wake: 8, arena: 11, leash: 22, r: 1.8, h: 5.2, hp: 2100, speed: 3, size: .8, tint: [.5, 1.3, 2.6], embers: 180, again: 'Call the storm back', rest: 'The sky is quiet', win: 'You feel sturdier' };
+export const SKALDRA = { title: 'Skaldra', sub: 'The storm sleeps in her spines', x: 0, z: -92, face: [.35, .94], wake: 8, arena: 11, leash: 22, r: 1.8, h: 5.2, hp: 2100, speed: 4.4, size: .8, tint: [.5, 1.3, 2.6], embers: 180, again: 'Call the storm back', rest: 'The sky is quiet', win: 'You feel sturdier' };
 const MOUTH = [[-.7, 79.7], [60.1, 90.6], [85.7, 117.4], [61.1, 144.4], [.7, 155.8]]; // in pixels of the picture, one for each side: test/ch2/build-mouth.mjs
 
 // lightning: jagged ribbons in one mesh, looking at the camera, new corners fifteen times a second
@@ -20,7 +20,7 @@ function makeBolts(G) {
 }
 
 export function createSkaldra(G, place = {}) {
-  const D = { ...SKALDRA, ...place }, { world, sprites, fx, tells, audio, scene } = G, col = new THREE.Color(...D.tint);
+  const D = { ...SKALDRA, ...place }, { world, sprites, fx, audio, scene } = G, tells = { place() {}, cone: () => tells, circle: () => tells, line: () => tells, clear() { G.tells.clear(); } }, col = new THREE.Color(...D.tint);
   const b = { id: 'skaldra', wild: true, title: D.title, p: new THREE.Vector3(D.x, 0, D.z), a: null, on: false, hp: 0, max: D.hp, r: D.r, h: D.h, dx: D.face[0], dz: D.face[1], poise: 100, phase: 1, st: 'rest', kind: 'boss', now: null, stun: false, inv: false, air: 0, ownStatus: true, frame: 1.3, hurt };
   b.status = makeStatus(G, b, true); let run = null, dtNow = 0, extra = [], wave = [], sky = [], ray = null, last = '', away = 0, count = 0, bolts = null; const done = () => (G.S.guards ||= {}).skaldra > 0;
   const ringGeo = new THREE.RingGeometry(.93, 1, 72).rotateX(-Math.PI / 2), T = t => t * [1, 1, .93, .86][b.phase];
@@ -43,53 +43,52 @@ export function createSkaldra(G, place = {}) {
     let t = 0, hit = false; while (t < time) { yield; t += dtNow; b.now.left = time - t; if (t < time * .55) turn(.12); c.place(b.p.x, b.p.z, b.dx, b.dz); if (!hit && t > time - .1) { hit = true; anim('claw'); } }
     V.copy(b.p); V.y += 1; fx.slash(V, { x: b.dx, z: b.dz }, 'soul'); audio.sfx('bossswing'); G.shake(.25); const h = to(); b.now = null;
     if (h.d < R + G.H.r && h.x * b.dx + h.z * b.dz > C(arc * Math.PI / 360 + .1) && G.strike(22, b) === 'perfect') { b.poise -= 28; if (b.poise > 0) { anim('hurt'); yield* wait(.6); } return true; }
-    yield* wait(.35); return false;
+    yield* wait(.16); return false;
   }
   // the claw goes into the ground: three lines of ice
   function* spikes() {
-    turn(1); const time = T(.95), a0 = Math.atan2(b.dx, b.dz), L = 11, w = 1.7, dirs = [-.42, 0, .42].map(o => [S(a0 + o), C(a0 + o)]); for (const [x, z] of dirs) tells.line(b.p.x, b.p.z, x, z, L, w, time, { red: true }); anim('claw_w', false, time * .8); audio.sfx('bosstell', { pitch: 1.2 });
-    const h = to(), best = dirs.reduce((p, q) => q[0] * h.x + q[1] * h.z > p[0] * h.x + p[1] * h.z ? q : p); b.now = { type: 'line', x: b.p.x, z: b.p.z, dx: best[0], dz: best[1], w: w / 2, len: L }; yield* wait(time - .1); anim('claw'); yield* wait(.1); audio.sfx('slam', { pitch: 1.2 }); G.shake(.5);
-    for (const [dx, dz] of dirs) G.ice.run({ x: b.p.x + dx, z: b.p.z + dz, dx, dz, len: L - 1, width: w, speed: 17, dmg: 20, src: b, red: true }); yield* wait(.55); b.now = null; yield* wait(.5); anim('idle', true);
+    turn(1); const time = T(.36), a0 = Math.atan2(b.dx, b.dz), L = 11, w = 1.7, dirs = [-.42, 0, .42].map(o => [S(a0 + o), C(a0 + o)]); for (const [x, z] of dirs) tells.line(b.p.x, b.p.z, x, z, L, w, time, { red: true }); anim('claw_w', false, time * .8); audio.sfx('bosstell', { pitch: 1.2 });
+    const h = to(), best = dirs.reduce((p, q) => q[0] * h.x + q[1] * h.z > p[0] * h.x + p[1] * h.z ? q : p); b.now = { type: 'line', x: b.p.x, z: b.p.z, dx: best[0], dz: best[1], w: w / 2, len: L }; yield* wait(Math.max(0, time - .1)); anim('claw'); yield* wait(.1); audio.sfx('slam', { pitch: 1.2 }); G.shake(.5);
+    for (const [dx, dz] of dirs) G.ice.run({ x: b.p.x + dx, z: b.p.z + dz, dx, dz, len: L - 1, width: w, speed: 17, dmg: 20, src: b, red: true }); yield* wait(.4); b.now = null; anim('idle', true);
   }
   const MOVES = {
     spikes,
-    *claws() { yield* near(4.2, 2.2); if (yield* claw(.9)) return; if (b.phase > 1 && to().d < 6.5) yield* claw(.6); yield* wait(.25); },
+    *claws() { for (let i = 0; i < b.phase + 1; i++) { yield* near(4, i ? .6 : 1.6); if (yield* claw(i ? .24 : .32)) return; } },
     // both wings: snow, a push, and a gap to close again
     *gust() {
-      yield* near(5, 1.2); turn(1); const time = T(1), R = 9, arc = 110, c = tells.cone(b.p.x, b.p.z, b.dx, b.dz, R, arc, time); anim('gust_w', false, time * .85); audio.sfx('bosstell', { pitch: .7 }); b.now = { type: 'sweep', left: time, total: time };
+      yield* near(5, 1.2); turn(1); const time = T(.36), R = 9, arc = 110, c = tells.cone(b.p.x, b.p.z, b.dx, b.dz, R, arc, time); anim('gust_w', false, time * .85); audio.sfx('bosstell', { pitch: .7 }); b.now = { type: 'sweep', left: time, total: time };
       let t = 0; while (t < time) { yield; t += dtNow; b.now.left = time - t; if (t < time * .5) { turn(.12); c.place(b.p.x, b.p.z, b.dx, b.dz); } } b.now = null; anim('fly', true); audio.sfx('charge', { pitch: .7 }); G.shake(.45);
       const h = to(); if (h.d < R && h.x * b.dx + h.z * b.dz > C(arc * Math.PI / 360 + .06)) { const r = G.strike(12, b); if (r === 'perfect') { b.poise -= 28; anim('hurt'); yield* wait(.6); return; } if (r !== 'evade') { G.H.kx += h.x * 26; G.H.kz += h.z * 26; } }
       const a0 = Math.atan2(b.dx, b.dz); for (let i = 0; i < 9; i++) { const a = a0 + rnd(-.9, .9), q = rnd(2, 7); fx.dust({ x: b.p.x + S(a) * q, z: b.p.z + C(a) * q }); if (i % 3 === 2) yield* wait(.1); }
-      yield* wait(.35); anim('idle', true); if (b.phase > 1) yield* spikes(); else yield* wait(.5);
+      anim('idle', true); if (b.phase > 1) yield* spikes();
     },
     // the great one
     *beam() {
-      turn(1); const n = b.phase > 2 ? 2 : 1, arc = 104, half = arc * Math.PI / 360, R = 12.5, load = T(2), a0 = Math.atan2(b.dx, b.dz), dir = Math.random() < .5 ? 1 : -1; tells.cone(b.p.x, b.p.z, b.dx, b.dz, R, arc, load, { red: true }); anim('beam_w', false, load); audio.sfx('bosstell', { pitch: .5 });
-      if (!G.once.ray) { G.once.ray = 1; G.ui.toast('When the last spine is lit, the ray comes'); }
-      b.now = { type: 'line', x: b.p.x, z: b.p.z, dx: b.dx, dz: b.dz, w: 1, len: R, wide: half, left: load }; let t = 0, lit = 0; while (t < load) { yield; t += dtNow; b.now.left = load - t; const k = Math.floor(t / load * 6); if (k > lit) { lit = k; audio.sfx('tell', { pitch: .8 + k * .14, vol: .8 }); } }
+      turn(1); const n = b.phase > 2 ? 2 : 1, arc = 104, half = arc * Math.PI / 360, R = 12.5, load = T(.3), a0 = Math.atan2(b.dx, b.dz), dir = Math.random() < .5 ? 1 : -1; tells.cone(b.p.x, b.p.z, b.dx, b.dz, R, arc, load, { red: true }); anim('beam_w', false, load); audio.sfx('bosstell', { pitch: .5 });
+      b.now = { type: 'line', x: b.p.x, z: b.p.z, dx: b.dx, dz: b.dz, w: 1, len: R, wide: half, left: load }; let t = 0; while (t < load) { yield; t += dtNow; b.now.left = load - t; }
       const x0 = b.dx, z0 = b.dz; anim('beam', true); audio.sfx('wave', { pitch: .7 }); G.shake(.8);
-      for (let i = 0; i < n; i++) { const time = 1.7, d = i ? -dir : dir; t = 0; ray = { a: a0 - d * half, hit: false, len: 0 }; let snd = 0;
+      for (let i = 0; i < n; i++) { const time = 1.25, d = i ? -dir : dir; t = 0; ray = { a: a0 - d * half, hit: false, len: 0 }; let snd = 0;
         while (t < time) { const a = a0 + d * half * (2 * t / time - 1); ray.a = a; ray.len = Math.min(R, ray.len + dtNow * 60); b.dx = S(a); b.dz = C(a); b.now.dx = b.dx; b.now.dz = b.dz; G.shake(.22); if ((snd += dtNow) > .28) { snd = 0; audio.sfx('wisp', { pitch: .6 + rnd(0, .3), vol: .7 }); fx.dust({ x: b.p.x + b.dx * rnd(4, 11), z: b.p.z + b.dz * rnd(4, 11) }); }
           const x = G.H.p.x - b.p.x, z = G.H.p.z - b.p.z, l = x * b.dx + z * b.dz, s = Math.abs(x * -b.dz + z * b.dx); if (!ray.hit && l > 1 && l < ray.len + .3 && s < .75 + G.H.r * .5) ray.hit = G.strike(28, b, null, true) !== 'evade'; yield; t += dtNow; } }
-      ray = null; b.now = null; b.dx = x0; b.dz = z0; anim('idle', true); yield* breathe(1.5, .06); // out of breath: the time to strike
+      ray = null; b.now = null; b.dx = x0; b.dz = z0; anim('idle', true); yield* breathe(.7, .06);
     },
     // up, over, and down where the ring is
     *dive(n = b.phase > 2 ? 2 : 1) {
       for (let i = 0; i < n; i++) {
-        const R = 3.5, up = T(.7), fly = T(1.25), c = tells.circle(b.p.x, b.p.z, R, up + fly, { red: true }); turn(1); anim('gust_w', false, up * .7); audio.sfx('bosstell', { pitch: .6 }); b.now = { type: 'red', x: G.H.p.x, z: G.H.p.z, r: R };
+        const R = 3.5, up = T(.32), fly = T(.75), c = tells.circle(b.p.x, b.p.z, R, up + fly, { red: true }); turn(1); anim('gust_w', false, up * .7); audio.sfx('bosstell', { pitch: .6 }); b.now = { type: 'red', x: G.H.p.x, z: G.H.p.z, r: R };
         const aim = () => { const x = G.H.p.x - D.x, z = G.H.p.z - D.z, d = Math.hypot(x, z) || 1, k = Math.min(1, D.arena / d); b.now.x = D.x + x * k; b.now.z = D.z + z * k; c.place(b.now.x, b.now.z); };
         let t = 0; while (t < up) { aim(); turn(.2); if (t > up * .7 && b.an !== 'fly') { anim('fly', true); fx.dust(b.p); fx.dust(b.p); audio.sfx('charge', { pitch: .6 }); } b.air = Math.max(0, t / up - .7) * 4; yield; t += dtNow; } const x0 = b.p.x, z0 = b.p.z, y0 = b.air; t = 0;
         while (t < fly) { const k = t / fly, e = clamp(k * 1.25); if (k < .55) aim(); turn(.08); const q = e * e * (3 - 2 * e); b.p.x = x0 + (b.now.x - x0) * q; b.p.z = z0 + (b.now.z - z0) * q; b.air = k < .72 ? y0 + (3.4 - y0) * S(clamp(k / .5) * 1.57) : 3.4 * (1 - ((k - .72) / .28) ** 2); if (k > .84 && b.an !== 'land') anim('land', false, .5); yield; t += dtNow; }
-        b.air = 0; b.p.x = b.now.x; b.p.z = b.now.z; b.now = null; audio.sfx('slam', { pitch: .85 }); G.shake(.95); const x = b.p.x, z = b.p.z; for (let j = 0; j < 3; j++) fx.dust({ x, z }); G.ice.burst(x, z, R); circle(x, z, R, 28); if (b.phase > 1) ring(x, z, 8, 7); yield* wait(i < n - 1 ? .5 : 1.1);
+        b.air = 0; b.p.x = b.now.x; b.p.z = b.now.z; b.now = null; audio.sfx('slam', { pitch: .85 }); G.shake(.95); const x = b.p.x, z = b.p.z; for (let j = 0; j < 3; j++) fx.dust({ x, z }); G.ice.burst(x, z, R); circle(x, z, R, 28); if (b.phase > 1) ring(x, z, 8, 7); yield* wait(i < n - 1 ? .15 : .45);
       }
       anim('idle', true);
     },
     // phase three: the sky answers her
-    *storm() { turn(1); anim('gust_w', false, .7); cry(.9); yield* wait(.7); for (let i = 0; i < 7; i++) { const h = G.H; strikeAt(h.p.x + (h.vx || 0) * .3 * (i % 2), h.p.z + (h.vz || 0) * .3 * (i % 2), .95); yield* wait(.42); } anim('idle', true); yield* wait(1); },
+    *storm() { turn(1); anim('gust_w', false, .3); cry(.9); yield* wait(.3); for (let i = 0; i < 9; i++) { const h = G.H; strikeAt(h.p.x + (h.vx || 0) * .3 * (i % 2), h.p.z + (h.vz || 0) * .3 * (i % 2), .42); yield* wait(.3); } anim('idle', true); },
   };
   function* act() {
-    const d = to().d, P = b.phase, bag = ['claws', d > 6 ? 'dive' : 'claws', 'gust', 'dive']; if (P > 1) bag.push('spikes'); if (P > 2) bag.push('storm'); let m; count++; if (b.next) { m = b.next; b.next = ''; } else if (count % 4 === 3) m = 'beam'; else do m = bag[Math.random() * bag.length | 0]; while (m === last); last = b.move = m; // every fourth blow is the ray, so one learns to wait for it
-    yield* MOVES[m](); b.now = null; anim('idle', true); yield* breathe([0, .95, .75, .55][P]);
+    const d = to().d, P = b.phase, bag = ['claws', d > 6 ? 'dive' : 'claws', 'gust', 'dive', 'beam']; if (P > 1) bag.push('spikes'); if (P > 2) bag.push('storm'); let m; count++; if (b.next) { m = b.next; b.next = ''; } else do m = bag[Math.random() * bag.length | 0]; while (m === last); last = b.move = m; 
+    yield* MOVES[m](); b.now = null; anim('idle', true); yield* breathe([0, .32, .22, .12][P]);
   }
   function* rage(p) { b.phase = p; b.inv = true; b.now = null; tells.clear(); extra = []; count = 1; G.foes.clearShots(); turn(1); anim('gust_w', false, .5); cry(p > 2 ? 1 : .8); G.ui.banner(p > 2 ? 'The sky answers' : 'The storm wakes up', ''); ring(b.p.x, b.p.z, 6, 9); for (let i = 0; i < 5; i++) { const a = i * 1.257; sky.push({ x: b.p.x + S(a) * 5, z: b.p.z + C(a) * 5, t: .3 }); audio.sfx('pillar'); yield* wait(.24); } yield* wait(.4); b.inv = false; anim('idle', true); }
   function* fight() { while (true) { if (b.phase === 1 && b.hp < b.max * .68) yield* rage(2); else if (b.phase === 2 && b.hp < b.max * .36) yield* rage(3); yield* act(); } }
