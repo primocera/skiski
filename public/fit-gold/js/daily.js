@@ -1,0 +1,32 @@
+// PREVIEW of the daily climb (daily.html): a few questions about today, each answer takes you higher. Tomorrow starts at the foot again. Nothing is saved yet.
+import { mountClimb } from './climb.js';
+const TOP = 2864, $ = q => document.querySelector(q), EN = new URLSearchParams(location.search).get('lang') === 'en' || !/^sl/i.test(navigator.language) && !/lang=sl/.test(location.search), T = (sl, en) => EN ? en : sl;
+const num = n => Math.round(n).toLocaleString(EN ? 'en' : 'sl');
+// [answer, metres, what it did]
+const Q = {
+  train: { tag: T('Trening', 'Training'), q: T('Kako dolg je bil današnji trening?', 'How long did you train today?'), a: [[T('Danes počitek', 'Rest day'), 350, T('Počitek je del poti.', 'Rest is part of the climb.')], [T('Do 30 min', 'Up to 30 min'), 450, T('Kratko, a šteje.', 'Short, and it counts.')], [T('30 do 60 min', '30 to 60 min'), 650, T('Lep kos poti.', 'A good stretch.')], [T('Več kot uro', 'Over an hour'), 764, T('Največji korak dneva.', 'The biggest step of the day.')]] },
+  hard: { tag: T('Trening', 'Training'), q: T('Kako težko je bilo?', 'How hard was it?'), a: [[T('Lahko', 'Easy'), 350, T('Tudi lahki dnevi gradijo.', 'Easy days build too.')], [T('Ravno prav', 'Just right'), 550, T('Tukaj se zgodi največ.', 'This is where most of it happens.')], [T('Težko', 'Hard'), 550, T('Močno. Zdaj hrana in spanje.', 'Strong. Now food and sleep.')], [T('Preveč', 'Too much'), 400, T('Jutri malo manj.', 'A little less tomorrow.')]] },
+  rest: { tag: T('Počitek', 'Rest'), q: T('Kaj je bilo namesto treninga?', 'What did you do instead?'), a: [[T('Nič, samo počitek', 'Nothing, just rest'), 350, T('Mišice zdaj rastejo.', 'Muscles grow now.')], [T('Sprehod', 'A walk'), 500, T('Kri kroži, noge hvaležne.', 'Blood moving, happy legs.')], [T('Raztezanje', 'Stretching'), 500, T('Jutri bo lažje.', 'Tomorrow gets easier.')]] },
+  sleep: { tag: T('Spanje', 'Sleep'), q: T('Koliko spanja je bilo ponoči?', 'How much sleep last night?'), a: [[T('Manj kot 5 h', 'Under 5 h'), 150, T('Danes prej v posteljo.', 'Early night tonight.')], [T('5 do 6 h', '5 to 6 h'), 350, T('Še ena ura bi pomagala.', 'One more hour would help.')], [T('7 h', '7 h'), 550, T('Dobra noč.', 'A good night.')], [T('8 h ali več', '8 h or more'), 650, T('Polna baterija.', 'Fully charged.')]] },
+  food: { tag: T('Hrana', 'Food'), q: T('Koliko beljakovin je bilo danes?', 'How much protein today?'), a: [[T('Malo', 'Little'), 150, T('Večerja je še priložnost.', 'Dinner is still a chance.')], [T('Približno pol', 'About half'), 350, T('Na pol poti.', 'Half way.')], [T('Skoraj dovolj', 'Almost enough'), 500, T('Še en jogurt.', 'One more yoghurt.')], [T('Dovolj', 'Enough'), 600, T('Mišice so site.', 'Well fed muscles.')]] },
+  feel: { tag: T('Počutje', 'Feeling'), q: T('Kako se počutiš?', 'How do you feel?'), a: [[T('Slabo', 'Bad'), 300, T('Hvala za iskrenost.', 'Thanks for being honest.')], [T('Utrujeno', 'Tired'), 300, T('Tudi to je del poti.', 'That is part of it too.')], [T('Dobro', 'Good'), 300, T('Tako naprej.', 'Keep going.')], [T('Odlično', 'Great'), 300, T('To se vidi.', 'It shows.')]] },
+};
+let way = ['train', 'hard', 'sleep', 'food', 'feel'], i = -1, m = 0, scene = null, picked = null, busy = false;
+const layer = $('#climb'), still = matchMedia('(prefers-reduced-motion: reduce)').matches, gems = () => `<span class="gems">${way.map((_, k) => `<i class="${k < i || k === i && picked ? 'on' : k === i ? 'now' : ''}"></i>`).join('')}</span>`;
+function draw() {
+  const say = layer.children[1], go = layer.children[2]; layer.classList.toggle('home', i < 0);
+  if (i < 0) { say.innerHTML = `<div class="name"><b>PC MOVES</b><span>${T('Dnevni vzpon', 'Daily climb')}</span></div>`; go.innerHTML = `<h1 tabindex="-1">${T('Kako visoko danes?', 'How high today?')}</h1><p>${T('Pet vprašanj. Trening, spanje in hrana te dvignejo. Jutri začneš znova.', 'Five questions. Training, sleep and food take you up. Tomorrow you start again.')}</p><button class="btn gold" data-a="start">${T('Začni vzpon', 'Start the climb')}<i>→</i></button>`; return; }
+  const top = `<div class="top">${gems()}<span class="m"><b id="metres">${num(m)}</b> M</span></div>`;
+  if (i >= way.length) { const k = m / TOP; say.innerHTML = `${top}<p class="cnt"><span class="box">${T('Danes', 'Today')}</span></p><h1 tabindex="-1">${k > .999 ? T('Na vrhu si!', 'You made the summit!') : T(`${num(m)} metrov.`, `${num(m)} metres.`)}</h1><p>${k > .999 ? T('Popoln dan. Jutri nov vzpon.', 'A perfect day. A new climb tomorrow.') : T(`Do vrha še ${num(TOP - m)} m. Jutri nov vzpon.`, `${num(TOP - m)} m to the summit. A new climb tomorrow.`)}</p>`; go.innerHTML = `<button class="btn gold" data-a="again">${T('Še enkrat', 'Once more')}<i>→</i></button>`; return; }
+  const q = Q[way[i]]; say.innerHTML = `${top}<p class="cnt"><span class="box">${q.tag}</span><span class="of"><b>${i + 1}</b> / ${way.length}</span></p><h1 tabindex="-1">${q.q}</h1>${picked ? `<p class="ans">${picked[0]}</p><p class="won"><span>${picked[2]}</span><b>+ ${num(picked[1])}<i> M</i></b></p>` : `<div class="opts">${q.a.map((a, k) => `<button data-a="pick" data-k="${k}">${a[0]}</button>`).join('')}</div>`}`;
+  go.innerHTML = picked && !busy ? `<button class="btn gold" data-a="next">${i === way.length - 1 ? T('Poglej', 'See the day') : T('Naprej', 'Next')}<i>→</i></button>` : '';
+}
+const begin = () => { scene?.destroy(); i = -1; m = 0; picked = null; busy = false; way = ['train', 'hard', 'sleep', 'food', 'feel']; layer.innerHTML = '<canvas aria-hidden="true"></canvas><div class="say" aria-live="polite"></div><div class="do"></div>'; scene = mountClimb(layer.firstChild, { n: TOP, at: 0, stops: 9, whole: true, still }); draw(); };
+layer.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b || busy) return; const a = b.dataset.a;
+  if (a === 'again') return begin();
+  if (a === 'start') { busy = true; layer.children[2].innerHTML = ''; layer.children[1].innerHTML = ''; layer.classList.remove('home'); await scene.near(2400); busy = false; i = 0; draw(); }
+  if (a === 'pick') { picked = Q[way[i]].a[+b.dataset.k]; if (way[i] === 'train') way[1] = +b.dataset.k ? 'hard' : 'rest'; busy = true; draw(); const goal = Math.min(TOP, m + picked[1]); await scene.to(goal, k => { m = k * TOP; const o = $('#metres'); if (o) o.textContent = num(m); }); m = goal; navigator.vibrate?.(30); busy = false; draw(); }
+  if (a === 'next') { i++; picked = null; draw(); }
+});
+begin();
