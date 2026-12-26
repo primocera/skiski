@@ -135,6 +135,7 @@ export { stump, stag, hand } from './thicket.js';
 export { moon, rot } from './mages.js';
 export { roller, mantis, worm } from './ashfolk.js';
 export { burner, grave } from './dragonkin.js';
+export { widow, caller, binder, dancer, astronomer } from './wanted.js';
 export { bearer, long } from './plainfolk.js';
 export { frog, frogB } from './frog.js';
 export { robe, gate, gargoyle } from './sky.js';

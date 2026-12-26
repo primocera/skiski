@@ -92,3 +92,5 @@ button:focus-visible{outline:3px solid var(--ember);outline-offset:-3px}
 /* what works on her now: small lines under the lamp, clear of the quest */
 .buffs{flex-direction:column;gap:0;font-size:13px;line-height:1.2;position:absolute;left:0;top:64px;white-space:nowrap}@media (max-width:640px){.buffs{top:92px}}
 .good b em{font-style:normal;font-weight:700;color:var(--ember);font-size:.82em;margin-left:4px;white-space:nowrap}
+
+.posters .poster{display:flex;gap:12px;width:100%;padding:8px!important;margin:0 0 8px;background:#d9c49a!important;color:#2c1d12!important;text-align:left;align-items:center}.poster .pic{width:92px;height:92px;background:#b89c6a;place-items:center;overflow:hidden}.poster .pic canvas{width:92px;height:92px;image-rendering:pixelated}.poster .tx{display:grid;gap:2px;min-width:0}.poster b{font-size:19px;line-height:1.1}.poster span{font-size:15px}.poster i{font-size:14px;line-height:1.2}.poster em{font-style:normal;font-weight:800;font-size:16px;color:#8a2c14}.poster.on{outline:4px solid #e8862c;outline-offset:-4px}.poster.done{opacity:.5}
