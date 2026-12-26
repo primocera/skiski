@@ -3,7 +3,7 @@ import { X0, Z0, W, H, N, GW, GH, WL, RAISED, waterD, STONES } from './map.js';
 import { lit } from './light.js';
 export function createGround(scene, map, mobile) {
   const mat = lit('ground', {
-    head: `vec3 lay(vec2 p, float l) { return texture(uLay, vec3(p * ${(24 / 128).toFixed(4)}, l)).rgb * 1.4; }`,
+    head: `vec3 lay(vec2 p, float l) { return textureLod(uLay, vec3((p * 24. + .5) / 128., l), max(0., log2(24. * max(length(dFdx(vW)), length(dFdy(vW)))) - .5)).rgb * 1.4; }`,
     vhead: 'varying vec3 vN;', vert: 'vN = normal;', wrap: 0.3,
     color: /* glsl */`
       vec3 wn = normalize(vNw); vec2 px = floor(vW.xz * 24.) / 24.;

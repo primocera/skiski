@@ -122,6 +122,7 @@ export function createSprites(scene, world, { mobile = false, renderer = null } 
         A.aPos.array.set([wp.x, wp.y, wp.z, api.scale / 28.2], j); A.aRect.array.set([P.x + c.x, P.y + c.y, c.w, c.h], j); A.aOff.array.set([c.ox, c.oy, mir, P.layer], j); A.aFx.array.set([row, name === 'ride' ? .9 : .3, api.alpha, api.glow], j); const q = fl.k > au.k ? fl : au; A.aTint.array.set([q.c.r, q.c.g, q.c.b, q.k], j);
       }
     };
+    if (isHero) api.eyes = () => { const e = api.now?.eyes; if (!e) return null; group.getWorldPosition(wp); return { at: e.map(q => [q[0] * mir, q[1]]), p: wp, px: api.scale / 28.2 }; }; // where her eyes are just now
     if (isHero) api.edge = () => { const e = api.now?.edge; if (!e) return null; group.getWorldPosition(wp); return { at: [e[0] * mir, e[1], e[2] * mir, e[3]], front: e[4] > -1, p: wp, px: api.scale / 28.2, lift: name === 'ride' ? .9 : .3 }; }; // where the blade is just now
     actors.push(api); api.setAnim('idle', { loop: true }); api.face(0, 1); return api;
   }

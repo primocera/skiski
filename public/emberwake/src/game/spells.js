@@ -1,11 +1,12 @@
 // The four spells of Tallow, and the two she learns at the beacons (BASE, cast in game.js). Bought ones are kept in S.spells.own. At most two are ready ALTOGETHER, in S.spells.on; each has a button.
-import * as THREE from 'three'; import { SKILLS } from '../data.js';
+import * as THREE from 'three'; import { SKILLS } from '../data.js'; import { createKings } from './kings.js';
 export const BASE = Object.keys(SKILLS);
 export const SLOTS = 2;
 // cool in seconds. Over a long fight each of them is worth 3 to 4 damage a second, about a tenth of a weapon
 export const SPELLS = {
   wisps: { name: 'Wisp lights', cool: 13, dmg: 16 }, roots: { name: 'Grasping roots', cool: 16, dmg: 14, r: 2.8, hold: 2.2 },
-  veil: { name: 'Moon veil', cool: 22, time: 7 }, star: { name: 'Falling star', cool: 15, dmg: 52, r: 2.6 }, mana: { name: 'Mana shield', cool: 18, time: 9, cost: 24 } };
+  veil: { name: 'Moon veil', cool: 22, time: 7 }, star: { name: 'Falling star', cool: 15, dmg: 52, r: 2.6 }, mana: { name: 'Mana shield', cool: 18, time: 9, cost: 24 },
+  king: { name: "King's Law", cool: 14, held: true } }; // held: works while the button is down, see kings.js
 // the mana shield: plates with runes that go round her on an egg, clear at the edge and faint in front of her
 function createRim(G) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d'), RUNES = [[[-.3, .5], [.3, .2], [-.3, -.1], [.3, -.5]], [[0, .6], [0, -.6]], [[-.4, -.4], [0, .5], [.4, -.4]], [[-.35, .4], [.35, .4], [-.35, -.4], [.35, -.4]]]; x.lineCap = x.lineJoin = 'round';
@@ -19,7 +20,7 @@ function createRim(G) {
 }
 export function createSpells(G) {
   const { S, H, fx, audio, foes, world } = G, hero = G.sprites.hero; const s0 = S.spells && typeof S.spells === 'object' ? S.spells : {}; S.spells = { own: (s0.own || []).filter(k => SPELLS[k]), on: (s0.on || []).filter(k => SPELLS[k] ? (s0.own || []).includes(k) : BASE.includes(k)).slice(0, SLOTS), base: s0.base || {} };
-  const cd = {}, wisps = [], stars = [], V = new THREE.Vector3(), Q = S.spells, mine = () => Q.on.filter(k => SPELLS[k]); let want = null, soon = null, veil = 0, tick = 0, struck = null, mana = 0; const rim = createRim(G);
+  const cd = {}, wisps = [], stars = [], V = new THREE.Vector3(), Q = S.spells, mine = () => Q.on.filter(k => SPELLS[k]); let want = null, soon = null, veil = 0, tick = 0, struck = null, mana = 0; const rim = createRim(G); let law = null;
   const might = () => (H.buffs.might ? 1.3 : 1) * (S.hardWon ? 1.2 : 1), can = () => !G.calm && !G.cine && !G.paused && (H.st === 'free' || H.st === 'atk' && H.stage === 1 && H.t > .25);
   function aim(reach) { let b = null, bs = 1e9; for (const f of G.targets()) { const x = f.p.x - H.p.x, z = f.p.z - H.p.z, l = Math.hypot(x, z) || 1; if (l - f.r > reach) continue; const s = l + (1 - (x * H.dx + z * H.dz) / l) * 2; if (s < bs) { bs = s; b = f; } } if (b) { const x = b.p.x - H.p.x, z = b.p.z - H.p.z, l = Math.hypot(x, z) || 1; H.dx = x / l; H.dz = z / l; } return b; }
   const spot = (t, d) => t ? { x: t.p.x, z: t.p.z } : { x: H.p.x + H.dx * d, z: H.p.z + H.dz * d }, ground = p => new THREE.Vector3(p.x, world.heightAt(p.x, p.z), p.z);
@@ -31,18 +32,20 @@ export function createSpells(G) {
     mana() { mana = SPELLS.mana.time; rim.on(); audio.sfx('ready', { pitch: 1.2 }); audio.sfx('evade', { vol: .6 }); },
     star() { const p = ground(spot(aim(9), 4)); stars.push({ p, t: 0 }); audio.sfx('charge', { pitch: 1.6, vol: .7 }); } };
   function cast(id) { want = null; cd[id] = SPELLS[id].cool; if (H.mount) G.on.mount(); if (id === 'wisps' || id === 'star') aim(9); H.st = 'cast'; H.t = 0; H.sk = id; H.stage = 1; H.an = 'cast'; hero.setAnim('cast', { loop: false, speed: 1 }); soon = { id, t: .24 }; audio.sfx('cast'); }
-  const api = { SPELLS, SLOTS, own: id => SPELLS[id] ? Q.own.includes(id) : !!S.beacons[SKILLS[id]?.beacon], name: id => (SPELLS[id] || SKILLS[id]).name, icon: id => SPELLS[id] ? 'w:' + id : id, on: id => Q.on.includes(id), get list() { return [...BASE.filter(k => api.own(k)), ...Q.own]; }, get veil() { return veil; },
+  law = createKings(G, might);
+  const api = { SPELLS, SLOTS, law, own: id => SPELLS[id] ? Q.own.includes(id) : !!S.beacons[SKILLS[id]?.beacon], name: id => (SPELLS[id] || SKILLS[id]).name, icon: id => SPELLS[id] ? 'w:' + id : id, on: id => Q.on.includes(id), get list() { return [...BASE.filter(k => api.own(k)), ...Q.own]; }, get veil() { return veil; },
     learn(id) { if (!SPELLS[id] || api.own(id)) return; Q.own.push(id); if (Q.on.length < SLOTS) Q.on.push(id); },
     // a new lamp taught her one: it goes in while there is room
     basic() { for (const k of BASE) if (api.own(k) && !Q.base[k]) { Q.base[k] = 1; if (Q.on.length < SLOTS && !Q.on.includes(k)) Q.on.push(k); } },
     // with two ready, the third takes the place of the one that has been there longest
     toggle(id) { const i = Q.on.indexOf(id); if (i >= 0) Q.on.splice(i, 1); else if (!api.own(id)) { audio.sfx('deny'); return false; } else { if (Q.on.length >= SLOTS) Q.on.shift(); Q.on.push(id); } audio.sfx('ui'); return true; },
-    press(i) { const id = mine()[i]; if (!id || G.paused || !G.started || H.st === 'dead') return; if (cd[id] > 0) { audio.sfx('deny', { vol: .6 }); return; } want = { id, t: .35 }; },
+    press(i) { const id = mine()[i]; if (!id || G.paused || !G.started || H.st === 'dead') return; if (cd[id] > 0) { audio.sfx('deny', { vol: .6 }); return; } if (SPELLS[id].held) { if (!law.hold()) audio.sfx('deny', { vol: .6 }); return; } want = { id, t: .35 }; },
+    release(i) { if (SPELLS[mine()[i]]?.held && law.let_go()) cd.king = SPELLS.king.cool; },
     hud: () => mine().map(id => ({ id, left: Math.max(0, cd[id] || 0), k: Math.max(0, (cd[id] || 0) / SPELLS[id].cool) })),
-    clear() { for (const w of wisps) w.pr.remove(); wisps.length = stars.length = 0; soon = want = null; },
+    clear() { law.clear(); for (const w of wisps) w.pr.remove(); wisps.length = stars.length = 0; soon = want = null; },
     onRest() { for (const k in cd) cd[k] = 0; },
     update(dt) {
-      api.basic();
+      api.basic(); if (law.update(dt)) cd.king = SPELLS.king.cool; if (law.on && !Q.on.includes('king')) law.clear();
       if (G.strike && G.strike !== struck) { const f = G.strike; struck = G.strike = (...a) => { const had = H.pend, r = f(...a); if (r === 'hit' && veil > 0 && !had && H.pend) { H.pend = null; veil = 0; H.inv = Math.max(H.inv, .4); fx.shell(H.p, 2); audio.sfx('perfect', { vol: .7 }); G.shake(.25); return 'guard'; } if (r === 'hit' && mana > 0 && !had && H.pend) { const c = SPELLS.mana.cost; H.pend = null; H.inv = Math.max(H.inv, .35); H.en = Math.max(0, H.en - c); rim.hit(a[1]); audio.sfx('guard', { pitch: 1.4 }); G.shake(.2); if (H.en < c) { mana = 0; rim.off(true); audio.sfx('perfect', { pitch: .7, vol: .6 }); } return 'guard'; } return r; }; } // the veil takes one blow, also a red one
       for (const k in cd) if (cd[k] > 0) cd[k] -= dt; if (H.st === 'dead') { api.clear(); veil = mana = 0; rim.off(); return; } if (mana > 0 && (mana -= dt) <= 0) rim.off(); rim.update(dt, mana);
       if (want) { if (can()) cast(want.id); else if ((want.t -= dt) <= 0) want = null; } if (soon && (soon.t -= dt) <= 0) { const id = soon.id; soon = null; DO[id](); }

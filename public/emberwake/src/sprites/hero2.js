@@ -31,7 +31,7 @@ function head2(R, H, p, M) {
     const vis = R.dir(V.norm(dirOf(H, s * .5, 0, .87)))[2]; if (vis < .16) continue;
     R.chain([at(H, s * 1.9, 9.1, 6.7), at(H, s * 3.3, 9.7, 6.4), at(H, s * 4.8, 9.1, 5.4)], [.4, .5, .35], M.brow, 0, .8);
     if (p.blink > .5) { for (let i = -1; i <= 1; i++) R.ball(at(H, s * 3 + i, 6.1, 6.4), .5, M.eye, 0, .9); }
-    else { R.ell(H, [s * 3, 6.7, 5.9], [1.35, 1.75, 1.1], M.eye, 0, (x, y) => y < .3 ? [M.iris, y < -.3 ? 1 : 0] : 0, .6); R.chain([at(H, s * 1.7, 7.9, 6.8), at(H, s * 3.2, 8.5, 6.6), at(H, s * 4.8, 7.6, 5.6)], [.35, .45, .4], M.eye, 0, .9); if (vis > .42) R.ball(at(H, s * 3 - .5, 7.3, 7), .5, M.white, 1, 1); }
+    else { R.look(at(H, s * 3, 6.6, 7)); R.ell(H, [s * 3, 6.7, 5.9], [1.35, 1.75, 1.1], M.eye, 0, (x, y) => y < .3 ? [M.iris, y < -.3 ? 1 : 0] : 0, .6); R.chain([at(H, s * 1.7, 7.9, 6.8), at(H, s * 3.2, 8.5, 6.6), at(H, s * 4.8, 7.6, 5.6)], [.35, .45, .4], M.eye, 0, .9); if (vis > .42) R.ball(at(H, s * 3 - .5, 7.3, 7), .5, M.white, 1, 1); }
     if (vis > .42) R.ball(at(H, s * 4.4, 4.2, 5.4), .95, M.blush, 0, .3);
   }
   if (R.dir(H.Z)[2] > .2) {
