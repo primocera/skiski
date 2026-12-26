@@ -40,7 +40,7 @@ let done; export function draw() {
   for (const z of HIDDEN) cloud(z.x, z.y, z.r + 14, 1, .92); cloud(142, 190, 22, .34, .9); done = c; return c;
 }
 export function panel({ el, btn, state, travel }) { // state: land, open(region) and why it may not be
-  const box = el('div', 'world'), v = el('div', 'wv'), info = el('div', 'winfo'), c = draw(); v.style.setProperty('--ar', W / H); const k = document.createElement('canvas'); k.width = W; k.height = H; k.getContext('2d').drawImage(c, 0, 0); v.append(k); const here = state.land === 'sea' ? 'wood' : state.land, buttons = [];
+  const box = el('div', 'world'), v = el('div', 'wv'), info = el('div', 'winfo'), c = draw(); v.style.setProperty('--ar', W / H); const k = document.createElement('canvas'); k.width = W; k.height = H; k.getContext('2d').drawImage(c, 0, 0); v.append(k); const here = { sea: 'wood', locke: 'grove' }[state.land] || state.land, buttons = [];
   const place = (e, x, y) => { e.style.left = x / W * 100 + '%'; e.style.top = y / H * 100 + '%'; v.append(e); return e; };
   // every zone she has been in is a place to travel to; for the others the first zone of their region, if that is open
   const goal = (r, z) => state.been(z.land) ? z.land === 'cliff' ? { land: 'high', name: 'The Highlands' } : z : state.open(r.id) ? r.way : null;
