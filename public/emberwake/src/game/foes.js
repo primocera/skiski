@@ -49,7 +49,7 @@ export function createFoes(G) {
     if (f.a.waiting) return; // its picture is still being drawn
     const h = G.lure || G.H, d = f.d, slow = f.st === 'tell' || f.st === 'act' || f.st === 'die' || f.st === 'feat' ? 1 : f.status.k; f.a.rate = slow; dt *= slow; if (!slow) { f.show = Math.max(f.show || 0, .1); f.a.group.position.copy(f.p); return; } f.t += dt; f.cool -= dt; f.show = (f.show || 0) - dt; f.ab -= dt; f.flinch = (f.flinch || 0) - dt;
     if (f.rage > 0) { f.rage -= dt; if (f.st === 'die' || f.rage <= 0) { f.rage = 0; f.a.aura('', 0); } else f.a.aura('#ff2010', .075 + .03 * Math.sin(G.T * 9)); } const hot = f.rage > 0 ? d.feat : null; if (f.cast && !hot && f.st !== 'feat' && f.lit !== (f.st === 'tell')) { f.lit = f.st === 'tell'; f.a.aura(f.lit ? d.light || '#58b8ff' : '', f.lit ? .04 : 0); } if (f.on && f.st !== 'feat') { f.on = false; if (f.air > 0) feats.calm(f); else if (!hot) f.a.aura('', 0); } // its great move is over, or something ended it
-    const dx = h.p.x - f.p.x, dz = h.p.z - f.p.z, dist = Math.hypot(dx, dz) || .01, nx = dx / dist, nz = dz / dist, sees = h.st !== 'dead' && !G.calm && Math.abs(h.p.y - f.p.y) < 2.6;
+    const dx = h.p.x - f.p.x, dz = h.p.z - f.p.z, dist = Math.hypot(dx, dz) || .01, nx = dx / dist, nz = dz / dist, sees = h.st !== 'dead' && !G.calm && !G.H.buffs.ghost && Math.abs(h.p.y - f.p.y) < 2.6;
     f.p.x += f.kx * dt; f.p.z += f.kz * dt; const fr = Math.exp(-9 * dt); f.kx *= fr; f.kz *= fr;
     let vx = 0, vz = 0, face = true; const m = f.m || d; // the blow it has chosen
     switch (f.st) {
@@ -61,7 +61,7 @@ export function createFoes(G) {
         break; }
       case 'notice': if (d.wake && !f.drawn && f.t > d.wake * .6) { f.drawn = true; fx.dust(f.p); audio.sfx('clang', { pitch: .8, pan: G.pan(f.p) }); } if (f.t > (d.wake || .35)) go(f, 'chase'); f.dx = nx; f.dz = nz; break;
       case 'chase': {
-        if (!sees || Math.hypot(f.p.x - f.home.x, f.p.z - f.home.z) > 20) { f.seen -= dt * (sees ? 3 : 2); if (f.seen <= 0) { go(f, 'back'); break; } } else f.seen = 6;
+        if (!sees || Math.hypot(f.p.x - f.home.x, f.p.z - f.home.z) > 20) { f.seen -= dt * (G.H.buffs.ghost ? 30 : sees ? 3 : 2); if (f.seen <= 0) { go(f, 'back'); break; } } else f.seen = 6;
         if (d.turn) follow(f, nx, nz, dt); else { f.dx = nx; f.dz = nz; } const busy = list.filter(o => o !== f && (o.st === 'tell' || o.st === 'act' || o.st === 'feat')).length, ready = f.cool <= 0 && busy < (d.turns && !hot ? 1 : 2); // `turns`: one after the other, until the war cry
         if (d.feat && f.ab <= 0 && ready && feats.start(f, dist)) break;
         if (d.shot) { // keep a good distance

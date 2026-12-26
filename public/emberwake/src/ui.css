@@ -87,4 +87,7 @@ button:focus-visible{outline:3px solid var(--ember);outline-offset:-3px}
 @media (max-height:480px){.pad .sp0,.pad .sp1{right:calc(72px + var(--sr));bottom:calc(143px + var(--sb))}.pad .lo{right:calc(16px + var(--sr));bottom:calc(108px + var(--sb))}}
 
 /* things to choose from while the flask or ride button is held; the game goes on */
-.strip{position:absolute;display:flex;flex-flow:column-reverse wrap-reverse;gap:4px;max-height:220px;pointer-events:auto;z-index:3;touch-action:none}.strip .k,.pad .strip .k{position:relative;width:40px;height:40px;background:#0f1b24a8!important}.pad .strip .k .ic{width:26px;height:26px}.pad .strip .k em{font-size:13px;right:4px;bottom:1px}.pad .strip .k.sel{background:#6b4a1ed0!important}@media (max-height:480px){.strip{max-height:176px}}
+.strip{position:absolute;display:flex;flex-flow:column-reverse wrap-reverse;gap:2px;max-height:232px;padding:6px;border-radius:26px;background:#101c28cc;box-shadow:0 6px 22px #0006;pointer-events:auto;z-index:3;touch-action:none;animation:stripin .14s ease-out}@keyframes stripin{from{opacity:0;transform:translateY(10px) scale(.94)}}
+.strip .k,.pad .strip .k{position:relative;width:42px;height:42px;background:none!important;clip-path:none;border-radius:50%}.pad .strip .k .ic{width:28px;height:28px}.pad .strip .k em{font-size:12px;right:3px;bottom:0;opacity:.85}.pad .strip .k.sel{background:radial-gradient(circle,#ffc86a66,#ffc86a22 60%,#ffc86a00 72%)!important}@media (max-height:480px){.strip{max-height:188px}}
+/* what works on her now: small lines under the lamp, clear of the quest */
+.buffs{flex-direction:column;gap:0;font-size:13px;line-height:1.2;position:absolute;left:0;top:64px;white-space:nowrap}@media (max-width:640px){.buffs{top:92px}}

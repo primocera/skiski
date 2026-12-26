@@ -15,6 +15,13 @@ export const GOODS = [
     { id: 'swordV', cl: 'vi', name: 'Violet blade', text: 'Every third hit strikes twice', price: 600, the: 'the violet blade' },
     { id: 'dagger', cl: 'r', name: 'Blood dagger', text: 'Fast stabs that give back health', price: 600, the: 'the blood dagger' },
     { id: 'bowV', cl: 'vi', name: 'Violet bow', text: 'Every third hit strikes twice', price: 600, the: 'the violet bow' }] },
+  { title: 'Potions, two of each, full again when you rest', list: [
+    { id: 'pMana', toy: 2, cl: 'g', name: 'Mana potion', text: 'Fills your energy at once', price: 300, the: 'the mana potion' },
+    { id: 'pRage', toy: 2, cl: 'm', name: 'Rage potion', text: 'You hit harder for 20 seconds', price: 400, the: 'the rage potion' },
+    { id: 'pStone', toy: 2, cl: 's', name: 'Stone potion', text: 'Half the damage for 15 seconds', price: 400, the: 'the stone potion' },
+    { id: 'pGhost', toy: 2, cl: '', name: 'Ghost potion', text: 'Unseen for 5 seconds. Bosses still see you', price: 500, the: 'the ghost potion' },
+    { id: 'pSwift', toy: 2, cl: 'g', name: 'Swift potion', text: 'You run faster for 20 seconds', price: 300, the: 'the swift potion' },
+    { id: 'pBig', cl: 'm', name: 'Big flask', text: 'Your flasks heal 75, not 45', price: 800, the: 'the big flask' }] },
   { title: 'One of a kind', list: [
     { id: 'cloak', cl: '', name: 'Fog cloak', text: 'Dodge leaves a fog double behind', price: 500, the: 'the fog cloak' },
     { id: 'map', cl: '', name: "Nix's map", text: 'Shows every chest in this land', price: 150, the: 'the map' }] }];
@@ -64,7 +71,7 @@ export function createShop(G) {
   const use = g => g.spell ? spells.on(g.id) ? { tag: 'Ready', text: 'Put it away', fn: () => spells.toggle(g.id) } : { tag: 'Yours', text: S.spells.on.length >= SLOTS ? `Take it, ${spells.name(S.spells.on[0]).toLowerCase()} goes` : 'Make it ready', fn: () => spells.toggle(g.id) }
     : g.ench ? ench.of(S.weapon) === g.id ? { tag: 'On it', text: `Take it off the ${onto(S.weapon)}`, fn: () => ench.put('') } : { tag: 'Yours', text: `Put it on the ${onto(S.weapon)}`, fn: () => ench.put(g.id) }
     : g.arm ? S.weapon === g.id ? { tag: 'In hand', text: 'In your hand', off: 1 } : { tag: 'Yours', text: 'Take it in hand', fn: () => G.on.weapon(g.id) } : g.ride ? G.ride.use(g.id) : null;
-  const toys = createToys(G, () => ghost); if (toys.any) want(['scare']); if (S.own.crowcloak) want(['crow']); const crows = [];
+  const toys = createToys(G, () => ghost); if (toys.any) want(['scare']); if (S.own.crowcloak) want(['crow']); const crows = []; let pale = false;
   const api = { GOODS, MAGIC, FOUND, toys, look, need, use, enchants: ench, spells, swing: ench.swing,
     // everything she can choose: weapons, what is on the one in her hand, and two spells
     // whom she rides
@@ -102,7 +109,7 @@ export function createShop(G) {
     update(dt, sp = world.spots || {}) { T += dt; api.place(sp); sprites.wear(S.cloakOn === false ? '' : wornIn(S.own)); set0(look(S.weapon)); ench.paint(look); ench.update(dt); spells.update(dt); fx.hand = S.weapon === 'dagger' ? 'dagger' : S.weapon === 'sword' && S.own.swordV ? 'violet' : '';
       const near = q => Math.hypot(q.x - H.p.x, q.z - H.p.z); if (sp.trader && near(sp.trader) < 26 && !nix) { const kind = pumpkin(sp) ? 'pumpkin' : 'dealer'; want([kind]); if (!sprites.want || sprites.ready(kind)) { const q = sp.trader.npc || sp.trader; nix = sprites.make(kind); if (kind === 'pumpkin') nix.scale = 1.42; /* the stump is built for this size */ nix.group.position.set(q.x, world.heightAt(q.x, q.z), q.z); nix.setAnim('idle', { loop: true }); nix.glow = .3; nix.p = q; } } if (nix) { const c = sp.trader?.face || { x: 0, z: 1 }, x = H.p.x - nix.p.x, z = H.p.z - nix.p.z, l = Math.hypot(x, z) || 1; nix.face(c.x + x / l * .8, c.z + z / l * .8); } // out of his stall, and a little towards her
       for (const id in FOUND) if (sp[id] && !S.found[id]) { if (!things[id]) { const t = new THREE.CanvasTexture(wareIcon(id)); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; const m = things[id] = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, alphaTest: .4 })); m.scale.setScalar(1); scene.add(m); } things[id].position.set(sp[id].x, (sp[id].y ?? world.heightAt(sp[id].x, sp[id].z)) + .75 + Math.sin(T * 2.4) * .08, sp[id].z); things[id].visible = near(sp[id]) < 26; }
-      if (H.st === 'dodge' && was !== 'dodge') api.onDodge(); was = H.st; if (H.st !== 'dodge' && !hero.alpha) { hero.alpha = 1; fx.crows(H.p, 8); } toys.update(dt);
+      if (H.st === 'dodge' && was !== 'dodge') api.onDodge(); was = H.st; if (H.st !== 'dodge' && !hero.alpha) { hero.alpha = 1; fx.crows(H.p, 8); } if (H.buffs.ghost && hero.alpha) { hero.alpha = .4; pale = true; } else if (pale) { pale = false; hero.alpha = 1; } toys.update(dt);
       for (let i = crows.length; i--;) { const o = crows[i], p = o.c.group.position; o.t += dt; p.x += o.x * dt; p.z += o.z * dt; p.y += (o.y + o.t * 2.6) * dt; for (const f of G.targets()) if (!(o.hit ||= new Set()).has(f) && !(f.air > .5) && Math.hypot(f.p.x - p.x, f.p.z - p.z) < f.r + .5) { o.hit.add(f); const l = Math.hypot(o.x, o.z); f.hurt(8, o.x / l, o.z / l, { knock: .5, poise: 6, skill: true }); fx.crows(p, 3); } o.c.alpha = Math.min(1, (1.1 - o.t) * 2.4); if (o.t > 1.1) { o.c.remove(); crows.splice(i, 1); } }
       if (ghost) { ghost.t -= dt; if ((ghost.puff -= dt) < 0) { ghost.puff = .12; if (ghost.dark) fx.crows(ghost.a.group.position, 1); else { ghost.a.flash('#bcd2f0', .75); fx.fog(ghost.a.group.position, 1); } } if (ghost.t <= 0) { fx[ghost.dark ? 'crows' : 'fog'](ghost.a.group.position, 12); ghost.a.remove(); ghost = null; G.lure = toys.lure; } }
       for (let i = echo.length; i--;) { const e = echo[i]; if ((e.t -= dt) > 0) continue; echo.splice(i, 1); if (e.f.st === 'die' || e.f.gone) continue; fx.violet(V.set(e.f.p.x, e.f.p.y + e.f.h * .5, e.f.p.z), { x: e.dx || 0, z: e.dz || 1 }); e.f.hurt(e.dmg, e.dx, e.dz, { knock: .6, poise: 6 }); audio.sfx('sword1', { pitch: 1.4 }); }

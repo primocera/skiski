@@ -129,7 +129,7 @@ export function createGame(X) {
     if (!shot && src !== boss) foes.stagger(src, 1.7);
   }
   function damage(dmg, src, guarded) {
-    dmg = Math.round(dmg * (H.buffs.ward ? .65 : 1)); H.hp -= dmg; S.hp = H.hp; const x = H.p.x - src.p.x, z = H.p.z - src.p.z, l = Math.hypot(x, z) || 1; H.kx += x / l * (guarded ? 3 : 7); H.kz += z / l * (guarded ? 3 : 7);
+    dmg = Math.round(dmg * (H.buffs.stone ? .5 : H.buffs.ward ? .65 : 1)); H.hp -= dmg; S.hp = H.hp; const x = H.p.x - src.p.x, z = H.p.z - src.p.z, l = Math.hypot(x, z) || 1; H.kx += x / l * (guarded ? 3 : 7); H.kz += z / l * (guarded ? 3 : 7);
     ui.hurt(guarded ? .3 : 1); if (!guarded) { hero.flash('#ff5a40'); audio.sfx('hurt'); G.stop(.06); G.shake(.45); nudge.set(x / l * .5, z / l * .5); fx.number(V.set(H.p.x, H.p.y + 2, H.p.z), dmg, false); }
     if (H.hp <= 0 && !G.shop.onDeath()) return fall(); if (!guarded) { H.inv = .7; if (H.mount && rolling() > .6) return; if (H.mount) mount(false); cancelFish(); go('hurt'); setAnim('hurt'); }
   }
@@ -159,7 +159,7 @@ export function createGame(X) {
     else { fx.slash(V.set(H.p.x, H.p.y + .8, H.p.z), { x: H.dx, z: H.dz }, 'burst'); fx.ring(H.p, 5, .35); fx.ember(H.p); world.pulse?.(H.p.x, H.p.y + 1, H.p.z, '#ff9a40', 3, 9); post.flash('#ffb050', .3); audio.sfx('burst'); G.shake(.7); G.stop(.06); for (const f of G.targets()) { const x = f.p.x - H.p.x, z = f.p.z - H.p.z, l = Math.hypot(x, z) || 1; if (l - f.r < 5) f.hurt(SKILLS.burst.dmg * might(), x / l, z / l, { knock: 6, poise: 80, skill: true }); } }
   }
   function eat() { if (G.shop.toys.has(S.slot)) return G.shop.toys.use(S.slot); if (H.hp >= S.maxHp && S.slot === 'flask') { audio.sfx('deny'); return; } let id = S.slot, d;
-    if (id === 'flask' || !(S.food[id] > 0)) { if (S.flask < 1) { const any = Object.keys(S.food).find(k => S.food[k] > 0); if (!any) { audio.sfx('deny'); ui.toast('No flasks left. A fire fills them.'); return; } id = any; } else { S.flask--; d = { heal: 45 }; if (S.flask < 1) S.slot = Object.keys(S.food).find(k => S.food[k] > 0) || 'flask'; } }
+    if (id === 'flask' || !(S.food[id] > 0)) { if (S.flask < 1) { const any = Object.keys(S.food).find(k => S.food[k] > 0); if (!any) { audio.sfx('deny'); ui.toast('No flasks left. A fire fills them.'); return; } id = any; } else { S.flask--; d = { heal: S.own.pBig ? 75 : 45 }; if (S.flask < 1) S.slot = Object.keys(S.food).find(k => S.food[k] > 0) || 'flask'; } }
     if (!d) { d = DISHES[id] || MUSH; S.food[id]--; if (S.food[id] <= 0) { delete S.food[id]; S.slot = S.flask > 0 ? 'flask' : Object.keys(S.food).find(k => S.food[k] > 0) || 'flask'; } }
     H.hp = Math.min(S.maxHp, H.hp + d.heal); if (d.buff) { H.buffs[d.buff] = d.time; ui.toast(BUFFS[d.buff], id); } fx.heal(H.p); audio.sfx('eat'); H.slowEat = .45; S.f.ate = 1; }
   function cycleSlot(n = 1) { const l = ['flask', ...Object.keys(S.food).filter(k => S.food[k] > 0), ...G.shop.toys.list()]; S.slot = l[(l.indexOf(S.slot) + n + l.length) % l.length]; audio.sfx('ui'); }

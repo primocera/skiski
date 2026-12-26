@@ -16,7 +16,7 @@ const COL = { x: '#f4e6c8', y: '#c08a4a', o: '#ffb347' };
 function pix(id) { const m = PIX[id] || PIX.spark, c = el('canvas'); c.width = m[0].length; c.height = m.length; const g = c.getContext('2d'); m.forEach((r, y) => [...r].forEach((k, x) => { if (COL[k]) { g.fillStyle = COL[k]; g.fillRect(x, y, 1, 1); } })); return c; }
 
 export function createUI(root, on, { mobile, sprites }) {
-  const src = {}; const raw = id => src[id] ||= (id.startsWith('w:') ? wareIcon(id.slice(2)) || pix('spark') : PIX[id] ? pix(id) : sprites.icon(id) || wareIcon(id) || pix('spark')); // w: the goods of Nix
+  const src = {}; const raw = id => src[id] ||= (id === 'flask' ? wareIcon(id) : id.startsWith('w:') ? wareIcon(id.slice(2)) || pix('spark') : PIX[id] ? pix(id) : sprites.icon(id) || wareIcon(id) || pix('spark')); // w: the goods of Nix
   const icon = (id, c = 'ic') => { const s = raw(id), k = el('canvas', c); k.width = s.width; k.height = s.height; k.getContext('2d').drawImage(s, 0, 0); return k; };
   root.className = mobile ? 'touch' : 'desk';
   root.innerHTML = `<div class="hud"><div class="zone"></div><div class="vig"></div><div class="bars"></div><div class="words"></div><div class="mark"><i></i><b></b></div>
@@ -119,7 +119,7 @@ export function createUI(root, on, { mobile, sprites }) {
     row?.end(); if (panel) return; const box = el('div', 'strip'), end = () => { removeEventListener('pointerup', lift, true); removeEventListener('pointerdown', off, true); clearTimeout(T); box.remove(); if (row === me) row = null; }, me = { end }, under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.strip .k');
     const lift = e => { const b = under(e); if (b) { b.pick(); end(); } }, off = e => { if (e.target.closest?.('.k') && !e.target.closest('.strip')) end(); }, T = setTimeout(end, 3000), o = from();
     for (const t of o.parts()[0].list) { const b = el('button', 'k' + (t.on ? ' sel' : '')), n = /, (\d+)$/.exec(t.name); b.type = 'button'; b.setAttribute('aria-label', t.name); b.append(icon(t.icon), el('em', '', n ? n[1] : '')); b.pick = () => { t.fn(); o.done?.(); }; box.append(b); }
-    { const r = by.getBoundingClientRect(), h = by.offsetParent.getBoundingClientRect(); box.style.right = h.right - r.right + (r.width - 40) / 2 + 'px'; box.style.bottom = h.bottom - r.top + 6 + 'px'; } by.parentNode.append(box); addEventListener('pointerup', lift, true); addEventListener('pointerdown', off, true); row = me;
+    { const r = by.getBoundingClientRect(), h = by.offsetParent.getBoundingClientRect(); box.style.right = h.right - r.right + (r.width - 54) / 2 + 'px'; box.style.bottom = h.bottom - r.top + 6 + 'px'; } by.parentNode.append(box); addEventListener('pointerup', lift, true); addEventListener('pointerdown', off, true); row = me;
   }
   function gearPanel(from = gearF) {
     if (panel || !from) return; const o = from(), box = el('div', 'card gear'), body = el('div', 'scroll'); box.append(head(o.title), body);
