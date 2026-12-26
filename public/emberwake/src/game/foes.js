@@ -14,7 +14,7 @@ export function createFoes(G) {
   function anim(f, n, loop = false, speed = 1) { if (f.an === n && loop) return; f.an = n; f.a.setAnim(n, { loop, speed }); }
   const go = (f, st) => { f.st = st; f.t = 0; };
   const feats = makeFeats(G, { go, anim, stagger: (f, t) => stagger(f, t), list });
-  function fillCamp(c, i) { c.alive = c.kinds.length; c.clearedAt = 0; c.kinds.forEach((k, j) => { const a = j / c.kinds.length * 6.28 + i, r = c.kinds.length > 1 ? c.r * .6 : 0; spawn(k, c.x + Math.cos(a) * r, c.z + Math.sin(a) * r, c); }); }
+  function fillCamp(c, i) { c.alive = c.kinds.length; c.clearedAt = 0; c.kinds.forEach((k, j) => { const a = j / c.kinds.length * 6.28 + i, r = c.kinds.length > 1 ? c.r * .6 : 0; spawn(k, c.x + Math.cos(a) * r, c.z + Math.sin(a) * r, c, c.art?.()); }); }
   world.camps.forEach(fillCamp);
 
   function hurt(f, dmg, dx, dz, o = {}) {
@@ -54,12 +54,12 @@ export function createFoes(G) {
     let vx = 0, vz = 0, face = true; const m = f.m || d; // the blow it has chosen
     switch (f.st) {
       case 'idle': {
-        anim(f, 'idle', true); face = false;
-        if (f.seen > 0 || (sees && dist < d.see)) { if (sees) { f.seen = 6; go(f, 'notice'); anim(f, 'idle', true); f.dx = nx; f.dz = nz; audio.sfx('notice', { pan: G.pan(f.p) }); G.noticed(f); } else f.seen -= dt; break; }
-        if (f.t > 3) { f.t = 0; const a = rnd(6.28); f.wx = f.home.x + Math.cos(a) * 1.6; f.wz = f.home.z + Math.sin(a) * 1.6; }
+        anim(f, d.wake ? 'sleep' : 'idle', true); face = false;
+        if (f.seen > 0 || (sees && dist < d.see)) { if (sees) { f.seen = 6; go(f, 'notice'); if (d.wake) { anim(f, 'wake', false, f.a.len('wake') / d.wake); f.drawn = false; f.a.flash(d.light, .6); } else anim(f, 'idle', true); f.dx = nx; f.dz = nz; audio.sfx('notice', { pan: G.pan(f.p) }); G.noticed(f); } else f.seen -= dt; break; }
+        if (d.wake) break; if (f.t > 3) { f.t = 0; const a = rnd(6.28); f.wx = f.home.x + Math.cos(a) * 1.6; f.wz = f.home.z + Math.sin(a) * 1.6; }
         if (f.wx !== undefined) { const wx = f.wx - f.p.x, wz = f.wz - f.p.z, wd = Math.hypot(wx, wz); if (wd > .25 && f.t < 1.8) { vx = wx / wd * 1.1; vz = wz / wd * 1.1; f.dx = wx / wd; f.dz = wz / wd; anim(f, 'run', true, .5); } }
         break; }
-      case 'notice': if (f.t > .35) go(f, 'chase'); f.dx = nx; f.dz = nz; break;
+      case 'notice': if (d.wake && !f.drawn && f.t > d.wake * .6) { f.drawn = true; fx.dust(f.p); audio.sfx('clang', { pitch: .8, pan: G.pan(f.p) }); } if (f.t > (d.wake || .35)) go(f, 'chase'); f.dx = nx; f.dz = nz; break;
       case 'chase': {
         if (!sees || Math.hypot(f.p.x - f.home.x, f.p.z - f.home.z) > 20) { f.seen -= dt * (sees ? 3 : 2); if (f.seen <= 0) { go(f, 'back'); break; } } else f.seen = 6;
         if (d.turn) follow(f, nx, nz, dt); else { f.dx = nx; f.dz = nz; } const busy = list.filter(o => o !== f && (o.st === 'tell' || o.st === 'act' || o.st === 'feat')).length, ready = f.cool <= 0 && busy < (d.turns && !hot ? 1 : 2); // `turns`: one after the other, until the war cry

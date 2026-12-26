@@ -34,6 +34,12 @@ FOES2.firegolem = { name: 'Fire golem', hp: 330, speed: 1.7, dmg: 28, see: 11, r
   FOES2.ghostbig = { name: 'Hooded ghost', hp: 180, speed: 2.5, dmg: 21, see: 12, reach: 7.5, r: .8, h: 5, poise: 60, tell: 1.1, act: .3, rec: 1.6, shot: true, magic: true, light: '#30e880', bolt: 9.5, ball: 'lantern', fan: 3, glow, drop, embers: 18 };
   FOES2.ghost = { name: 'Small ghost', hp: 80, speed: 3.2, dmg: 16, see: 10, reach: 2.4, r: .5, h: 3.4, poise: 30, tell: .85, act: .18, rec: 1.3, shape: 'cone', range: 2.9, arc: 100, glow, drop, embers: 10 }; }
 
+// the thousand swords. `wake`: they kneel like dead armour until she walks past (`see`), then the fire comes, the sword is pulled out of the ground and the fight begins after that many seconds
+FOES2.suit = { name: 'Fallen armour', hp: 280, speed: 2.6, dmg: 27, see: 6.5, reach: 4.2, r: .7, h: 3.9, poise: 110, tell: 1.15, act: .22, rec: 1.7, shape: 'circle', range: 2.2, ahead: 3, heavy: true, turn: 2.8, near: { dist: 3.4, chance: .55, shape: 'cone', range: 4, arc: 170, dmg: 22, tell: .95, act: .22, rec: 1.4 }, wake: 1.7, light: '#ff6020', drop: ['root', 'herb', 'mushroom'], embers: 22 };
+
+// the ones who tear a sword of the giants out of the ground: they reach far and are slow
+FOES2.suitbig = { ...FOES2.suit, name: 'Giant sword bearer', hp: 420, speed: 2.1, dmg: 36, see: 7.5, reach: 6, poise: 150, tell: 1.45, rec: 2.1, range: 2.6, ahead: 4.6, turn: 2.2, near: { dist: 4.6, chance: .5, shape: 'cone', range: 5.8, arc: 150, dmg: 30, tell: 1.25, act: .22, rec: 1.8 }, wake: 2.1, embers: 32 };
+
 // ---- what arrows leave behind. t.status.add('burn' | 'slow' | 'frost' | 'thorn', { dmg, time }); arrows.js reads burn, slow, freeze and thorn (seconds left) and frost (hits so far, 0 to 2)
 const STEP = { burn: .5, thorn: .6 };
 export function makeStatus(G, t, boss = false) {
