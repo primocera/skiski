@@ -39,7 +39,13 @@ addEventListener('blur', () => { game.inp.keys.clear(); game.inp.atk = false; })
 const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3();
 canvas.addEventListener('pointerdown', e => { game.on.start(); if (e.pointerType === 'touch') return; e.preventDefault(); if (e.button === 2) return game.on.parry(); if (e.button) return; ground.constant = -game.H.p.y - .8; ray.setFromCamera({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 }, camera); let a = null; if (ray.ray.intersectPlane(ground, hitP)) { const x = hitP.x - game.H.p.x, z = hitP.z - game.H.p.z, l = Math.hypot(x, z); if (l > .3) a = { x: x / l, z: z / l }; } game.on.attack(true, a); });
 addEventListener('pointerup', e => { if (e.pointerType !== 'touch' && e.button === 0 && game.inp.atk || game.F.ph === 'power' && e.target === canvas) game.on.attack(false); });
-canvas.addEventListener('wheel', e => { e.preventDefault(); if (Math.abs(e.deltaY) > 20) game.on.weapon(); }, { passive: false });
+addEventListener('wheel', e => { if (e.target.closest?.('.card')) return; e.preventDefault(); game.on.zoom(Math.max(-.1, Math.min(.1, e.deltaY / 1000))); }, { passive: false });
+{ // two fingers put down together on the picture (not on a button) bring it nearer or further away
+  let two = null; const at = new Map(), gap = () => { const [a, b] = [...at.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || e.target.closest?.('button, .card')) return; at.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp }); if (at.size === 2) { const [a, b] = [...at.values()]; two = Math.abs(a.t - b.t) < 350 ? gap() : null; } }, true);
+  addEventListener('pointermove', e => { const o = at.get(e.pointerId); if (!o) return; o.x = e.clientX; o.y = e.clientY; if (two === null || at.size !== 2) return; const d = gap(); if (Math.abs(d - two) < 3) return; game.on.zoom((two - d) / 420); two = d; }, true);
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { at.delete(e.pointerId); two = null; }, true);
+}
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 game.init(); game.warm(renderer); console.info('ready', performance.now() | 0); let last = performance.now(), avg = 16, n = 0, shown = 0;
