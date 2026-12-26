@@ -68,6 +68,14 @@ button:focus-visible{outline:3px solid var(--ember);outline-offset:-3px}
 .chp{background:#e2b256;box-shadow:0 0 0 2px #0f1b24;width:9px!important;height:8px!important;margin:-4px!important}
 @media (max-height:480px){.shop.card{width:min(720px,100%)}.shop .who>canvas{width:44px;height:44px}.shop header{padding:4px 6px 2px 12px}.shop>.go{margin:4px 14px 8px}}
 
+/* the magic of Tallow: two spell buttons above the skills, colours of his wares, the choice of weapons and magic */
+.pad .sp0{right:calc(16px + var(--sr));bottom:calc(218px + var(--sb))}.pad .sp1{right:calc(72px + var(--sr));bottom:calc(198px + var(--sb))}.touch .angling .sp0,.touch .angling .sp1{display:none}
+.sp0::after,.sp1::after{content:'';position:absolute;inset:0;background:conic-gradient(#060c12c8 calc(var(--c,0)*1turn),transparent 0);pointer-events:none}.sp0 em,.sp1 em{z-index:1;right:0!important;left:0;bottom:50%!important;transform:translateY(50%);text-align:center;font-size:20px!important}.sp0.none .ic,.sp1.none .ic{opacity:.6;filter:none}
+.good.m b{color:#ff8fe0}.good.y b{color:#ffe272}.good.g b{color:#86eadc}.good.act{opacity:1}.good.act i{color:var(--ember)}
+.slots{display:flex;align-items:center;gap:8px;padding:6px 18px 8px;font-weight:800;font-size:15px;color:var(--dim)}.slots span{flex:1}.slots div{width:40px;height:40px;display:grid;place-items:center;background:var(--ink2);box-shadow:inset 0 0 0 2px #ffffff22}.slots div.on{box-shadow:inset 0 0 0 2px var(--ember)}.slots .ic{width:32px;height:32px;object-fit:contain}
+.gear.card{width:min(460px,100%)}.gear .scroll{padding:0 14px 16px}.gear h3{font-size:17px;color:var(--dim);margin:10px 2px 6px!important}.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tile{position:relative;display:grid;justify-items:center;align-content:start;gap:2px;padding:8px 2px 7px!important;background:var(--ink2)!important;min-height:88px;font-weight:800!important;font-size:14px!important;line-height:1.05!important;text-align:center}.tile .ic{width:44px;height:44px;object-fit:contain}.tile .mk{position:absolute;right:3px;top:3px;width:22px;height:22px}.tile.sel{background:#4a3518!important;box-shadow:inset 0 0 0 2px var(--ember)}.tile.full{opacity:.45}
+
 /* the continent */
 .map .tabs{margin:0 20px 10px}.world{display:flex;flex-direction:column;min-height:0;margin:0 14px 14px;gap:10px;align-items:center}.wv{position:relative;height:min(60vh,600px);aspect-ratio:var(--ar);max-width:calc(100vw - 44px);flex:none}.wv>canvas{width:100%;height:100%;display:block}
 #ui .wv button,.wv>b,.wv>span{position:absolute;transform:translate(-50%,-50%)}#ui .wz{padding:9px 4px;font:800 13.5px/1.05 'Alegreya Sans',sans-serif;color:#fff6e0;text-shadow:0 1px 2px #000,0 0 4px #000,0 0 4px #000;width:86px;text-align:center}#ui .wz.sel{color:var(--ember)}.wz .wme{position:absolute;left:50%;top:-1px;width:10px;height:10px;margin-left:-5px;background:var(--coral);clip-path:polygon(50% 100%,0 20%,30% 0,70% 0,100% 20%)}
@@ -76,3 +84,4 @@ button:focus-visible{outline:3px solid var(--ember);outline-offset:-3px}
 .winfo{width:100%;max-width:440px;display:grid;gap:8px}.winfo b{font:500 21px 'Pixelify Sans',monospace;color:var(--ember);display:block}.winfo small{color:var(--dim);font-size:15px}.winfo p{margin:2px 0 0;font-size:16px;line-height:1.25}
 .world{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y!important}.world *{touch-action:pan-y!important}.wv{margin-bottom:4px}.winfo{position:sticky;bottom:0;z-index:3;background:var(--ink);padding-top:8px;flex:none}
 @media (max-height:480px){.world{flex-direction:row}.wv{height:calc(100vh - 128px)}}
+@media (max-height:480px){.pad .sp0{right:calc(16px + var(--sr));bottom:calc(163px + var(--sb))}.pad .sp1{right:calc(72px + var(--sr));bottom:calc(198px + var(--sb))}}

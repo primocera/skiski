@@ -78,7 +78,7 @@ function build(ctx) {
   kerb(BANK, -61, BANK, -56.5, 1); kerb(BANK, -48.5, BANK, -43, 1); kerb(WW, -61, WW, -43, -1); kerb(3.2, -56.5, 3.2, -48.5, 1); kerb(BANK, -48.5, 3.2, -48.5, 1); kerb(BANK, -56.5, 3.2, -56.5, -1); bridge(BRIDGES[1]); lip(-18, -14.8, -43); lip(-11.2, WW - .7, -43); lip(BANK + .7, 18, -43);
   moss(3.92, -56, 3.92, -49, 260); moss(-3, -57.9, 3, -57.9, 200); moss(WW - 1.4, -60, WW - 1.4, -44, 220);
 }
-export const spots = { up: [{ x: 5.9, z: NW + 1.25 }, { x: 7, z: -61 + 1.25 }], campfire: { x: 7.4, z: -22 }, wheels: [{ x: -16, z: -23.6 }, { x: 1.2, z: -58.7 }], stair: { x: 12.6, z: -60.4 }, chests: [{ x: -16, z: -33.2 }, { x: 15.6, z: -58.6 }], beacons: [], climbs: [], spawn: { x: 5.9, z: NW + 1.6 }, bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
+export const spots = { up: [{ x: 5.9, z: NW + 1.25 }, { x: 7, z: -61 + 1.25 }], campfire: { x: 7.4, z: -22 }, fish: [{ x: -.6, z: -47.75, dx: 0, dz: -1, y: -.8 }], wheels: [{ x: -16, z: -23.6 }, { x: 1.2, z: -58.7 }], stair: { x: 12.6, z: -60.4 }, chests: [{ x: -16, z: -33.2 }, { x: 15.6, z: -58.6 }], beacons: [], climbs: [], spawn: { x: 5.9, z: NW + 1.6 }, bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
 export const camps = [{ x: 9, z: -29.4, r: 3, kinds: ['husk', 'archer'] }, { x: -13, z: -26, r: 2.4, kinds: ['husk'] }, { x: 11.6, z: -49, r: 3.2, kinds: ['husk', 'archer', 'husk'] }];
 // the wheels and the gate that move, and the moonlight that falls in once the gate is up
 function parts(scene, { Kit, stuff, U, map }) {

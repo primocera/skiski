@@ -20,6 +20,11 @@ FOES2['orc*'] = cast(FOES2.orc, { name: 'Ice orc caster', reach: 7.5, dmg: 20, t
 FOES2['ogre*'] = cast(FOES2.ogre, { name: 'Frost ogre caster', reach: 8, dmg: 26, tell: 1.25, rec: 1.7, bolt: 9, fan: 3 });
 FOES2.mage = { name: 'Hooded mage', hp: 130, speed: 2.9, dmg: 22, see: 12, reach: 8, r: .5, h: 1.9, poise: 40, tell: .9, act: .3, rec: 1.3, shot: true, bolt: 10.5, drop: ['root', 'herb', 'mushroom'], embers: 18 };
 
+// the storm plain. `move`: his second blow, now and then: a strike of lightning out of the staff on the place where she stood. `bolt`: how fast the ball flies, `ball`: how it looks, `hand`: ahead, aside, up
+FOES2.shaman = { name: 'Horned shaman', hp: 190, speed: 2.7, dmg: 24, see: 12, reach: 8, r: .65, h: 3.9, poise: 60, tell: 1, act: .3, rec: 1.45, shot: true, magic: true, light: '#30e8a0', bolt: 10, ball: 'lantern', hand: [1.1, .7, 3], move: { chance: .4, shape: 'storm', range: 2.1, dmg: 26, tell: 1.25, act: .3, rec: 1.7 }, drop: ['root', 'herb', 'mushroom'], embers: 20 };
+// the burning sands. Both fists come down ahead of it, and where the shown red places are the ground breaks open right after. `vents`: [ahead, aside], `late`: seconds after the fists
+FOES2.firegolem = { name: 'Fire golem', hp: 330, speed: 1.7, dmg: 28, see: 11, reach: 4.2, r: 1.25, h: 4.9, poise: 120, tell: 1.4, act: .25, rec: 1.8, shape: 'circle', range: 2.4, ahead: 2.7, heavy: true, glow: .3, turn: 2.4, lava: { vents: [[5.6, 0], [5, -3], [5, 3]], range: 1.45, late: .8, dmg: 20 }, drop: ['root', 'herb', 'mushroom'], embers: 24 };
+
 // ---- what arrows leave behind. t.status.add('burn' | 'slow' | 'frost' | 'thorn', { dmg, time }); arrows.js reads burn, slow, freeze and thorn (seconds left) and frost (hits so far, 0 to 2)
 const STEP = { burn: .5, thorn: .6 };
 export function makeStatus(G, t, boss = false) {
@@ -66,5 +71,28 @@ export function makeIce(G) {
         if (stop) runs.splice(i, 1); }
       let n = 0; for (let i = list.length; i--;) { const s = list[i]; s.t += dt; if (s.t >= s.life) { list.splice(i, 1); continue; } const u = Math.min(1, s.t / .09), d = Math.min(1, (s.life - s.t) / .22), k = u * (1.15 - .15 * Math.min(1, s.t / .2)) * d; M.compose(P.set(s.x, s.y - .08, s.z), Q.setFromEuler(E.set(s.rx, s.ry, s.rz, 'ZXY')), Z.set(s.w * (.5 + .5 * d), s.h * k, s.w * (.5 + .5 * d))); mesh.setMatrixAt(n++, M); }
       if (warm > 0 && !n) { warm--; mesh.count = 1; mesh.visible = true; return; } mesh.count = n; mesh.visible = n > 0; if (n) mesh.instanceMatrix.needsUpdate = true;
+    } };
+}
+
+// ---- lava that breaks out of the ground, and lightning out of the sky: splinters of rock with a hot foot in one draw call, bolts in another. Both are made when the first one who needs them is there
+export function makeQuake(G) {
+  const N = 72, geo = new THREE.ConeGeometry(.34, 1, 4, 2).translate(0, .5, 0).toNonIndexed(); geo.computeVertexNormals(); const y = geo.attributes.position, c = new Float32Array(y.count * 3); for (let i = 0; i < y.count; i++) { const k = y.getY(i); c.set(k < .25 ? [2.4, .62, .07] : k < .75 ? [.95, .13, .02] : [.05, .035, .05], i * 3); } geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  const rock = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }), N), sky = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, 2.6, 1.9), transparent: true, opacity: .95, depthWrite: false }), 60);
+  rock.name = 'lava'; sky.name = 'storm'; for (const m of [rock, sky]) { m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, M.makeScale(0, 0, 0)); G.scene.add(m); } let warm = 3;
+  const list = [], vents = [], bolts = [], A = new THREE.Vector3(), B = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  const zig = (a, b, n, wild) => { const p = [a.clone()]; for (let i = 1; i < n; i++) p.push(new THREE.Vector3().lerpVectors(a, b, i / n).add(A.set(rnd(-wild, wild), 0, rnd(-wild, wild) * .5))); p.push(b.clone()); return p; };
+  return { rock, sky, vents, list, bolts,
+    vent(x, z, r, time, dmg, src) { vents.push({ x, z, r, dmg, src, left: time, tell: G.tells.circle(x, z, r, time, { red: true }) }); },
+    bolt(x, y0, z, from) { const to = new THREE.Vector3(x, y0, z), top = new THREE.Vector3(x + rnd(-1.4, 1.4), y0 + 13, z - rnd(1, 3)); bolts.push({ t: 0, life: .3, w: .17, p: zig(top, to, 8, .75) }); for (let i = 0; i < 2; i++) { const p = bolts.at(-1 - i).p, a = p[3 + i]; bolts.push({ t: 0, life: .2, w: .08, p: zig(a, A.set(a.x + rnd(1, 2.4) * (i ? 1 : -1), a.y - rnd(2, 4), a.z).clone(), 4, .4) }); } if (from) bolts.push({ t: 0, life: .22, w: .09, p: zig(from, top, 7, .5) }); while (bolts.length > 6) bolts.shift(); },
+    clear() { for (const v of vents) v.tell.end(); vents.length = bolts.length = 0; for (const s of list) s.t = Math.max(s.t, s.life - .2); },
+    update(dt) {
+      const h = G.lure || G.H; for (let i = vents.length; i--;) { const v = vents[i]; v.left -= dt; if (v.left > 0) { if (Math.random() < dt * 14) { const a = rnd(0, 6.28), q = rnd(0, v.r); G.fx.ember({ x: v.x + Math.sin(a) * q, y: G.world.heightAt(v.x, v.z), z: v.z + Math.cos(a) * q }); } continue; } vents.splice(i, 1);
+        const g = G.world.heightAt(v.x, v.z), p = { x: v.x, y: g + .2, z: v.z }; for (let k = 0; k < 9; k++) { const a = k * 2.4, q = v.r * Math.sqrt(k / 9) * .85, x = v.x + Math.sin(a) * q, z = v.z + Math.cos(a) * q; if (list.length >= N) list.shift(); const ht = (1.9 - q * .75) * rnd(.8, 1.2); list.push({ x, z, y: G.world.heightAt(x, z), h: ht, w: rnd(.8, 1.25), t: -k * .012, life: rnd(.7, 1), rx: Math.cos(a) * .4 * q, rz: -Math.sin(a) * .4 * q, ry: rnd(0, 6) }); }
+        for (let k = 0; k < 3; k++) G.fx.ember(p); G.fx.ring(p, v.r + .4, .35); G.fx.pulse(p, '#ff6a20', 2.2, 7); G.audio.sfx('cinder', { pitch: .7, vol: .8, pan: G.pan(v) }); G.shake(.2);
+        if (Math.hypot(h.p.x - v.x, h.p.z - v.z) < v.r + (h.r || .3) * .6 && Math.abs(h.p.y - g) < 1.6) { if (G.lure) G.lure.hit(v.src); else G.strike(v.dmg, v.src, null, true); } }
+      let n = 0; for (let i = list.length; i--;) { const s = list[i]; s.t += dt; if (s.t >= s.life) { list.splice(i, 1); continue; } const u = Math.max(0, Math.min(1, s.t / .1)), d = Math.min(1, (s.life - s.t) / .3); rock.setMatrixAt(n++, M.compose(P.set(s.x, s.y - .08, s.z), Q.setFromEuler(E.set(s.rx, s.ry, s.rz, 'ZXY')), Z.set(s.w * (.4 + .6 * d), s.h * u * d, s.w * (.4 + .6 * d)))); }
+      let m = 0; for (let i = bolts.length; i--;) { const b = bolts[i]; b.t += dt; if (b.t >= b.life) { bolts.splice(i, 1); continue; } const w = b.w * (b.t > .08 && b.t < .13 ? .35 : 1 - b.t / b.life * .7); for (let k = 0; k < b.p.length - 1 && m < 60; k++) { B.subVectors(b.p[k + 1], b.p[k]); const l = B.length(); sky.setMatrixAt(m++, M.compose(P.addVectors(b.p[k], b.p[k + 1]).multiplyScalar(.5), Q.setFromUnitVectors(UP, B.normalize()), Z.set(w, l * 1.04, w))); } }
+      if (warm > 0 && !n && !m) { warm--; rock.count = sky.count = 1; rock.visible = sky.visible = true; return; }
+      for (const [o, k] of [[rock, n], [sky, m]]) { o.count = k; o.visible = k > 0; if (k) o.instanceMatrix.needsUpdate = true; }
     } };
 }

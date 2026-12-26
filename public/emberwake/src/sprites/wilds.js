@@ -122,3 +122,5 @@ export const orc = {
   }
 };
 export { mage } from './mage.js';
+export { firegolem } from './firegolem.js';
+export { shaman } from './shaman.js';

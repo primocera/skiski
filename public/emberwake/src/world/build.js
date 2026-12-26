@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { L } from './tex.js';
 import { lit } from './light.js';
+import { rodRest } from './rod.js';
 import { walls, columns, fires, rocks, STONES, DECKS, RAISED, spots, props, WL, mulberry, noise, groundY, trees, waterD, Z0 } from './map.js';
 const S = 24 / 128, E3 = new THREE.Euler(), Q = new THREE.Quaternion(), V = (x, y, z) => new THREE.Vector3(x, y, z);
 export class Kit {
@@ -32,6 +33,7 @@ const WOOD = '#8a5f3a', DARK = '#5e3f28', IRON = '#5d6068', STONE = '#a08c72', P
 
 export function createBuildings(scene, map) {
   const zones = new Map(), K = z => { const k = Math.floor(z / 22); return zones.get(k) || zones.set(k, new Kit()).get(k); }, y = (x, z) => map.ground(x, z), r = mulberry(55);
+  for (const f of spots.fish) rodRest(K(f.z), L, f.x, y(f.x - 1.15, f.z), f.z); // where one can fish
   for (const w of walls) {
     const k = K(w.z), court = w.z < -156, col = court ? COURT : STONE, g0 = Math.min(y(w.x, w.z), y(w.x - Math.cos(w.ry) * w.l / 2, w.z + Math.sin(w.ry) * w.l / 2), y(w.x + Math.cos(w.ry) * w.l / 2, w.z - Math.sin(w.ry) * w.l / 2)) - 0.25;
     k.at(w.x, g0, w.z, w.ry); const n = Math.round(w.l / 0.667), step = w.l / n, hs = []; for (let i = 0; i < n; i++) { const v = noise(i * 0.42 + w.x * 1.7, w.z) * 0.75 + r() * 0.25; hs.push(Math.max(1, Math.round((w.h + 0.25) * (1 - w.broken * v) * 3)) / 3); if (court && w.h > 2) hs[i] = Math.round(w.h * 3) / 3 - (r() < 0.12 ? 0.667 : 0); }

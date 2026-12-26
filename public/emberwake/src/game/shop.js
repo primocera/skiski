@@ -1,6 +1,9 @@
 // Nix and what he sells. The list is only data: a new thing is one more line in GOODS, and what it does hangs on S.own[id].
 import * as THREE from 'three';
 import { wareIcon } from '../sprites/wares.js';
+import { ENCHANTS, createEnchants } from './enchants.js';
+import { SPELLS, SLOTS, createSpells } from './spells.js';
+import { WEAPONS } from '../data.js';
 export const GOODS = [
   { title: '8 of each, full again when you rest', list: [
     { id: 'fire', cl: 'f', name: 'Fire arrows', text: 'Burns on for 4 seconds', price: 300, the: 'fire arrows', bow: 1 },
@@ -13,42 +16,76 @@ export const GOODS = [
   { title: 'One of a kind', list: [
     { id: 'cloak', cl: '', name: 'Fog cloak', text: 'Dodge leaves a fog double behind', price: 500, the: 'the fog cloak' },
     { id: 'map', cl: '', name: "Nix's map", text: 'Shows every chest in this land', price: 150, the: 'the map' }] }];
+// Tallow, the pumpkin head in the hollow stump of the Glowing Wood. `ench` sits on a weapon, `spell` is cast with a button
+export const MAGIC = [
+  { title: 'Wands', list: [
+    { id: 'wandW', arm: 1, cl: 'vi', name: 'Wisp wand', text: 'Quick lights that seek a foe', price: 800, the: 'the wisp wand' },
+    { id: 'wandE', arm: 1, cl: 'f', name: 'Candle wand', text: 'Slow fire that bursts wide', price: 800, the: 'the candle wand' }] },
+  { title: 'Spells, two at a time', list: [
+    { id: 'wisps', spell: 1, cl: 'g', name: 'Wisp lights', text: 'Three lights fly at whoever is near', price: 700, the: 'wisp lights' },
+    { id: 'roots', spell: 1, cl: 'n', name: 'Grasping roots', text: 'Holds everyone in a circle fast', price: 700, the: 'grasping roots' },
+    { id: 'veil', spell: 1, cl: 's', name: 'Moon veil', text: 'Takes the next blow for you', price: 700, the: 'the moon veil' },
+    { id: 'star', spell: 1, cl: 'vi', name: 'Falling star', text: 'Comes down hard on one place', price: 700, the: 'the falling star' }] },
+  { title: 'Enchants for the weapon in your hand', list: [
+    { id: 'witch', ench: 1, cl: 'm', name: 'Witchfire', text: 'Every fourth hit burns on', price: 500, the: 'witchfire' },
+    { id: 'rime', ench: 1, cl: 's', name: 'Rime', text: 'Every fourth hit slows', price: 500, the: 'rime' },
+    { id: 'spark', ench: 1, cl: 'y', name: 'Storm spark', text: 'Every fifth hit leaps on', price: 500, the: 'the storm spark' }] },
+  { title: 'Weapons', list: [
+    { id: 'scythe', arm: 1, cl: 's', name: 'Moon scythe', text: 'Wide cuts at all in front of you', price: 800, the: 'the moon scythe' },
+    { id: 'maul', arm: 1, cl: 'g', name: 'Stump maul', text: 'Slow, heavy, breaks a stand', price: 800, the: 'the stump maul' }] },
+  { title: '8 of each, full again when you rest', list: [
+    { id: 'storm', cl: 'y', name: 'Storm arrows', text: 'Lightning leaps to two more', price: 400, the: 'storm arrows', bow: 1 },
+    { id: 'ghost', cl: 'g', name: 'Ghost arrows', text: 'Fly through all in the way', price: 400, the: 'ghost arrows', bow: 1 }] }];
+const TALLOW = { hello: ['A candle walks into my wood. No, wait. That one is me.', 'Tallow. I sell magic, for embers. Wands, spells, things to rub on a blade.', 'Two spells at a time, no more. Third one, your head goes like mine.'], again: ['Mind the wax.', 'Back so soon? My light has hardly burned down.', 'Look, touch, pay. In that order.'], sold: ['Ha! It likes you.', 'Warm little embers.', 'Do not point it at yourself.'] };
 export const FOUND = {
   scale: { name: 'Serpent scale', text: 'A blow that would kill you leaves you standing, once until you rest.', ask: 'Take the scale' },
   lens: { name: 'Beacon lens', text: 'Your Ember wave flies twice as far and comes back to you.', ask: 'Take the lens' } };
 const HELLO = ['Closer. I only bite those who owe me.', 'Embers. I take nothing else. Do not ask where it all comes from.', 'Look inside the coat. Touch nothing you cannot pay.'], AGAIN = ['Still breathing. Good for business.', 'You again. Bring embers?', 'Keep your voice down.'], SOLD = ['Never saw you.', 'No returns.', 'It was never yours. Now it is.', 'Mind the edge.'];
-const pick = l => l[Math.random() * l.length | 0], ALL = GOODS.flatMap(g => g.list);
+const pick = l => l[Math.random() * l.length | 0], ALL = [...GOODS, ...MAGIC].flatMap(g => g.list);
 const HEAL = .015, HEALMAX = .08, HEALTIME = 3; // of her full health: each stab, and the most within these seconds
 export function createShop(G) {
-  const { S, H, fx, ui, audio, sprites, foes, world, scene } = G; S.own ||= {}; S.found ||= {}; const hero = sprites.hero, V = new THREE.Vector3(), save = () => G.save?.(), hearts = [], echo = []; let nix = null, nixAt = null, count = 0, ghost = null, was = '', wave = null, things = {}, T = 0;
-  const need = g => S.own[g.id] ? 'own' : g.bow && !S.bow ? 'bow' : S.embers < g.price ? 'poor' : 'buy';
+  const { S, H, fx, ui, audio, sprites, foes, world, scene } = G; S.own ||= {}; S.found ||= {}; const hero = sprites.hero, V = new THREE.Vector3(), save = () => G.save?.(), hearts = [], echo = []; const ench = G.enchants = createEnchants(G), spells = G.spells = createSpells(G); let news = null, nix = null, nixAt = null, count = 0, ghost = null, was = '', wave = null, things = {}, T = 0;
+  const has = g => g.spell ? spells.own(g.id) : !!S.own[g.id], need = g => has(g) ? 'own' : g.bow && !S.bow ? 'bow' : S.embers < g.price ? 'poor' : 'buy';
   // the sheets of what she owns are drawn a little every frame, long before they are needed
-  const SHEET = { swordV: ['swordV'], bowV: ['bowV'], dagger: ['dagger'] }, want = ks => { if (sprites.want) sprites.want(...ks); else for (const k of ks) sprites.make(k).remove(); };
+  const SHEET = { swordV: ['swordV'], bowV: ['bowV'], dagger: ['dagger'], wandW: ['wandW'], wandE: ['wandE'], scythe: ['scythe'], maul: ['maul'] }, want = ks => { if (sprites.want) sprites.want(...ks); else for (const k of ks) sprites.make(k).remove(); };
   const own = Object.keys(SHEET).filter(k => S.own[k]); if (own.length) want(own.flatMap(k => SHEET[k])); if (Object.keys(S.own).some(k => k === 'frost' || k === 'thorn')) want(['ice', 'vines']);
   const look = id => id === 'sword' && S.own.swordV ? 'swordV' : id === 'bow' && S.own.bowV ? 'bowV' : id, set0 = hero.setWeapon; hero.setWeapon = id => set0(look(id));
-  const api = { GOODS, FOUND, look, need,
-    buy(id) { const g = ALL.find(g => g.id === id); if (!g || need(g) !== 'buy') { audio.sfx('deny'); return false; } S.embers -= g.price; S.own[id] = 1; if (id === 'dagger') S.dagger = true; if (id === 'bowV') S.bow = true; if (SHEET[id]) want(SHEET[id]); if (g.bow) { G.arrows?.fill(id); S.arrow = id; want(['ice', 'vines']); } audio.sfx('treasure'); fx.ember(H.p); save(); return true; },
-    open() { const go = () => ui.shop({ title: "Nix's wares", goods: GOODS, state: need, embers: () => S.embers, say: pick(AGAIN), sold: () => pick(SOLD), buy: api.buy, done() { nix?.setAnim('idle', { loop: true }); save(); } }); nix?.setAnim('talk', { loop: true }); audio.sfx('ui'); if (S.f.nix) return go(); ui.talk('dealer', 'Nix', HELLO, () => { S.f.nix = 1; setTimeout(go, 0); }); },
+  // the pumpkin man sits in the Glowing Wood, or wherever a trader has `who: 'pumpkin'`
+  const pumpkin = sp => !!sp.trader && (sp.trader.who ? sp.trader.who === 'pumpkin' : G.region === 'grove'), onto = w => (WEAPONS[w]?.name || w).toLowerCase();
+  // what one can do with a thing of his that is already hers
+  const use = g => g.spell ? spells.on(g.id) ? { tag: 'Ready', text: 'Put it away', fn: () => spells.toggle(g.id) } : S.spells.on.length >= SLOTS ? { tag: 'Yours', text: 'Two spells are ready already', off: 1 } : { tag: 'Yours', text: 'Make it ready', fn: () => spells.toggle(g.id) }
+    : g.ench ? ench.of(S.weapon) === g.id ? { tag: 'On it', text: `Take it off the ${onto(S.weapon)}`, fn: () => ench.put('') } : { tag: 'Yours', text: `Put it on the ${onto(S.weapon)}`, fn: () => ench.put(g.id) }
+    : g.arm ? S.weapon === g.id ? { tag: 'In hand', text: 'In your hand', off: 1 } : { tag: 'Yours', text: 'Take it in hand', fn: () => G.on.weapon(g.id) } : null;
+  const api = { GOODS, MAGIC, FOUND, look, need, use, enchants: ench, spells, swing: ench.swing,
+    // everything she can choose: weapons, what is on the one in her hand, and two spells
+    gear: () => ({ title: 'Weapons and magic', parts: () => [
+      { title: 'In your hand', list: api.weapons().map(id => ({ id, icon: S.own[id + 'V'] ? 'w:' + id + 'V' : ['sword', 'spear', 'bow'].includes(id) ? id : 'w:' + id, name: S.own[id + 'V'] ? id === 'sword' ? 'Violet blade' : 'Violet bow' : WEAPONS[id].name, on: S.weapon === id, mark: ench.of(id) && 'w:' + ench.of(id), fn: () => G.on.weapon(id) })) },
+      ...(Object.keys(ENCHANTS).some(k => S.own[k]) ? [{ title: 'On the ' + onto(S.weapon), list: Object.keys(ENCHANTS).filter(k => S.own[k]).map(id => ({ id, icon: 'w:' + id, name: ENCHANTS[id].name, on: ench.of(S.weapon) === id, fn: () => ench.put(ench.of(S.weapon) === id ? '' : id) })) }] : []),
+      ...(spells.list.length ? [{ title: `Spells, ${S.spells.on.length} of ${SLOTS} ready`, list: spells.list.map(id => ({ id, icon: 'w:' + id, name: SPELLS[id].name, on: spells.on(id), full: !spells.on(id) && S.spells.on.length >= SLOTS, fn: () => spells.toggle(id) })) }] : [])], done: save }),
+    buy(id) { const g = ALL.find(g => g.id === id); if (!g || need(g) !== 'buy') { audio.sfx('deny'); return false; } S.embers -= g.price; if (g.spell) spells.learn(id); else S.own[id] = 1; if (g.ench) ench.put(id); if (g.arm || g.spell || g.ench) news = g; if (id === 'dagger' || g.arm) S[id] = true; if (id === 'bowV') S.bow = true; if (SHEET[id]) want(SHEET[id]); if (g.bow) { G.arrows?.fill(id); S.arrow = id; want(['ice', 'vines']); } audio.sfx('treasure'); fx.ember(H.p); save(); return true; },
+    open() { if (pumpkin(world.spots || {})) return api.openMagic(); const go = () => ui.shop({ title: "Nix's wares", goods: GOODS, state: need, embers: () => S.embers, say: pick(AGAIN), sold: () => pick(SOLD), buy: api.buy, done() { nix?.setAnim('idle', { loop: true }); save(); } }); nix?.setAnim('talk', { loop: true }); audio.sfx('ui'); if (S.f.nix) return go(); ui.talk('dealer', 'Nix', HELLO, () => { S.f.nix = 1; setTimeout(go, 0); }); },
+    openMagic() { const done = () => { nix?.setAnim('idle', { loop: true }); save(); if (news && !S.f.gear) { S.f.gear = 1; ui.toast(G.mobile ? 'Hold the weapon button to choose' : 'V to choose weapons and magic'); } news = null; }, go = () => { nix?.setAnim('talk', { loop: true }); ui.shop({ who: 'pumpkin', title: "Tallow's magic", goods: MAGIC, state: need, use, slots: () => [0, 1].map(i => S.spells.on[i] || ''), embers: () => S.embers, say: pick(TALLOW.again), sold: () => pick(TALLOW.sold), buy: api.buy, done }); };
+      nix?.setAnim('talk', { loop: true }); audio.sfx('ui'); if (S.f.tallow) return go(); ui.talk('pumpkin', 'Tallow', TALLOW.hello, () => { S.f.tallow = 1; setTimeout(go, 0); }); },
     take(id) { S.found[id] = 1; things[id]?.removeFromParent(); audio.sfx('treasure'); fx.ember(H.p); ui.found({ id, ...FOUND[id] }); save(); },
     // for the game's list of things to do: spots.trader {x, z, npc?}, spots.scale, spots.lens
     spots(sp, add) { if (sp.trader && !G.fight) add(sp.trader, 2.6, 'Trade', api.open, .6); for (const id in FOUND) if (sp[id] && !S.found[id]) add(sp[id], 2, FOUND[id].ask, () => api.take(id), .4); },
-    weapons: () => ['sword', S.spear && 'spear', S.bow && 'bow', S.dagger && 'dagger'].filter(Boolean),
-    hud: () => ({ dagger: !!S.dagger, violet: [S.own.swordV && 'sword', S.own.bowV && 'bow'].filter(Boolean), arrow: S.weapon === 'bow' && G.arrows?.any ? S.arrow || 'plain' : '', arrowN: S.arrow ? G.arrows?.left(S.arrow) : '' }),
+    weapons: () => ['sword', S.spear && 'spear', S.bow && 'bow', S.dagger && 'dagger', ...['wandW', 'wandE', 'scythe', 'maul'].filter(k => S.own[k] && S[k])].filter(Boolean),
+    hud: () => ({ weapons: api.weapons(), spells: spells.hud(), press: spells.press, gear: MAGIC.some(p => p.list.some(g => !g.bow && has(g))) && api.gear, dagger: !!S.dagger, violet: [S.own.swordV && 'sword', S.own.bowV && 'bow'].filter(Boolean), arrow: S.weapon === 'bow' && G.arrows?.any ? S.arrow || 'plain' : '', arrowN: S.arrow ? G.arrows?.left(S.arrow) : '' }),
     chests: (all, opened) => S.own.map ? all.filter((c, i) => !opened.includes(i)) : [],
     // a blow of hers has landed (melee or arrow): the violet echo and the dagger's gift
-    onHit(f, dmg, dx, dz) { const violet = S.weapon === 'sword' ? S.own.swordV : S.weapon === 'bow' && S.own.bowV;
+    onHit(f, dmg, dx, dz) { ench.onHit(f, dx, dz); const violet = S.weapon === 'sword' ? S.own.swordV : S.weapon === 'bow' && S.own.bowV;
       if (violet && ++count >= 3) { count = 0; echo.push({ t: .13, f, dmg, dx, dz }); }
       if (S.weapon === 'dagger' && f.st !== 'die') { while (hearts.length && T - hearts[0].t > HEALTIME) hearts.shift(); const max = S.maxHp, room = max * HEALMAX - hearts.reduce((a, h) => a + h.n, 0), n = Math.min(max * HEAL, room, max - H.hp); fx.drops(V.set(f.p.x, f.p.y + f.h * .5, f.p.z), { x: H.p.x, y: H.p.y + 1, z: H.p.z }, n > 0 ? 5 : 2); if (n > .01) { H.hp += n; hearts.push({ t: T, n }); } } },
     // true: the scale takes the blow. She is left with a tenth of her health
     onDeath() { if (!S.found.scale || S.scaleUsed) return false; S.scaleUsed = 1; H.hp = Math.max(1, Math.round(S.maxHp * .1)); H.inv = 1.6; fx.land('frost', H.p, 2); ui.banner('The scale holds', 'Rest to mend it'); audio.sfx('perfect'); G.slow?.(.35, .5); save(); return true; },
-    onRest() { S.scaleUsed = 0; G.arrows?.onRest(); },
+    onRest() { S.scaleUsed = 0; spells.onRest(); G.arrows?.onRest(); },
     // the cloak: for a moment they go for the fog and not for her. foes.js reads G.lure in place of G.H
     onDodge() { if (!S.own.cloak || ghost) return; fx.fog(H.p, 16); const a = sprites.make(look('sword')); a.group.position.copy(H.p); a.face(H.dx, H.dz); a.setAnim('idle', { loop: true }); a.alpha = .5; ghost = { a, t: 1.8, puff: 0 }; G.lure = { p: H.p.clone(), r: .35, st: 'free', hit() { if (ghost) ghost.t = Math.min(ghost.t, .05); } }; },
     onWave(s) { if (S.found.lens) { wave = { s, back: false }; s.life = 9; } return s; },
     // sets up Nix and the things that lie about in the land she is in
-    place(sp) { if (nixAt === sp) return; nixAt = sp; nix?.remove(); nix = null; for (const k in things) { things[k].removeFromParent(); delete things[k]; } },
-    update(dt, sp = world.spots || {}) { T += dt; api.place(sp); set0(look(S.weapon)); fx.hand = S.weapon === 'dagger' ? 'dagger' : S.weapon === 'sword' && S.own.swordV ? 'violet' : '';
-      const near = q => Math.hypot(q.x - H.p.x, q.z - H.p.z); if (sp.trader && near(sp.trader) < 26 && !nix) { want(['dealer']); if (!sprites.want || sprites.ready('dealer')) { const q = sp.trader.npc || sp.trader; nix = sprites.make('dealer'); nix.group.position.set(q.x, world.heightAt(q.x, q.z), q.z); nix.setAnim('idle', { loop: true }); nix.glow = .3; nix.p = q; } } if (nix) { const c = sp.trader?.face || { x: 0, z: 1 }, x = H.p.x - nix.p.x, z = H.p.z - nix.p.z, l = Math.hypot(x, z) || 1; nix.face(c.x + x / l * .8, c.z + z / l * .8); } // out of his stall, and a little towards her
+    place(sp) { if (nixAt === sp) return; nixAt = sp; spells.clear(); nix?.remove(); nix = null; for (const k in things) { things[k].removeFromParent(); delete things[k]; } },
+    update(dt, sp = world.spots || {}) { T += dt; api.place(sp); set0(look(S.weapon)); ench.paint(look); ench.update(dt); spells.update(dt); fx.hand = S.weapon === 'dagger' ? 'dagger' : S.weapon === 'sword' && S.own.swordV ? 'violet' : '';
+      const near = q => Math.hypot(q.x - H.p.x, q.z - H.p.z); if (sp.trader && near(sp.trader) < 26 && !nix) { const kind = pumpkin(sp) ? 'pumpkin' : 'dealer'; want([kind]); if (!sprites.want || sprites.ready(kind)) { const q = sp.trader.npc || sp.trader; nix = sprites.make(kind); if (kind === 'pumpkin') nix.scale = 1.42; /* the stump is built for this size */ nix.group.position.set(q.x, world.heightAt(q.x, q.z), q.z); nix.setAnim('idle', { loop: true }); nix.glow = .3; nix.p = q; } } if (nix) { const c = sp.trader?.face || { x: 0, z: 1 }, x = H.p.x - nix.p.x, z = H.p.z - nix.p.z, l = Math.hypot(x, z) || 1; nix.face(c.x + x / l * .8, c.z + z / l * .8); } // out of his stall, and a little towards her
       for (const id in FOUND) if (sp[id] && !S.found[id]) { if (!things[id]) { const t = new THREE.CanvasTexture(wareIcon(id)); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; const m = things[id] = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, alphaTest: .4 })); m.scale.setScalar(1); scene.add(m); } things[id].position.set(sp[id].x, (sp[id].y ?? world.heightAt(sp[id].x, sp[id].z)) + .75 + Math.sin(T * 2.4) * .08, sp[id].z); things[id].visible = near(sp[id]) < 26; }
       if (H.st === 'dodge' && was !== 'dodge') api.onDodge(); was = H.st;
       if (ghost) { ghost.t -= dt; if ((ghost.puff -= dt) < 0) { ghost.puff = .12; ghost.a.flash('#bcd2f0', .75); fx.fog(G.lure.p, 1); } if (ghost.t <= 0) { fx.fog(G.lure.p, 12); ghost.a.remove(); ghost = null; G.lure = null; } }

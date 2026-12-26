@@ -51,7 +51,7 @@ export function groundY(x, z, pd = pathD(x, z), e = edgeD(x, z), wd = waterD(x, 
 // ---- things that stand in the world ----------------------------------------
 export const GLADE = { x: -16, z: -60 }; // Rootback sleeps on the forest path, between the lake and the ruins
 export const spots = {
-  spawn: { x: -29.5, z: 12.4 }, dock: { x: 16.1, z: 1.75, dx: 0, dz: -1 }, campfire: { ...LP.fire },
+  spawn: { x: -29.5, z: 12.4 }, dock: { x: 16.1, z: 1.75, dx: 0, dz: -1 }, fish: [{ x: -12.4, z: -83, dx: 0, dz: -1 }], campfire: { ...LP.fire },
   chests: [{ x: -7.4, z: 3.3 }, { x: 15.1, z: -7.95 }, ...NSPOTS.chests],
   beacons: [{ x: -14, z: 8.6 }, { x: -20.2, z: -71 }, { x: 12.4, z: -69.6 }, { x: -2.6, z: -127.6 }], // the four flames: by the water, behind Rootback, in the yard, at the foot of the tower
   climbs: NSPOTS.climbs,
@@ -115,6 +115,7 @@ export const trees = [], bushes = [], rocks = [], solids = [];
   for (const f of fires) if (f.kind !== 'none' && f.kind !== 'bracket' && f.kind !== 'column') C(f.x, f.z, f.kind === 'post' ? 0.16 : 0.55);
   for (const c of spots.chests) B(c.x, c.z, 0.5, 0.34); for (const b of spots.beacons) C(b.x, b.z, 0.95); C(spots.well.x, spots.well.z, 1.05);
   for (let a = -2.35; a < 2.36; a += 0.24) if (Math.abs(a) < 2.3) C(TOWER.x - Math.sin(a) * TOWER.r, TOWER.z - Math.cos(a) * TOWER.r, 0.42); // shell of the tower, open to the south
+  for (const f of spots.fish) C(f.x - 1.15, f.z + 0.05, 0.3);
   B(LP.tent.x, LP.tent.z + 0.36, 1.1, 1); C(LP.menhir.x, LP.menhir.z, 0.42); B(LP.bench.x, LP.bench.z, 0.85, 0.25); B(LP.box.x, LP.box.z, 0.3, 0.28); C(LP.shrine.x, LP.shrine.z, 0.55); C(LP.crag.x, LP.crag.z, 1.5); C(LP.pack.x, LP.pack.z, 0.4); B(props.cart.x, props.cart.z, 1.2, 0.8);
 }
 

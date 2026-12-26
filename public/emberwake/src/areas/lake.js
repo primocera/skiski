@@ -8,9 +8,11 @@ import { L } from '../world/tex.js';
 import { MIST } from './peaks.js';
 import { sky, ice } from './peaks-ice.js';
 import { mountains, lair } from './peaks-mount.js';
+import { iceHole, buildHole, pondWater, fishingPlace } from './pond.js';
 const { sin, cos, abs, hypot, max, min } = Math, BOX = [-48, -104, 96, 128], BED = -11;
 // the islets: x, z, how wide, how big the bowl. The bowl stands a little to the south, so that its fire is mirrored in the ice
 const ISLE = [[-8.5, -16, 3.5, 1], [11.5, -30, 3.9, 1.12], [-15.5, -49, 4.5, 1.24], [14, -67, 5, 1.36]], FIRES = ISLE.map(([x, z, r, b]) => ({ x, z: z + r * .22, r, b }));
+const HOLES = [{ x: 8.2, z: -9.5 }, { x: -16, z: -34 }].map(h => iceHole(h)); // sawn into the ice by somebody who was hungry too
 const GATE = { x: 1.2, z: -83 }, NEXT = { x: 1.2, z: -89.6 };
 const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * .25; };
 // how far out on the ice a place is, below 0: on the shore
@@ -80,6 +82,7 @@ function* build(ctx) {
     const t = g + .06 + .6 * b; k.cyl(x, t, z, .82 * b, 1.22 * b, .34 * b, ST, L.brick, 12).cyl(x, t + .34 * b, z, 1.28 * b, 1.24 * b, .10, PALE, L.soft, 14).cyl(x, t + .34 * b + .09, z, 1.08 * b, 1.08 * b, .03, '#15171d', L.soft, 14, { e: .02, shade: 0 }); for (let n = 0; n < 6; n++) { const a = n * 2.4, d = (.25 + n * .09) * b; k.rod([x + sin(a) * d, t + .4 * b, z + cos(a) * d], [x - sin(a) * d * .7, t + .74 * b, z - cos(a) * d * .5], .085 * b, '#6d5240', L.bark, { e: .02 }); }
     map.stamp(x, z, 1.38 * b); const f = { x, y: t + .62 * b, z, size: 2.0 * b, r: 13 * b, k: 1.25, dyn: 1 }; fires.push(f);
     for (let j = 0; j < 6; j++) { const a = lerp(1.05, 5.23, j / 5) + (r() - .5) * .3, q = R * (.80 + r() * .16), s = .28 + r() * .5; rock(cx + sin(a) * q, cz + cos(a) * q, s, j + i * 9, 1); } const s = i % 2 ? 1 : -1, px = cx + s * R * .5, pz = cz - R * .62; trees.push({ k: 'pine', x: px, z: pz, y: y(px, pz) - .05, s: .62 * b, sy: .9, ry: cx, tone: r(), lean: [.05, 0] }); map.solids.push({ x: px, z: pz, r: .36 }); return f; });
+  HOLES.forEach((h, i) => { buildHole(ctx, h, i + 3); fishingPlace(ctx, h.fish); });
   // ---- splinters of ice where the lake has pressed itself up
   yield;
   const spires = (x, z, h, w, n = 3) => { for (let i = 0; i < n; i++) { const X = x + (i - (n - 1) / 2) * w * 2, Z = z + (i % 2) * w; ice.spire(kit(Z, X), X, y(X, Z) - .2, Z, h * (1 - (i * 7 % 3) * .22), w, i + 3 + (abs(x) | 0), r); map.solids.push({ x: X, z: Z, r: w * 1.25 }); } };
@@ -98,7 +101,7 @@ function* build(ctx) {
   yield;
   ctx.wall = [-1, 1, 0].map((s, n) => { const k = new Kit(), g = mulberry(n + 40), x = GATE.x + s * 2.2; for (let i = 0; i < 5; i++) ice.spire(k, (i - 2) * .52, -.6, (i % 2) * .5 - .25 + (s ? 0 : .3), 3.4 + g() * 1.6 + (s ? 0 : .7), .50, i + n * 7 + 30, g); return { k, n, s, x, y: map.ground(x, GATE.z), z: GATE.z }; });
 }
-export const spots = { arrive: { x: 0, z: 8 }, spawn: { x: 0, z: 8 }, next: NEXT, chests: [], beacons: FIRES.map(({ x, z }) => ({ x, z })), climbs: [], bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
+export const spots = { arrive: { x: 0, z: 8 }, spawn: { x: 0, z: 8 }, next: NEXT, chests: [], fish: HOLES.map(h => h.fish), beacons: FIRES.map(({ x, z }) => ({ x, z })), climbs: [], bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
 export const camps = [[1.6, -23.5], [-3.5, -41], [6, -52.5], [-5, -69.5]].map(([x, z], i) => ({ x, z, r: 3.4, kinds: [i % 2 ? 'ogre*' : 'ogre'] })); // out on the ice, never by a fire
 const lake = {
   id: 'lake', name: 'The Frozen Lake', box: BOX, spots, camps, roomD, dry: 1, tall: 1, lean: 1, void: 999, seed: 21, night: 1, fire: 1.6, shadow: 23, east: 1, pitch: 46, grain: .85, mist: MIST, lantern: [6, '#ffa050', .5], at, build,
@@ -112,6 +115,7 @@ const lake = {
     { const g = new THREE.PlaneGeometry(420, 260); g.rotateX(-Math.PI / 2); g.translate(0, BED + .02, -80); const o = mesh(g, new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec3 vW; void main() { vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform sampler2D uNoise; varying vec3 vW; void main() { float n = texture2D(uNoise, vW.xz * .03).r * .6 + texture2D(uNoise, vW.xz * .11).r * .4, s = smoothstep(2.2, 1.2, abs(vW.x - 1. - sin(vW.z * .09) * 4.) + (n - .5) * 1.6); gl_FragColor = vec4(mix(mix(vec3(.004, .024, .042), vec3(.014, .066, .088), smoothstep(.3, .7, n)), vec3(.040, .125, .145), s * .7), 1.); }' })); o.receiveShadow = false; }
     { const m = ctx.stuff('town', 0, { nfrag: 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012, .085, .120), 1. - exp(min(vW.y, 0.) * .15));' }); for (const k of ctx.town) if (k.p.length) mesh(k.geo(), m).receiveShadow = false; }
     { const g = new THREE.PlaneGeometry(700, 420); g.rotateX(-Math.PI / 2); g.translate(0, 0, -180); const o = ctx.sheet = mesh(g, ctx.lit('ice', { transparent: true, depthWrite: false, wrap: .9, head: 'uniform sampler2D uIce; uniform vec4 uLit[4];\n#define NT(t, p, s, o) textureGrad(t, (p) * (s) + (o), gx * (s), gy * (s))\n', color: 'vec3 em; ' + ICE, extra: 'totalEmissiveRadiance += em;' })); o.renderOrder = 1; }
+    for (const h of HOLES) pondWater(ctx, h, { shallow: [.002, .010, .018], deep: [.0005, .003, .008], glow: [.002, .009, .012], order: 2, step: .2 });
     ctx.hills = mesh(ctx.hills.geo(), ctx.stuffMat()); for (const o of ctx.wall) { o.m = mesh(o.k.geo(), ctx.stuffMat(), 1); o.m.position.set(o.x, o.y, o.z); delete o.k; } lake.ctx = ctx; },
   air: [{ n: 600, size: .05, solid: 1, vert: 'p += vec3(-t * (1.6 + s * 1.4), -t * (1.0 + s * .8), t * .4) + vec3(sin(t * 2. + s * 40.) * .4, 0., 0.); k = .7 + s * 1.1; c = vec4(vec3(.78, .87, 1.), .6);' }] };
 export const createLake = (...a) => finish(steps(...a));

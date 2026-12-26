@@ -10,16 +10,18 @@ import { icon, portrait } from './sprites/icons.js';
 import { dealer } from './sprites/dealer.js';
 import { dagger } from './sprites/dagger.js';
 import { violet, ice, vines } from './sprites/wares.js';
-const DEFS = { dealer, dagger, swordV: violet('sword'), bowV: violet('bow'), ice, vines, sword: HERO.sword, spear: HERO.spear, bow: HERO.bow, imp, husk, archer, brute, boss, hare: bird, hobb, keeper, fish, crow, frog, rootback, gravewarden }, SLOW = ['keeper', 'rootback', 'gravewarden', 'boss'], HOME = { dealer: 2, ice: 2, vines: 2, dagger: 3, swordV: 3, bowV: 3, keeper: 3, boss: 1, rootback: 2, gravewarden: 3 }, ROW = Object.fromEntries(Object.keys(DEFS).map((k, i) => [k, i]));
+import { pumpkin } from './sprites/pumpkin.js';
+import { wandW, wandE, scytheM, maulS } from './sprites/hero-arms.js';
+const DEFS = { dealer, dagger, swordV: violet('sword'), bowV: violet('bow'), ice, vines, sword: HERO.sword, spear: HERO.spear, bow: HERO.bow, imp, husk, archer, brute, boss, hare: bird, hobb, keeper, fish, crow, frog, rootback, gravewarden, pumpkin, wandW, wandE, scythe: scytheM, maul: maulS }, SAME = { wandE: 'wandW' } /* one sheet, two rows of colours */, SLOW = ['keeper', 'rootback', 'gravewarden', 'boss'], HOME = { dealer: 2, ice: 2, vines: 2, dagger: 3, swordV: 3, bowV: 3, keeper: 3, boss: 1, rootback: 2, gravewarden: 3, pumpkin: 4, wandW: 4, scythe: 4, maul: 4 }, ROW = Object.fromEntries(Object.keys(DEFS).map((k, i) => [k, i]));
 const look = { plain: false };
-const SIZE = 2048, LAYERS = 4, MAX = 48, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const SIZE = 2048, LAYERS = 5, ROWS = 64, MAX = 48, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // default length in seconds where the game stretches an animation, and [strike time given by the game, strike time in the drawing]
 const DUR = { atk1: .4, atk2: .4, atk3: .4, bow: .4, dodge: .4, tell: 1, tell2: 1, tell3: 1 }, WARP = { atk1: [.22, .36], atk2: [.2, .34], atk3: [.25, .5], bow: [.48, .72] };
 const ALT = { tell2: 'tell', tell3: 'tell', atk2: 'atk', atk3: 'atk', atk1: 'atk', roar: 'tell', walk: 'run', windup: 'tell', cut: 'slam', sweep_w: 'windup', sweep: 'cut', plant_w: 'windup', plant: 'cut', swipe_w: 'windup', swipe: 'slam', charge_w: 'windup', charge: 'walk', call_w: 'windup', call: 'slam', stun: 'idle', sleep: 'idle', wake: 'idle', stagger: 'hurt', talk: 'idle', sit: 'idle', climb: 'idle' };
 
 // `aura(colour, strength)` on an actor is a glow that stays until it is set to 0.
 // chapter 2: each creature has its own small atlas, drawn when `north('rimehorn')` asks for it and gone again with `south()`, or when `north('orc')` asks for others. Height, then layer and row of each part (sizes: test/ch2/build-size.mjs, build-new-size.mjs). `by`: comes and goes with that one
-const NORTH = { rimehorn: { h: 704, at: [[0, 0]] }, skaldra: { h: 2016, at: [[0, 0], [1, 0], [1, 1056]], by: 'rimehorn' }, griffin: { h: 1024, at: [[0, 0]], file: 'wilds' }, orc: { h: 720, at: [[0, 0]], file: 'wilds' }, ogre: { h: 1472, at: [[0, 0]], file: 'wilds' }, mage: { h: 360, at: [[0, 0]], file: 'wilds' } }; for (const k in NORTH) ROW[k] = Object.keys(ROW).length;
+const NORTH = { rimehorn: { h: 704, at: [[0, 0]] }, skaldra: { h: 2016, at: [[0, 0], [1, 0], [1, 1056]], by: 'rimehorn' }, griffin: { h: 1024, at: [[0, 0]], file: 'wilds' }, orc: { h: 720, at: [[0, 0]], file: 'wilds' }, ogre: { h: 1472, at: [[0, 0]], file: 'wilds' }, mage: { h: 360, at: [[0, 0]], file: 'wilds' }, firegolem: { h: 1872, at: [[0, 0]], file: 'wilds' }, shaman: { h: 848, at: [[0, 0]], file: 'wilds' } }; for (const k in NORTH) ROW[k] = Object.keys(ROW).length;
 
 const COMMON = `attribute vec4 aPos, aRect, aOff, aFx, aTint; varying vec3 vTexel; varying float vW; flat varying vec4 vRect; flat varying vec4 vFx; flat varying vec4 vTint; flat varying float vLayer, vMir;
 void card(out vec2 l) { float b = -aOff.y, t = aRect.w - aOff.y, m = clamp(0., b, t); l.x = (position.x * aRect.z - aOff.x) * aOff.z; l.y = position.y < .5 ? b : position.y < 1.5 ? m : t; vRect = aRect; vFx = aFx; vTint = aTint; vLayer = aOff.w; vMir = aOff.z; vTexel = vec3(position.x * aRect.z, l.y + aOff.y, 1.); vW = 1.; }`;
@@ -29,14 +31,14 @@ vec2 texel(ivec2 p) { ivec2 s = ivec2(vRect.zw); if (p.x < 0 || p.y < 0 || p.x >
 export function createSprites(scene, world, { mobile = false, renderer = null } = {}) {
   // ---- atlas: allocated once, each character uploaded as a block when it is first needed
   const tex = new THREE.DataArrayTexture(new Uint8Array(0), SIZE, SIZE, LAYERS); tex.format = THREE.RGFormat; tex.type = THREE.UnsignedByteType; tex.internalFormat = 'RG8'; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.unpackAlignment = 1; tex.source.dataReady = false; tex.needsUpdate = true;
-  const palData = new Uint8Array(256 * 32 * 4), pal = new THREE.DataTexture(palData, 256, 32, THREE.RGBAFormat); pal.colorSpace = THREE.SRGBColorSpace; for (const k in DEFS) palData.set(palette(DEFS[k].mats), ROW[k] * 1024); pal.needsUpdate = true;
-  const books = {}, pend = [], used = [{ y: 0, l: 0, r: 0 }, { y: 0 }, { y: 0 }, { y: 0 }];
+  const palData = new Uint8Array(256 * ROWS * 4), pal = new THREE.DataTexture(palData, 256, ROWS, THREE.RGBAFormat); pal.colorSpace = THREE.SRGBColorSpace; for (const k in DEFS) palData.set(palette(DEFS[k].mats), ROW[k] * 1024); pal.needsUpdate = true;
+  const books = {}, pend = [], used = Array.from({ length: LAYERS }, () => ({ y: 0, l: 0, r: 0 }));
   function place(k, b) {
     let x = 0, y, layer = HOME[k] || 0; const u = used[layer]; if (b.W > 1024) { y = Math.max(u.y, u.l || 0, u.r || 0); u.y = u.l = u.r = y + b.H; } // a wide one goes below everything already there
     else { if (!u.l) u.l = u.r = u.y; if (u.l <= u.r) { y = u.l; u.l += b.H; } else { x = 1024; y = u.r; u.r += b.H; } }
-    if (y + b.H > SIZE) throw new Error('sprite atlas full: ' + k); books[k] = { x, y, layer, anims: b.anims, W: b.W, H: b.H }; const src = new THREE.DataTexture(b.data, b.W, b.H, THREE.RGFormat); src.unpackAlignment = 1; pend.push({ src, x, y, layer }); return books[k];
+    if (y + b.H > SIZE) throw new Error('sprite atlas full: ' + k); books[k] = { x, y, layer, anims: b.anims, W: b.W, H: b.H }; const src = new THREE.DataTexture(b.data, b.W, b.H, THREE.RGFormat); src.unpackAlignment = 1; pend.push({ src, x, y, layer }); for (const a in SAME) if (SAME[a] === k) books[a] = books[k]; return books[k];
   }
-  const gens = {}; const book = k => { if (books[k]) return books[k]; if (gens[k]) { let r; do r = gens[k].next(); while (!r.done); delete gens[k]; return place(k, r.value); } return place(k, bake(DEFS[k])); };
+  const gens = {}; const book = k => { if (books[k]) return books[k]; if (SAME[k]) return book(SAME[k]); if (gens[k]) { let r; do r = gens[k].next(); while (!r.done); delete gens[k]; return place(k, r.value); } return place(k, bake(DEFS[k])); };
   const pushUp = r => { while (pend.length) { const p = pend.shift(), v = new THREE.Vector3(p.x, p.y, p.layer); r.copyTextureToTexture(p.src, tex, null, v); p.src.dispose(); } };
   book('sword'); book('spear'); book('bow');
 
@@ -110,10 +112,10 @@ export function createSprites(scene, world, { mobile = false, renderer = null } 
     actors.push(api); api.setAnim('idle', { loop: true }); api.face(0, 1); return api;
   }
   const hero = actor('hero'), seen = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
-  if (renderer) renderer.domElement.addEventListener('webglcontextrestored', () => { const ks = Object.keys(books).filter(k => !NORTH[k]); used[0] = { y: 0, l: 0, r: 0 }; used[1] = { y: 0 }; used[2] = { y: 0 }; used[3] = { y: 0 }; pend.length = 0; for (const k of ks) { const old = books[k]; delete books[k]; const b = place(k, bake(DEFS[k])); old.x = b.x; old.y = b.y; old.anims = b.anims; books[k] = old; } for (const k of Object.keys(vaults)) { drop(k); load(k); } });
+  if (renderer) renderer.domElement.addEventListener('webglcontextrestored', () => { const ks = Object.keys(books).filter(k => !NORTH[k] && !SAME[k]); for (const u of used) u.y = u.l = u.r = 0; pend.length = 0; for (const k of ks) { const old = books[k]; delete books[k]; const b = place(k, bake(DEFS[k])); old.x = b.x; old.y = b.y; old.anims = b.anims; books[k] = old; for (const a in SAME) if (SAME[a] === k) books[a] = old; } for (const k of Object.keys(vaults)) { drop(k); load(k); } });
   return {
     set plain(b) { look.plain = b; }, // no white on creatures that are hit
-    hero, north, south, make: actor, want(...ks) { for (const k of ks) if (!books[k] && !SLOW.includes(k)) SLOW.unshift(k); }, ready: k => !!books[k] && !books[k].empty, portrait, icon, mesh, kinds: Object.keys(DEFS), books, list: actors,
+    hero, north, south, make: actor, want(...ks) { for (const k of ks.map(k => SAME[k] || k)) if (!books[k] && !SLOW.includes(k)) SLOW.unshift(k); }, tint(k, mats) { palData.set(palette({ ...DEFS[k].mats, ...mats }), ROW[k] * 1024); pal.needsUpdate = true; }, /* other colours for some materials of a sheet, {} brings its own back */ ready: k => !!books[k] && !books[k].empty, portrait, icon, mesh, kinds: Object.keys(DEFS), books, list: actors,
     update(dt, camera) {
       age += dt; if (!sun) scene.traverse(o => { if (o.isDirectionalLight && (!sun || o.castShadow)) sun = o; if (o.isHemisphereLight) hemi = o; });
       if (sun) { U.uSun.value.copy(sun.position).sub(sun.target.position).normalize(); U.uSunC.value.copy(sun.color).multiplyScalar(sun.intensity); U.uNight.value = clamp((2.6 - sun.intensity) / 1.2, 0, 1); }

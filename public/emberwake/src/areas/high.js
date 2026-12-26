@@ -5,6 +5,7 @@ import { road, roadAt } from './engine.js';
 import { landSteps } from './land.js';
 import { finish } from './engine.js';
 import { north } from './cliff.js';
+import { makePond, pondWater, pondBank, fishingPlace } from './pond.js';
 const { sin, cos, abs, hypot, max, min, exp } = Math;
 const CLOUD = -6.2, BOX = [-48, -224, 96, 256];
 const R = [road(.8, [[-.4, 15, .2], [.2, 9, .3], [.9, 0, .8], [2.4, -10, 1.2], [.8, -20, 1.6], [-3.4, -30, 2.2], [-4.6, -40, 2.8], [.2, -50, 3.6], [5.6, -58, 4.4], [6.4, -68, 5.2], [3, -77, 5.8], [1, -86, 6.1]])];
@@ -20,16 +21,19 @@ const STACKS = [[-43, -30, 3.4, -.6], [-41.5, -60, 2.8, 1.6], [43, -27, 3.2, -1.
 // how far it is to the rim over the cloud, below 0 beyond it
 const rim = (x, z) => { const b = 22 * smooth(-7, 5, z), e = 32 + 3 * sin(z * .085 + 1) + (noise(z * .22, 3) - .5) * 5 + b, w = -32 - 3 * sin(z * .075 + 2.4) - (noise(z * .22, 17) - .5) * 5 - b, n = -87.4 + 13 * smooth(9, 30, abs(x - 1)) + (noise(x * .3, 9) - .5) * (1.2 + 3 * smooth(3, 7, abs(x - 1))) + (noise(x * 1.1, 4) - .5) * .7; return min(e - x, x - w, z - n); };
 const edgeOfWood = x => -1.4 + 15 * exp(-((x / 8.5) ** 4)) + (noise(x * .35 + 4, 2) - .5) * 4 * smooth(5, 9, abs(x));
-const walk1 = (x, z) => { let d = max(1.3 - rim(x, z), abs(x) - 34, (z - edgeOfWood(x)) * .7); for (const [a, b, r] of [...GROVES, ...TORS]) d = max(d, r - hypot(x - a, z - b)); return d + (noise(x * .8 + 4, z * .8) - .5) * .7; };
+const walk1 = (x, z, stand = GROVES) => { let d = max(1.3 - rim(x, z), abs(x) - 34, (z - edgeOfWood(x)) * .7); for (const [a, b, r] of stand) d = max(d, r - hypot(x - a, z - b)); for (const [a, b, r] of TORS) d = max(d, r - hypot(x - a, z - b)); return d + (noise(x * .8 + 4, z * .8) - .5) * .7; };
 const stepD = (x, z) => { let d = -9; for (const s of STEPS) if (x > s[0] && x < s[1] && s[3] * stepK(s, x) > .75) d = max(d, .75 - abs(z - stepZ(s, x))); return d; };
-const walk = (x, z) => max(walk1(x, z), stepD(x, z)), roomD = (x, z) => min(z < -95 ? 9 : walk(x, z), z < -84 ? north.roomD(x, z) : 9); // below 0: where she may go
+const walk = (x, z) => max(walk1(x, z), stepD(x, z)), roomD = (x, z) => min(z < -95 ? 9 : TARN.near(x, z) ? max(walk1(x, z, OPEN), stepD(x, z), .3 - TARN.d(x, z)) : walk(x, z), z < -84 ? north.roomD(x, z) : 9); // below 0: where she may go
 const snowAt = (x, z) => smooth(-50, -80, z + (fbm(x * .12 + 7, z * .12) - .5) * 16);
-function at(x, z) {
+// the tarn lies where the third of the groves would stand, just before the first snow
+const OPEN = GROVES.filter((_, i) => i !== 2), TARN = makePond({ x: -8.4, z: -55.2, a: 4.6, b: 3.2 }, (x, z) => at(x, z, true).y), FISH = TARN.fish(1);
+function at(x, z, dry) {
   if (z < -160) return north.at(x, z);
   const s = rim(x, z), [rd, ry] = roadAt(R, x, z); let y = .9 + max(0, -z) * .062 + (fbm(x * .055 + 3, z * .055) - .5) * 6.4 + (noise(x * .2, z * .2 + 5) - .5) * .7;
   y = lerp(y, ry, smooth(9, .5, rd) * .85); for (const c of camps) { const d = hypot(x - c.x, z - c.z); if (d < 11) y = lerp(y, 1.2 + -c.z * .062, smooth(11, 5, d) * .8); }
   y = lerp(y, 6, smooth(8, 3, hypot(x - 1, z + 85))); for (const [a, b, r] of TORS) y += .7 * smooth(r + 2.4, r - .8, hypot(x - a, z - b));
   for (const q of STEPS) if (x > q[0] && x < q[1]) { const u = stepZ(q, x) - z; y += q[3] * stepK(q, x) * smooth(-.45, .45, u) * smooth(14, 1.5, u); }
+  if (!dry) y = TARN.ground(x, z, y);
   if (s < .9) { const e = .9 - s, n = noise(x * .3, z * .3 + 8), q = floorStep(e * (.95 + n * .6) + n * 1.4) - floorStep(n * 1.4); y = max(y - e * .35 - q * 1.35, -14); }
   for (const [a, b, r, top] of STACKS) { const d = hypot(x - a, (z - b) * 1.1) + (noise(x * .5, z * .5) - .5) * 1.8 - r; if (d < 5) y = max(y, top - max(0, d + r) * .16 - max(0, d) * 4.2); }
   return { y, path: smooth(.3, -.3, rd + (fbm(x * .7 + 30, z * .7) - .5) * 1.5), pave: snowAt(x, z), water: clamp(s, -2.9, 2.9) };
@@ -79,14 +83,15 @@ function* build(ctx) {
   for (let i = 0; i < 2600; i++) i % 40 === 39 && (yield), pine(-44 + q() * 88, 23 - q() * 26, 1.7 + q() * 1.1, 2.1); // the wood she comes out of
   yield;
   for (let i = 0, n = 0; i < 4000 && n < 70; i++) { const x = -40 + q() * 80, z = 13 - q() * 17, d = walk1(x, z); if (d < .3 || d > 1.3 || rim(x, z) < 2 || z < edgeOfWood(x) - 1) continue; trees.push({ k: 'bush', x, z, s: .5 + q() * .5, ry: q() * 6, tone: q() }); n++; }
+  for (let i = trees.length; i--;) if (TARN.d(trees[i].x, trees[i].z) < (trees[i].k === 'bush' ? .7 : 1.4) || hypot(trees[i].x - FISH.x, trees[i].z - FISH.z) < 2.8) trees.splice(i, 1); pondBank(ctx, TARN, FISH, { stone: ROCK, reed: [118, 142, 118], reeds: 60, seed: 9 }); fishingPlace(ctx, FISH);
   // ---- long grass, thinner and paler towards the snow
   yield;
   ctx.north = yield* north.build(ctx);
   yield;
-  const st = mobile ? .35 : .25; for (let z = -89; z < 17; z += st) for (let x = -36; x < 36; x += st) { const X = x + (r() - .5) * st * 1.7, Z = z + (r() - .5) * st * 1.7, k = r(), e = rim(X, Z); if (e < .3 + k * .5 || Z > edgeOfWood(X) + 4) continue; const cl = noise(X * .32, Z * .32) * .65 + noise(X * .09 + 5, Z * .09) * .45, sn = snowAt(X, Z); if (k > (.10 + cl * .92) * (1 - .86 * sn) || map.sample(map.path, X, Z) > .3 || map.sample(map.solidD, X, Z) < .05 || stepD(X, Z) > .1) continue;
+  const st = mobile ? .35 : .25; for (let z = -89; z < 17; z += st) for (let x = -36; x < 36; x += st) { const X = x + (r() - .5) * st * 1.7, Z = z + (r() - .5) * st * 1.7, k = r(), e = rim(X, Z); if (e < .3 + k * .5 || Z > edgeOfWood(X) + 4) continue; const cl = noise(X * .32, Z * .32) * .65 + noise(X * .09 + 5, Z * .09) * .45, sn = snowAt(X, Z); if (k > (.10 + cl * .92) * (1 - .86 * sn) || map.sample(map.path, X, Z) > .3 || map.sample(map.solidD, X, Z) < .05 || stepD(X, Z) > .1 || TARN.d(X, Z) < .25) continue;
     const v = .74 + fbm(X * .1, Z * .1) * .55, dry = smooth(.5, .72, noise(X * .13 + 30, Z * .13)); grass.push({ x: X, y: y(X, Z) - .03, z: Z, w: r(), a: r() * 6.28, h: (.34 + cl * .98) * (1 - .35 * sn), c: [[104, 150, 196], [146, 152, 212], [116, 104, 226]].map(([a, b, c]) => min(255, lerp(lerp(a, b, dry), c, sn) * v)).concat(255) }); }
 }
-export const spots = { arrive: { x: .2, z: 8.6 }, spawn: { x: .2, z: 8.6 }, next: north.next, chests: [], beacons: [], climbs: [], bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
+export const spots = { arrive: { x: .2, z: 8.6 }, spawn: { x: .2, z: 8.6 }, next: north.next, chests: [], beacons: [], fish: [FISH], climbs: [], bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
 const high = { id: 'high', name: 'The Highlands', areaAt: (x, z) => z < -88 ? north.NAME : { id: 'high', name: 'The Highlands' }, box: BOX, spots, camps, roomD, dry: 1, tall: 1, void: 999, seed: 8, night: 1, fire: 1.6, shadow: 23, east: 1, pitch: 46, grain: .85, lean: 1, dim: z => lerp(1, .62, smooth(-76, -96, z)), at, build, mist: MIST, lantern: [6, '#ffa050', .42],
   sun: ['#b4cdf6', 3.9, [-8, 10, -6]], sky: ['#5a80ab', '#3a4a50', 1.95], fog: ['#0f1e30', 900, 1200, '#16222f'], cover: ['#48624a', .5, 0], wind: [.16, .20, .55, 0], leaves: ['#3c705c', '#457c5e', '#34655d'], flowers: [], uniforms: { uAir: { value: 60 }, uFlash: { value: 0 }, uDeck: { value: -9 } },
   treeTop: `if (vK > .5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.50, .60, .74), smoothstep(.42, .85, vS) * .7 * ${SNOW});`,
@@ -97,7 +102,7 @@ const high = { id: 'high', name: 'The Highlands', areaAt: (x, z) => z < -88 ? no
     float pt = smoothstep(.35, .62, m.g + rnd * .2); c = mix(c, mix(vec3(.150, .135, .118), vec3(.225, .205, .180), nB.r) * mix(vec3(1.), lay(px, 10.), .6), floor(pt * 3. + .5) / 3. * .8); c = mix(c, st, smoothstep(1.5, .5, wd + (nB.r - .5) * 1.3));
     float sk = smoothstep(.46, .54, sn * 1.05 + ((nB.r - .5) * .9 + (nA.b - .5) * .9) * (1. - sn * .75) - pt * .08) * smoothstep(.05, .22, sn); vec3 sc = mix(vec3(.34, .43, .57), vec3(.52, .61, .74), smoothstep(.25, .75, nB.r * .6 + big * .4)) * mix(vec3(1.), lay(px, 0.), .4); c = mix(c, sc, sk * smoothstep(.60, .78, wn.y));
     float cl = step(wn.y, .74 + (nB.b - .5) * .14); c = mix(c, mix(vec3(.135, .150, .175), vec3(.27, .29, .32), nB.r) * mix(.7, 1., smoothstep(.0, .07, abs(texture2D(uNoise, side * .09).b - .5))) * lay(side * .8, 3.), cl); }`,
-  after(ctx) { const { scene } = ctx; ctx.blades = scene.children.filter(o => o.geometry?.isInstancedBufferGeometry); // the long grass, still without the other instanced things
+  after(ctx) { const { scene } = ctx; pondWater(ctx, TARN, { shallow: [.045, .110, .135], deep: [.004, .024, .052], glow: [.016, .044, .062] }); ctx.blades = scene.children.filter(o => o.geometry?.isInstancedBufferGeometry); // the long grass, still without the other instanced things
     const mat = ctx.stuff('high-rock', 1, { nfrag: `{ vec3 wN = inverseTransformDirection(normal, viewMatrix); vec2 q = floor(vW.xz * 24.) / 24.; float m = texture2D(uNoise, q * .16 + floor(vW.y * 24.) / 24. * .11).b * .7 + texture2D(uNoise, q * .05).r * .3, up = smoothstep(.25, .75, wN.y), s = ${SNOW}; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.065, .122, .070) * (.75 + .4 * tx.g), vec3(.50, .59, .72), s), step(1. - mix(.44, .95, s) * up, m)); }` });
     for (const k of ctx.rocks.values()) { const o = new THREE.Mesh(k.geo(), mat); o.castShadow = o.receiveShadow = true; scene.add(o); } high.ctx = ctx; },
   air: [{ n: 420, size: .05, solid: 1, vert: 'p += vec3(t * (1.1 + s * .8), -t * (.5 + s * .5), t * .35) + vec3(sin(t * 1.3 + s * 40.) * .4, 0., 0.); k = .7 + s * .9; c = vec4(vec3(.74, .83, .96), .65 * step(s, smoothstep(-48., -76., uHero.z)));' }], // a few flakes, more of them the further north she is

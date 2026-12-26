@@ -58,7 +58,7 @@ export function groundY(x, z, pd = pathD(x, z), e = edgeD(x, z), wd = waterD(x, 
 
 // ---- things that stand in the world ----------------------------------------
 export const spots = {
-  spawn: { x: 0, z: 19 }, hobb: { x: 15, z: 12.6 }, dock: { x: -8, z: 3.5, dx: 0, dz: -1 }, campfire: { x: 3, z: -2 },
+  spawn: { x: 0, z: 19 }, hobb: { x: 15, z: 12.6 }, dock: { x: -8, z: 3.5, dx: 0, dz: -1 }, fish: [{ x: -13.5, z: -90.9, dx: 0, dz: -1 }], campfire: { x: 3, z: -2 },
   chests: [{ x: -9.8, z: -6 }, { x: 22, z: -13.5 }, { x: -25, z: -103 }, { x: 17, z: -97.2 }, { x: -21.5, z: -80 }, { x: 5.5, z: -127 }],
   beacons: [{ x: -5, z: -25 }, { x: 15.6, z: -102 }, { x: 0, z: -187.6 }],
   climbs: [{ from: { x: 11, z: -94.4 }, to: { x: 11, z: -95.9 } }, { from: { x: 14, z: -98.7 }, to: { x: 14, z: -100.2 } }, { from: { x: -21.5, z: -76.8 }, to: { x: -21.5, z: -78.4 } }],
@@ -120,6 +120,7 @@ export const trees = [], bushes = [], rocks = [], solids = [];
   for (const w of walls) B(w.x, w.z, w.l / 2, w.d / 2, w.ry); for (const c of columns) C(c.x, c.z, 0.5);
   for (const f of fires) if (f.kind !== 'bracket' && f.kind !== 'column') C(f.x, f.z, f.kind === 'post' ? 0.16 : 0.55);
   for (const c of spots.chests) B(c.x, c.z, 0.5, 0.34); for (const b of spots.beacons) C(b.x, b.z, 0.95); C(spots.well.x, spots.well.z, 1.05);
+  for (const f of spots.fish) C(f.x - 1.15, f.z + 0.05, 0.3);
   B(props.hobbHut.x, props.hobbHut.z, 2.1, 1.7); B(props.tent.x, props.tent.z, 1.15, 1.3); C(props.menhir.x, props.menhir.z, 0.6); B(props.cart.x, props.cart.z, 1.2, 0.8);
 }
 
