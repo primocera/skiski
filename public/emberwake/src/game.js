@@ -12,6 +12,7 @@ import { createTown } from './game/town.js';
 import { createWanted } from './game/wanted.js';
 import { createArrows } from './game/arrows.js';
 import { createSkaldra } from './game/skaldra.js';
+import { createGreat } from './game/greats.js';
 import { createOmen } from './game/omen.js';
 import { createGuardian } from './game/guardians.js';
 import { PASS, BESIDE } from './lands.js';
@@ -29,7 +30,7 @@ export function createGame(X) {
   const spawn0 = G.foes.spawn; G.foes.spawn = (...a) => G.foes.wrap(spawn0(...a));
   G.save = save; G.arrows = createArrows(G); G.shop = createShop(G);
   const { foes, tells } = G, warden = G.boss; let boss = warden; // whoever is fighting right now
-  G.setBoss = b => { boss = G.boss = b || warden; }; const guards = G.guards = ['rootback', 'gravewarden'].map(k => createGuardian(G, k)), skaldra = createSkaldra(G); guards.push(skaldra); const omen = G.omen = createOmen(G, () => CH2[land] && land !== 'sea' && land !== 'peaks' && !S.guards?.skaldra && G.started && !cine && !cross && !G.calm && !G.fight && H.st !== 'dead');
+  G.setBoss = b => { boss = G.boss = b || warden; }; const guards = G.guards = ['rootback', 'gravewarden'].map(k => createGuardian(G, k)), skaldra = createSkaldra(G); guards.push(skaldra, createGreat(G, 'orsevar')); const atHome = g => g === skaldra ? land === 'peaks' : g.D.land ? land === g.D.land : east; const omen = G.omen = createOmen(G, () => CH2[land] && land !== 'sea' && land !== 'peaks' && !S.guards?.skaldra && G.started && !cine && !cross && !G.calm && !G.fight && H.st !== 'dead');
   G.guardDead = (b, D) => { const n = S.guards[b.id] = (S.guards[b.id] || 0) + 1; setTimeoutG(() => { ui.banner(D.title, D.rest); audio.sfx('treasure'); for (let i = 0; i < 8; i++) addPick('ember', b.p.x, b.p.z, { pop: 1, n: Math.ceil(D.embers / 8 * (n > 1 ? .5 : 1)) }); setTimeoutG(G.smile, 1.5); if (n === 1) { S.maxHp += 15; H.hp = S.maxHp; setTimeoutG(() => ui.toast(D.win, 'heart'), 3); } save(true); }, 2.2); };
 
   // ---------- small helpers ----------
@@ -235,7 +236,7 @@ export function createGame(X) {
     (spots.climbs || []).forEach(c => { if (Math.abs(world.heightAt(c.from.x, c.from.z) - H.p.y) < 1.4) add(c.from, 1.5, 'Climb', () => climb(c.from, c.to), .2); if (Math.abs(world.heightAt(c.to.x, c.to.z) - H.p.y) < 1.4) add(c.to, 1.3, 'Climb down', () => climb(c.to, c.from)); });
     for (const d of lands.doors(land)) { if (dist(d.here) < 16 && d.there && !lands.of(d.there.land)) lands.fetch(d.there.land).catch(() => {}); add(d.here, d.id === 'stair' ? 2.2 : 1.7, d.here.text, () => useDoor(d), .1); }
     if (spots.wheels) spots.wheels.forEach((w, i) => S.wheels.includes(i) || add(w, 1.9, 'Turn the wheel', () => wheel(i), .3));
-    for (const g of guards) if ((g === skaldra ? land === 'peaks' : east) && g.a && g.st === 'rest' && g.done()) add(g.p, 2.6, g.D.again, () => g.start());
+    for (const g of guards) if (atHome(g) && g.a && g.st === 'rest' && g.done()) add(g.p, 2.6, g.D.again, () => g.start());
     if (!S.spear && spots.spear) add(spots.spear, 1.9, 'Take the spear', () => { S.spear = true; world.takeSpear?.(); weapon('spear'); hero.setWeapon('spear'); ui.banner('Bridge spear', 'Long reach, narrow thrust'); audio.sfx('treasure'); fx.ember(H.p); if (spearPick) spearPick.visible = false; save(); }, .3);
     if (hare && !S.hare) add(spots.mount, 2.6, 'Greet the bird', greet); if (hare && S.hare && !H.mount && dist(hare.p) < 1.6) L.push({ d: 1.5, text: 'Ride', fn: () => mount(true) });
     if (spots.well) add(spots.well, 2.5, S.wishes < 3 ? `Wish  ${40 * (S.wishes + 1)} embers` : 'Listen', wish);
@@ -418,7 +419,7 @@ export function createGame(X) {
     const p = pad(); inp.mx = inp.stick.x + (p ? p.x : 0); inp.mz = inp.stick.z + (p ? p.z : 0); for (const k of inp.keys) if (MOVE[k]) { inp.mx += MOVE[k][0]; inp.mz += MOVE[k][1]; } if (inp.atk) inp.atkT += real; if (!S.f.moved && G.started && Math.hypot(inp.mx, inp.mz) > .3) S.f.moved = 1;
     let dt = real; if (stop > 0) { stop -= real; dt = 0; } else if (slowT > 0) { slowT -= real; dt *= slowK; } G.T += dt;
     if (!G.paused && dt > 0) {
-      const n = Math.max(1, Math.ceil(dt / .0168)), h = dt / n; for (let i = 0; i < n; i++) { step(h); G.fight = foes.update(h); G.arrows.update(h); G.shop.update(h); warden.update(h * (warden.k ?? 1)); for (const g of guards) g.update(h * (g.k ?? 1), g === skaldra ? land === 'peaks' : east); }
+      const n = Math.max(1, Math.ceil(dt / .0168)), h = dt / n; for (let i = 0; i < n; i++) { step(h); G.fight = foes.update(h); G.arrows.update(h); G.shop.update(h); warden.update(h * (warden.k ?? 1)); for (const g of guards) g.update(h * (g.k ?? 1), atHome(g)); }
       if (!land && !S.won && !boss.on && S.beacons[1] && H.st !== 'dead' && Math.hypot(H.p.x - spots.bossCentre.x, H.p.z - spots.bossCentre.z) < 13.5 && H.p.z < spots.bossGate.z - 2.5) startBoss(false);
       for (let i = later.length; i--;) if ((later[i].t -= dt) <= 0) { const l = later.splice(i, 1)[0]; l.fn(); }
       updateHold(dt); updateGiant(dt); updateHare(dt); updateCross(dt); updatePicks(dt); updateMats(dt); tells.update(dt); if ((saveT += dt) > 8) { saveT = 0; if (!G.noSave && G.started && !G.fight) save(); }
