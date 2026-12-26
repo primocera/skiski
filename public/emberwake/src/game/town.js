@@ -1,7 +1,7 @@
 // The people of Locke Town. Each has a place (spots.people), stands there a while, walks through the town and comes back; when she comes near they stop, look at her and talk. No goods and no quests yet.
 // createTown({ sprites, ui, H, G, TALK, mount }): enter(id, world) on every change of land, spots(add) for the use button, update() once a frame
 import { createTock } from './tock.js';
-export const FOLK = { vane: ['Doctor Vane', .66], harl: ['Harl One-Arm', .70], pim: ['Pim Cages', .68], wick: ['Old Wick', .68], tock: ['Tock', .58], nemo: ['The Masked One', 1, 'maskman'] }; // name, size, drawing
+export const FOLK = { vane: ['Doctor Vane', .88], harl: ['Harl One-Arm', .94], pim: ['Pim Cages', .9], wick: ['Old Wick', .9], tock: ['Tock', .76], nemo: ['The Masked One', 1.25, 'maskman'] }; // name, size, drawing
 export function createTown({ sprites, ui, H, G, TALK, mount }) {
   let here = [], who = null, land = null, last = 0; const PACE = { vane: 1.5, harl: 1.4, pim: 1.7, wick: 1.05, nemo: 1.3 }, anim = (p, n) => { if (p.an !== n) { p.an = n; p.a.setAnim(n, { loop: true }); } }; const tock = createTock({ sprites, H, G, talk: (a, done) => talk({ s: { who: 'tock' }, a }, done) });
   function enter(id, world) { for (const p of here) p.a.remove(); here = []; who = null; tock.leave(); if (id !== 'locke') return; const l = world.spots.people; tock.enter(world);

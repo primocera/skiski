@@ -23,6 +23,6 @@ export const createSkyride = G => {
       return scene({ ...o, pts, T: 5.6, ease: u => 1 - (1 - u) ** 1.7, veil: u => 1 - soft(clamp(u / .22)), beats: [[.1, x => x.sfx('wave', { pitch: .5 })], [2.4, x => x.sfx('wave', { pitch: .7, vol: .6 })], [5.1, x => { x.sfx('step'); fx.dust(x.p); }]],
         eye(u, p, q) { const k = soft(clamp((u - .45) / .5)); q.set(p.x * (1 - .5 * k) - 3 * (1 - k), p.y + 4 + 10 * k, p.z + 11 + 4 * k); }, aim(u, p, q) { q.set(p.x, p.y + 1.4, p.z - 3 * (1 - soft(clamp((u - .45) / .5)))); } }); },
     // the wolf that waits: only as long as he is not hers
-    wait(here, dt, H) { if (!here) { if (sits) { sits.remove(); sits = null; } return; } if (!sits) { G.sprites.pre('dog'); sits = G.sprites.make('dog'); sits.scale = 1.15; sits.setAnim('sit', { loop: true }); const y = world.heightAt(DEN.x, DEN.z); sits.group.position.set(DEN.x, y, DEN.z); sits.glow = .4; } const x = H.p.x - DEN.x, z = H.p.z - DEN.z; if (Math.hypot(x, z) < 26) sits.face(x, z); if (Math.random() < dt * 3) wind(E.copy(sits.group.position).setZ(DEN.z - .5), 1); }
+    wait(here, dt, H) { if (!here) { if (sits) { sits.remove(); sits = null; } return; } if (!sits) { G.sprites.pre('dog'); sits = G.sprites.make('dog'); sits.scale = .86; sits.setAnim('sit', { loop: true }); const y = world.heightAt(DEN.x, DEN.z); sits.group.position.set(DEN.x, y, DEN.z); sits.glow = .4; } const x = H.p.x - DEN.x, z = H.p.z - DEN.z; if (Math.hypot(x, z) < 26) sits.face(x, z); if (Math.random() < dt * 3) wind(E.copy(sits.group.position).setZ(DEN.z - .5), 1); }
   };
 };

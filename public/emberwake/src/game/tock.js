@@ -1,6 +1,6 @@
 // Tock runs about in Locke Town. He comes round a corner, stops, looks at her and runs off; when she gets near him his glove pulls him back along his own way and he stands where he was three seconds ago, with a blow of light, and runs off another way. After the third time he waits for her and talks (S.f.tock counts, S.f.tockT: they have talked).
 // createTock({ sprites, H, G, talk }): enter(world), leave(), spots(add), update() once a frame. He walks on a net of points a metre apart, only where she could walk too, and nothing of him stands in her way.
-const SIZE = .58, RUN = 6.4, NEAR = 5, TIMES = 3, rnd = (a, b) => a + Math.random() * (b - a), any = l => l[Math.random() * l.length | 0], key = (x, z) => (x + 200) * 1000 + z + 200;
+const SIZE = .76, RUN = 6.4, NEAR = 5, TIMES = 3, rnd = (a, b) => a + Math.random() * (b - a), any = l => l[Math.random() * l.length | 0], key = (x, z) => (x + 200) * 1000 + z + 200;
 export function createTock({ sprites, H, G, talk }) {
   let W = null, a = null, net = null, todo = null, st = 'gone', t = 0, wait = 0, x = 0, z = 0, way = [], after = null, trail = [], back = 0, ghosts = [], ticks = 0, last = 0, safe = 0;
   const count = () => G.S.f.tock || 0, tame = () => count() >= TIMES, P = { x: 0, y: 0, z: 0 }, free = (x, z) => { P.x = x; P.z = z; P.y = W.heightAt(x, z); W.collide(P, .4); return Math.hypot(P.x - x, P.z - z) < .06; };
