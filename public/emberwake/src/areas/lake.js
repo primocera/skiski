@@ -1,7 +1,8 @@
 // The Frozen Lake: clear ice to all sides, a drowned town under it, four islets with a bowl for a fire each, and the icy mountain with Skaldra on the far shore.
 // createLake(group, opts) answers to the game like every other land. Nothing burns until she lights it; four fires open the wall of ice in the north.
 import * as THREE from 'three';
-import { createLand } from './land.js';
+import { landSteps } from './land.js';
+import { finish } from './engine.js';
 import { Kit, noise, fbm, lerp, clamp, smooth, mulberry } from './engine.js';
 import { L } from '../world/tex.js';
 import { MIST } from './peaks.js';
@@ -27,9 +28,9 @@ function at(x, z) {
   return { y: max(y, BED), path: smooth(1.3, .4, abs(x + .4 - sin(z * .25) * .8) + (fbm(x * .7 + 30, z * .7) - .5)) * smooth(1, 3, z), water: clamp(w, -2.9, 2.9) };
 }
 // ---- cracks for the ice, worked out once and kept in a texture (no hash in the shader, an iPhone cannot do it): how far the next crack is, in two sizes; bubbles
-function crackTexture() {
-  const N = 512, D = new Uint8Array(N * N * 4), r = mulberry(77), net = (C, m, line) => { const p = Array.from({ length: C * C }, () => [r(), r(), r()]), s = C / N; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x * s, v = y * s, i = u | 0, j = v | 0; let a = 9, ax = 0, ay = 0, e = 9; for (let n = 0; n <= line; n++) for (let q = -1 - n; q <= 1 + n; q++) for (let w = -1 - n; w <= 1 + n; w++) { const o = p[((j + q + C) % C) * C + (i + w + C) % C], X = i + w + o[0] - u, Y = j + q + o[1] - v, d = X * X + Y * Y; if (!n) { if (d < a) { a = d; ax = X; ay = Y; } } else if (d > a + 1e-9) e = min(e, (d - a) / 2 / (hypot(X - ax, Y - ay) || 1)); } m((y * N + x) * 4, Math.sqrt(a), e); } };
-  net(7, (i, a, b) => { D[i] = min(255, b * 640); }, 1); net(22, (i, a, b) => { D[i + 1] = min(255, b * 640); }, 1); net(46, (i, a) => { D[i + 2] = 255 * smooth(.30, .12, a); }, 0);
+function* crackTexture() {
+  const N = 512, D = new Uint8Array(N * N * 4), r = mulberry(77), net = function* (C, m, line) { const p = Array.from({ length: C * C }, () => [r(), r(), r()]), s = C / N; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { if (x % 64 === 63) yield; const u = x * s, v = y * s, i = u | 0, j = v | 0; let a = 9, ax = 0, ay = 0, e = 9; for (let n = 0; n <= line; n++) for (let q = -1 - n; q <= 1 + n; q++) for (let w = -1 - n; w <= 1 + n; w++) { const o = p[((j + q + C) % C) * C + (i + w + C) % C], X = i + w + o[0] - u, Y = j + q + o[1] - v, d = X * X + Y * Y; if (!n) { if (d < a) { a = d; ax = X; ay = Y; } } else if (d > a + 1e-9) e = min(e, (d - a) / 2 / (hypot(X - ax, Y - ay) || 1)); } m((y * N + x) * 4, Math.sqrt(a), e); } };
+  yield* net(7, (i, a, b) => { D[i] = min(255, b * 640); }, 1); yield* net(22, (i, a, b) => { D[i + 1] = min(255, b * 640); }, 1); yield* net(46, (i, a) => { D[i + 2] = 255 * smooth(.30, .12, a); }, 0);
   const t = new THREE.DataTexture(D, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 // the pattern steps in small squares like everything else, but how sharp it is read comes from the smooth place (textureGrad), otherwise the edges of the squares show as dashes on an iPhone
@@ -55,10 +56,13 @@ const ICE = /* glsl */`
   em = (em + warm) * (1. - cov); float a = clamp(mix(.34 + thick * .16 + haze * .10, 1., smoothstep(.22, .62, fr)) + k * .5 + bub * .25 + dot(warm, vec3(.3)), 0., 1.);
   diffuseColor = vec4(mix(vec3(.030, .075, .100) + vec3(.36, .46, .50) * clamp(k * .8 + bub * .22, 0., 1.), snow, cov * .96), max(a, cov));`;
 const ST = '#757c89', PALE = '#8a93a1', RK = '#667083', ground = (map, x, z) => max(0, map.ground(x, z));
-function build(ctx) {
+function* build(ctx) {
+  yield;
   const { kit, map, trees, fires, U, rnd: r, scene } = ctx, y = (x, z) => ground(map, x, z), rock = (x, z, s, i, solid) => { kit(z, x).rock(x, y(x, z) + s * .2, z, s, .9, i, RK); if (solid) map.stamp(x, z, s * .85); };
+  yield;
   U.uFade.value = 1; ctx.far = new THREE.Group(); scene.add(ctx.far); { const f = { ...ctx, scene: ctx.far }; sky(f, MIST); mountains(f, MIST); { const { position: p, aS } = ctx.far.children.at(-1).geometry.attributes; for (let i = 0; i < p.count; i++) if (aS.getZ(i) > .5 && p.getZ(i) > -118) p.setZ(i, -118); } /* its foot would stand before the hills of this shore */ ctx.lair = lair(f, MIST, 33); }
   // ---- the drowned town: roofs, streets and one tall bell tower standing on the bottom, a cold light still in the windows
+  yield;
   { const q = mulberry(31), ks = ctx.town = [new Kit(), new Kit(), new Kit()], k = z => ks[clamp((-z - 6) / 24 | 0, 0, 2)], C = ['#6fb0bd', '#7cb8c0', '#62a2b4'], R = ['#5fa6c0', '#4f93b0', '#6db2c4'];
     const roof = (K, w, d, h, col, gable) => { if (!gable) { const g = new THREE.ConeGeometry(.7072, 1, 4); g.rotateY(Math.PI / 4); g.scale(w, h, d); g.translate(0, h / 2, 0); K.add(g, col, L.shingle, { e: .30 }); return; } const a = w / 2, b = d / 2, P = [[-a, 0, b], [a, 0, b], [0, h, b], [a, 0, -b], [-a, 0, -b], [0, h, -b]], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 2, 3, 4, 5, 1, 3, 5, 1, 5, 2, 4, 0, 2, 4, 2, 5].flatMap(i => P[i]), 3)); g.computeVertexNormals(); K.add(g, col, L.shingle, { e: .30 }); };
     const house = (x, z, w, d, h, a, tower, i = q() * 3 | 0) => { const K = k(z), rh = tower ? w * 1.25 : w * .72; h = min(h, -BED - 1.3 - rh); K.at(x, BED, z, a).box(0, 0, 0, w, h, d, C[i], L.brick, { e: .22 }).box(0, h, 0, w + .45, .25, d + .45, '#8fd0da', L.soft, { e: .28 }).at(0, h + .25, 0); roof(K, w + .5, d + .5, rh, R[i], !tower); K.end(); if (!tower && q() < .7) K.box(w * .27, h + .3, d * .2, .5, rh * .95, .5, C[i], L.brick, { e: .25 }); // a chimney
@@ -68,21 +72,30 @@ function build(ctx) {
     const X = way(-38); house(X + 4.4, -40.5, 3.6, 7, 6.4, .06, false, 1); house(X + 4.4, -35.2, 2.6, 2.6, 9.9, .06, true, 0); // the church
     { const K = k(-36); K.cyl(X - 2.6, BED, -37.5, 1.1, 1.1, .8, '#7cb8c0', L.brick, 10, { e: .2 }).cyl(X - 2.6, BED + .8, -37.5, 1.3, 1.3, .15, '#8fd0da', L.soft, 10, { e: .25 }); } }
   // ---- the hills of the far shore, up to the first step of the mountain
+  yield;
   { const NX = 130, NY = 34, P = [], I = []; for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { const x = -110 + i / NX * 220, t = j / NY, hill = Math.exp(-(((x + 6) / 26) ** 2)), top = 6 + 31 * hill + (noise(x * .07 + 9, 2) - .5) * 8, h = t * 5 + noise(x * .12 + 4, t * 3) * 2.6, f = h - Math.floor(h), Y = -1 + smooth(-.01, .05, t) * top * max(clamp((Math.floor(h) + smooth(.45, 1, f)) / 5.7), clamp(t * .8)), rr = 1 - abs(noise(x * .19 + 9, Y * .05 + 4) * 2 - 1); P.push(x, j ? Y : -1, -94 - t * 17 - abs(x) * .08 + rr * 6 * (1 - t * .6) * smooth(0, .12, t) + (noise(x * .8, Y * .3 + 30) - .5) * 1.6); } for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i; I.push(a, a + 1, a + NX + 1, a + 1, a + NX + 2, a + NX + 1); } const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); e.setIndex(I); e.computeVertexNormals(); ctx.hills = new Kit(); ctx.hills.add(e, '#b7cfe8', L.rock, { shade: 0 }); }
   // ---- the islets: snow, a few stones, one pine, and the bowl of stone with wood in it that nobody has lit yet
+  yield;
   ctx.bowls = FIRES.map(({ x, z, r: R, b }, i) => { const g = y(x, z), k = kit(z, x), [cx, cz] = ISLE[i]; k.cyl(x, g - .5, z, 1.45 * b, 1.4 * b, .58, PALE, L.flag, 14); for (let h = 0; h < 2; h++) for (let n = 0; n < 10; n++) { const a = (n + h * .5) / 10 * 6.283, d = (.74 - h * .04) * b; k.at(x + sin(a) * d, g + .06 + h * .30 * b, z + cos(a) * d, a).box(0, 0, 0, .50 * b, .29 * b, .34 * b, (n * 7 + h * 3) % 5 < 2 ? PALE : ST, L.brick, { fix: 1, shade: h ? .05 : .25 }).end(); }
     const t = g + .06 + .6 * b; k.cyl(x, t, z, .82 * b, 1.22 * b, .34 * b, ST, L.brick, 12).cyl(x, t + .34 * b, z, 1.28 * b, 1.24 * b, .10, PALE, L.soft, 14).cyl(x, t + .34 * b + .09, z, 1.08 * b, 1.08 * b, .03, '#15171d', L.soft, 14, { e: .02, shade: 0 }); for (let n = 0; n < 6; n++) { const a = n * 2.4, d = (.25 + n * .09) * b; k.rod([x + sin(a) * d, t + .4 * b, z + cos(a) * d], [x - sin(a) * d * .7, t + .74 * b, z - cos(a) * d * .5], .085 * b, '#6d5240', L.bark, { e: .02 }); }
     map.stamp(x, z, 1.38 * b); const f = { x, y: t + .62 * b, z, size: 2.0 * b, r: 13 * b, k: 1.25, dyn: 1 }; fires.push(f);
     for (let j = 0; j < 6; j++) { const a = lerp(1.05, 5.23, j / 5) + (r() - .5) * .3, q = R * (.80 + r() * .16), s = .28 + r() * .5; rock(cx + sin(a) * q, cz + cos(a) * q, s, j + i * 9, 1); } const s = i % 2 ? 1 : -1, px = cx + s * R * .5, pz = cz - R * .62; trees.push({ k: 'pine', x: px, z: pz, y: y(px, pz) - .05, s: .62 * b, sy: .9, ry: cx, tone: r(), lean: [.05, 0] }); map.solids.push({ x: px, z: pz, r: .36 }); return f; });
   // ---- splinters of ice where the lake has pressed itself up
+  yield;
   const spires = (x, z, h, w, n = 3) => { for (let i = 0; i < n; i++) { const X = x + (i - (n - 1) / 2) * w * 2, Z = z + (i % 2) * w; ice.spire(kit(Z, X), X, y(X, Z) - .2, Z, h * (1 - (i * 7 % 3) * .22), w, i + 3 + (abs(x) | 0), r); map.solids.push({ x: X, z: Z, r: w * 1.25 }); } };
+  yield;
   for (const [x, z, h, w] of [[-19.5, -25, 1.9, .5], [21, -17, 1.7, .5], [24, -47, 2.6, .7], [-26, -64, 2.8, .75], [-23, -8.5, 1.5, .42], [-3.4, -57.5, 1.5, .42], [27, -34, 1.9, .5]]) spires(x, z, h, w);
   // ---- all round: stones, pines and ice along the bank, so that one sees where the way ends
+  yield;
   const q = mulberry(12); for (let i = 0, n = 0; i < 4000 && n < 100; i++) { const x = -46 + q() * 92, z = 20 - q() * 112, d = roomD(x, z), e = shore(x, z); if (d < .35 || d > 2.4 || e > -.8 || e < -6 || z > 12 && abs(x) < 9 || pass(x, z) < 4) continue; n++; const s = .25 + q() * q() * .95; if (q() < .26 && z < 0) ice.spire(kit(z, x), x, y(x, z) - .4, z, 1.2 + q() * 2.4, .3 + q() * .3, i, q); else rock(x, z, s, i); }
+  yield;
   for (let i = 0, n = 0; i < 6000 && n < 74; i++) { const x = -42 + q() * 84, z = 22 - q() * 116, d = roomD(x, z), e = shore(x, z); if (d < 1.1 || e > -2 || z < -78 && (q() < .6 || pass(x, z) < 5) || z > 11 && abs(x) < 7 || y(x, z) < .3 || trees.some(t => hypot(t.x - x, t.z - z) < 1.7 + q() * 1.4)) continue; n++; trees.push({ k: 'pine', x, z, s: z > 0 ? .8 + q() * .45 : .75 + q() * .8, sy: 1.05, ry: q() * 6, tone: q(), lean: [.05, 0], far: abs(x) > 24 && z < -30 }); }
+  yield;
   for (const [x, z] of [[-3.8, 6.4], [5.6, 4.6], [6.8, 9.4]]) rock(x, z, .34 + r() * .35, x * 3 | 0, 1);
   // ---- the way on: a wall of ice between two shoulders of rock, in three pieces that sink one after the other
+  yield;
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = GATE.x + s * (3.9 + i * .75), z = GATE.z + (i % 2) * .9 - .4; kit(z, x).rock(x, y(x, z) + .4, z, 1.15 - i * .08, 1.35, i + s * 5 + 9, RK); }
+  yield;
   ctx.wall = [-1, 1, 0].map((s, n) => { const k = new Kit(), g = mulberry(n + 40), x = GATE.x + s * 2.2; for (let i = 0; i < 5; i++) ice.spire(k, (i - 2) * .52, -.6, (i % 2) * .5 - .25 + (s ? 0 : .3), 3.4 + g() * 1.6 + (s ? 0 : .7), .50, i + n * 7 + 30, g); return { k, n, s, x, y: map.ground(x, GATE.z), z: GATE.z }; });
 }
 export const spots = { arrive: { x: 0, z: 8 }, spawn: { x: 0, z: 8 }, next: NEXT, chests: [], beacons: FIRES.map(({ x, z }) => ({ x, z })), climbs: [], bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
@@ -101,9 +114,10 @@ const lake = {
     { const g = new THREE.PlaneGeometry(700, 420); g.rotateX(-Math.PI / 2); g.translate(0, 0, -180); const o = ctx.sheet = mesh(g, ctx.lit('ice', { transparent: true, depthWrite: false, wrap: .9, head: 'uniform sampler2D uIce; uniform vec4 uLit[4];\n#define NT(t, p, s, o) textureGrad(t, (p) * (s) + (o), gx * (s), gy * (s))\n', color: 'vec3 em; ' + ICE, extra: 'totalEmissiveRadiance += em;' })); o.renderOrder = 1; }
     ctx.hills = mesh(ctx.hills.geo(), ctx.stuffMat()); for (const o of ctx.wall) { o.m = mesh(o.k.geo(), ctx.stuffMat(), 1); o.m.position.set(o.x, o.y, o.z); delete o.k; } lake.ctx = ctx; },
   air: [{ n: 600, size: .05, solid: 1, vert: 'p += vec3(-t * (1.6 + s * 1.4), -t * (1.0 + s * .8), t * .4) + vec3(sin(t * 2. + s * 40.) * .4, 0., 0.); k = .7 + s * 1.1; c = vec4(vec3(.78, .87, 1.), .6);' }] };
-export function createLake(scene, opts) {
-  lake.uniforms = { uFlash: { value: 0 }, uDeck: { value: -30 }, uIce: { value: crackTexture() }, uLit: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) } };
-  const w = createLand(scene, lake, opts), { ctx } = lake, U = w.U, D = new THREE.Vector3(), FLAME = [1.5, .72, .27]; lake.ctx = null; let way = 0, goal = 0, warm = false;
+export const createLake = (...a) => finish(steps(...a));
+export function* steps(scene, opts) {
+  lake.uniforms = { uFlash: { value: 0 }, uDeck: { value: -30 }, uIce: { value: yield* crackTexture() }, uLit: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) } };
+  const w = yield* landSteps(scene, lake, opts), { ctx } = lake, U = w.U, D = new THREE.Vector3(), FLAME = [1.5, .72, .27]; lake.ctx = null; let way = 0, goal = 0, warm = false;
   { const c = w.minimap, g = c.getContext('2d'), m = g.createImageData(c.width, c.height); for (let j = 0, i = 0; j < c.height; j++) for (let k = 0; k < c.width; k++, i += 4) { const x = BOX[0] + k / 2, z = BOX[1] + j / 2, d = roomD(x, z), q = ((k + j) & 1) * 4, o = d > .5 ? [16, 18, 24] : d > -.3 ? [66, 74, 92] : isle(x, z) < 0 || shore(x, z) < 0 ? [146, 160, 186] : [44, 88, 112]; m.data.set([o[0] + q, o[1] + q, o[2] + q, 255], i); } g.putImageData(m, 0, 0); } // the small map in the colours of ice and snow
   const sink = () => { for (const o of ctx.wall) { const t = clamp(way * 1.7 - o.n * .35), e = t * t * (3 - 2 * t); o.m.position.set(o.x + (t > 0 && t < 1 ? sin(way * 160 + o.n) * .03 : 0), o.y - 6.6 * e, o.z); o.m.rotation.z = -o.s * .10 * e; o.m.visible = t < 1; } };
   const api = {

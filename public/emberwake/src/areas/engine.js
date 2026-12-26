@@ -20,12 +20,15 @@ export const road = (w, pts) => { const p = smoothLine(pts), X = p.map(q => q[0]
 
 // inside a building: walls and columns that stand nearer to the camera than the hero step aside
 const FRONT = `void frontCut() { bool side = vW.z > -9.5 ? vW.x < -7.2 || vW.x > 18.4 : abs(vW.x) > 17.2; float d = vW.z - uHero.z, k = side ? smoothstep(13., 11., d) : smoothstep(3.4, 2.2, d); if (vW.y > .62 && (!side || uHero.z < -11.) && (k <= 0. || ign(gl_FragCoord.xy) > k + .01)) discard; }`;
-export function createArea(scene, def, { mobile = false } = {}) {
+// A land can be built in one go (finish) or a little at a time while she is still walking in another one (lands.js, ahead): every yield is a place where it may wait
+export const finish = g => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
+export const createArea = (...a) => finish(areaSteps(...a));
+export function* areaSteps(scene, def, { mobile = false } = {}) {
   const [X0, Z0, W, H] = def.box, GW = W * N + 1, GH = H * N + 1, n = GW * GH;
   const U = { uTime: v1(0), uNight: v1(def.night), uFire: v1(def.fire), uHero: v1(V(0, 0, 0)), uMask: v1(null), uGlow: v1(null), uNoise: v1(noiseTexture()), uLay: v1(layers()), uDyn: v1([0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, -99, 0, 1))), uDynC: v1([0, 1, 2, 3, 4, 5].map(() => new THREE.Color(0, 0, 0))), uFade: v1(1), uWet: v1(0), uEel: v1(-99), uBox: v1(new THREE.Vector4(X0, Z0, W, H)), uCloud: v1(new THREE.Vector4(...(def.clouds || [0, 0, 0, 0]))), uGlowW: v1(new THREE.Vector4(...(def.waterGlow || [0, 0, 0, 0]))), uCover: v1(new THREE.Color(def.cover[0])), uCoverK: v1(new THREE.Vector2(def.cover[1], def.cover[2])), ...def.uniforms };
   // ---- grids: ground G, path, pave, distance to water, distance to solid things
   const F = () => new Float32Array(n), G = F(), path = F(), pave = F(), water = F().fill(4), solidD = F().fill(9), deck = new Float32Array(n).fill(-99);
-  for (let j = 0, i = 0; j < GH; j++) for (let k = 0; k < GW; k++, i++) { const o = def.at(X0 + k / N, Z0 + j / N); G[i] = o.y; path[i] = o.path || 0; pave[i] = o.pave || 0; if (o.water !== undefined) water[i] = o.water; }
+  for (let j = 0, i = 0; j < GH; j++) { for (let k = 0; k < GW; k++, i++) { const o = def.at(X0 + k / N, Z0 + j / N); G[i] = o.y; path[i] = o.path || 0; pave[i] = o.pave || 0; if (o.water !== undefined) water[i] = o.water; if (k % 64 === 63) yield; } }
   const sample = (g, x, z) => { const a = clamp((x - X0) * N, 0, GW - 1.001), b = clamp((z - Z0) * N, 0, GH - 1.001), k = a | 0, j = b | 0, u = a - k, v = b - j, i = j * GW + k; return lerp(lerp(g[i], g[i + 1], u), lerp(g[i + GW], g[i + GW + 1], u), v); };
   const ground = (x, z) => sample(G, x, z), solids = [];
   const stamp = (x, z, r, sx = 1, sz = 1) => { solids.push({ x, z, r }); for (let j = Math.max(0, (z - r * sz - 2 - Z0) * N | 0); j <= Math.min(GH - 1, (z + r * sz + 2 - Z0) * N); j++) for (let k = Math.max(0, (x - r * sx - 2 - X0) * N | 0); k <= Math.min(GW - 1, (x + r * sx + 2 - X0) * N); k++) { const i = j * GW + k; solidD[i] = Math.min(solidD[i], Math.hypot((X0 + k / N - x) / sx, (Z0 + j / N - z) / sz) - r); } };
@@ -58,7 +61,7 @@ if (uGlowW.y > 0.) { float gw = texture2D(uMask, maskUv(vW.xz)).r * 6. - 3., gh 
 
   // ---- the area puts its things down; it may add to the lists below
   const kits = new Map(), fires = [], grass = [], plants = [[], [], [], []], trees = [], lamps = [], kit = (z, x = 0, soft = '') => { const k = soft + Math.floor(z / 16) + ',' + Math.floor(x / 24); return kits.get(k) || kits.set(k, new Kit()).get(k); };
-  const ctx = { THREE, U, map, lit, stuff, scene, kit, fires, grass, plants, trees, lamps, mobile, rnd: mulberry(def.seed || 7), box: def.box }; def.build(ctx);
+  const ctx = { THREE, U, map, lit, stuff, scene, kit, fires, grass, plants, trees, lamps, mobile, rnd: mulberry(def.seed || 7), box: def.box }; { const b = def.build(ctx); if (b?.next) yield* b; }
 
   // ---- light from the flames, kept in a texture at 2 samples a metre
   { const LW = W * 2, LH = H * 2, B = new Float32Array(LW * LH * 3), O = new Uint16Array(LW * LH * 4), hf = THREE.DataUtils.toHalfFloat;
@@ -67,6 +70,7 @@ if (uGlowW.y > 0.) { float gw = texture2D(uMask, maskUv(vW.xz)).r * 6. - 3., gh 
     const g = new THREE.DataTexture(O, LW, LH, THREE.RGBAFormat, THREE.HalfFloatType); g.magFilter = g.minFilter = THREE.LinearFilter; g.needsUpdate = true; U.uGlow.value = g;
     const M = new Uint8Array(n * 4); for (let i = 0; i < n; i++) M.set([clamp((water[i] + 3) / 6) * 255, path[i] * 255, pave[i] * 255, (.38 + .62 * smooth(-.1, 1.15, solidD[i])) * 255], i * 4); const t = new THREE.DataTexture(M, GW, GH); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; U.uMask.value = t; }
 
+  yield;
   // ---- ground
   let tris = 0; if (def.ground) {
     // The pattern always comes from the place in the world, vW. A varying with the place at rest made the paths on an iPhone come out combed: never bring it back. Only a body that bends gets its own material, with the way it has moved (vO, nothing where nothing moves) added to vW
@@ -82,7 +86,7 @@ if (uGlowW.y > 0.) { float gw = texture2D(uMask, maskUv(vW.xz)).r * 6. - 3., gh 
       const n = q + 3; for (let j = 0; j < q + 2; j++) for (let k = 0; k < q + 2; k++) { const i = j * n + k; I.push(i, i + n, i + 1, i + 1, i + n, i + n + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Q, 3)); g.setAttribute('aF', new THREE.Float32BufferAttribute(A, 3)); g.setIndex(I); morph(g, use); g.computeBoundingSphere(); const m = new THREE.Mesh(g, use); m.receiveShadow = m.castShadow = true; if (flat || (mobile && def.lean && use === mat)) m.castShadow = false; if (depth) { m.customDepthMaterial = depth; m.frustumCulled = false; } scene.add(m); return I.length / 3; };
     tris += def.onGround?.({ THREE, U, scene, mat, bent, mobile, fineChunk }) || 0; // finer pieces of its own, in the same material
     const C = mobile ? 16 : 8, at = (k, j) => G[clamp(j, 0, GH - 1) * GW + clamp(k, 0, GW - 1)];
-    for (let cj = 0; cj < H / C; cj++) for (let ci = 0; ci < W / C; ci++) {
+    for (let cj = 0; cj < H / C; cj++) for (let ci = 0; ci < W / C; ci++) { yield;
       const k0 = ci * C * N, j0 = cj * C * N; if (def.void) { let any = false; for (let j = j0; j <= j0 + C * N && !any; j++) for (let k = k0; k <= k0 + C * N; k++) if (at(k, j) < def.void && at(k, j) > -6) { any = true; break; } if (!any) continue; }
       const fine = def.fine?.find(f => X0 + k0 / N < f[2] && X0 + k0 / N + C > f[0] && Z0 + j0 / N < f[3] && Z0 + j0 / N + C > f[1]); if (fine) { tris += fineChunk(X0 + k0 / N, Z0 + j0 / N, mobile ? fine[5] : fine[4]); continue; } let rough = 0; for (let j = j0; j < j0 + C * N; j += 2) for (let k = k0; k < k0 + C * N; k += 2) rough = Math.max(rough, Math.abs(at(k, j) - at(k + 2, j)), Math.abs(at(k, j) - at(k, j + 2)));
       const st = rough < .16 ? 4 : mobile ? 2 : rough < .5 ? 2 : 1, q = C * N / st, P = [], Q = [], I = [];
@@ -93,6 +97,7 @@ if (uGlowW.y > 0.) { float gw = texture2D(uMask, maskUv(vW.xz)).r * 6. - 3., gh 
   }
   // ---- water: one sheet, cut out by the distance to the shore; def.water = {y, color: GLSL that sets vec4 o from px, wd, a, b}
   if (def.water) { const g = new THREE.PlaneGeometry(W, H); g.rotateX(-Math.PI / 2); g.translate(X0 + W / 2, def.water.y, Z0 + H / 2); const m = new THREE.Mesh(g, lit('water-' + def.id, { transparent: true, depthWrite: false, wrap: .9, head: def.water.head || '', color: `vec2 px = floor(vW.xz * 24.) / 24.; float wd = texture2D(uMask, maskUv(px)).r * 6. - 3.; if (wd > .12) discard; vec2 flow = vec2(uTime * .02, uTime * .008); vec4 a = texture2D(uNoise, px * .07 + flow), b = texture2D(uNoise, px * .11 - flow * 1.3 + .3); vec3 em = vec3(0.); vec4 o; ${def.water.color} diffuseColor = o;`, extra: 'totalEmissiveRadiance += em;' })); m.receiveShadow = true; m.renderOrder = 1; scene.add(m); }
+  yield;
   // ---- plants: blades that bend in the wind; items are {x, y, z, w: random, a: turn, h: height, c: colour as square roots 0..255, last one shade}
   const bladeMat = (kind, bend) => lit('blade' + kind + (bend ? '-bent' : ''), { side: THREE.DoubleSide, wrap: .75, vhead: `${bend ? def.bend : ''} attribute vec4 iPos, iCol; attribute vec2 iRot; uniform vec4 uWind; ${kind ? 'attribute vec3 aCol;' : ''} varying vec3 vC;`, normal: 'vec3 objectNormal = normalize(vec3((fract(iPos.w * 13.) - .5) * .7, 1., .35));',
     vert: /* glsl */`{ vec3 P = iPos.xyz; float H = iRot.y, gust = sin(dot(P.xz, vec2(.30, .17)) - uTime * 1.5 + sin(P.z * .21 + uTime * .3) * 1.6);
@@ -113,11 +118,14 @@ if (uGlowW.y > 0.) { float gw = texture2D(uMask, maskUv(vW.xz)).r * 6. - 3., gh 
       l.forEach((t, i) => { M.compose(V(t.x, t.y ?? ground(t.x, t.z) - .05, t.z), Q.setFromAxisAngle(V(0, 1, 0), t.ry || 0), V(t.s, t.s * (t.sy || 1), t.s)); if (t.lean) { const p = V(0, 0, 0).setFromMatrixPosition(M); M.setPosition(0, 0, 0); S.set(1, t.lean[0], 0, 0, 0, 1, 0, 0, 0, t.lean[1], 1, 0, 0, 0, 0, 1); M.premultiply(S).setPosition(p); } m.setMatrixAt(i, M); new THREE.Color(t.tint || def.leaves[(t.tone || 0) * def.leaves.length | 0]).toArray(T, i * 3); });
       g.setAttribute('iTint', new THREE.InstancedBufferAttribute(T, 3)); m.computeBoundingSphere(); m.castShadow = !l[0].far; m.receiveShadow = true; m.customDepthMaterial = depth; m.list = l; scene.add(m); }
   };
+  yield;
   if (trees.length) plantTrees(scene, trees);
   // for figures that carry grass and trees with them
   ctx.grow = { trees: plantTrees, blades: (parent, l, bend) => { const n0 = parent.children.length; field(parent, tuft(mobile ? 4 : 5, 3, .03, .17), bladeMat(0, bend), l, Infinity); for (const m of parent.children.slice(n0)) { m.frustumCulled = !bend; const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (const t of l) ['x', 'y', 'z'].forEach((k, i) => { a[i] = Math.min(a[i], t[k]); b[i] = Math.max(b[i], t[k]); }); m.geometry.boundingSphere = new THREE.Sphere(V((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2 + 1); } } }; ctx.kitOf = () => new Kit(); { let m; ctx.stuffMat = () => m ||= stuff(); } def.after?.(ctx);
+  yield;
   // ---- kits
-  const mat = stuff(); let built = 0; for (const [id, k] of kits) { const g = k.geo(), m = new THREE.Mesh(g, mat); m.castShadow = id[0] !== 's'; m.receiveShadow = true; scene.add(m); built += g.attributes.position.count / 3; }
+  const mat = stuff(); let built = 0; for (const [id, k] of kits) { yield; const g = k.geo(), m = new THREE.Mesh(g, mat); m.castShadow = id[0] !== 's'; m.receiveShadow = true; scene.add(m); built += g.attributes.position.count / 3; }
+  yield;
   // ---- flames and round glows. flame: {x, y, z, size, col: 0 fire, 1 cold}, lamps: {x, y, z, size, c, on ground?}
   const vs0 = vs => 'uniform vec3 uHero;\n#define CUT 1.\n' + vs, quad = new THREE.PlaneGeometry(1, 1), inst = (list, a, vs, fs, order, add) => { if (!list.length) return; const g = new THREE.InstancedBufferGeometry(); g.index = quad.index; g.attributes.position = quad.attributes.position; g.attributes.uv = quad.attributes.uv; for (const k in a) { const s = a[k](list[0]).length, A = new Float32Array(list.length * s); list.forEach((f, i) => A.set(a[k](f, i), i * s)); g.setAttribute(k, new THREE.InstancedBufferAttribute(A, s)); } g.instanceCount = list.length; const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: U, vertexShader: 'uniform vec3 uHero;\n#define CUT ' + (def.front ? '(iP.y > 1.2 && iP.z > uHero.z + 3. ? 0. : 1.)' : '1.') + '\n' + vs, fragmentShader: 'uniform sampler2D uNoise; uniform float uTime, uNight; varying vec2 vUv; varying vec4 vK;\n' + fs })); m.frustumCulled = false; m.renderOrder = order; if (def.heave) { let t; m.material.twin = () => { if (!t) { t = m.material.clone(); t.uniforms = U; t.vertexShader = def.heave + '\n' + (def.gone || '') + '\n' + (def.gone ? vs0(vs).replace('#define CUT 1.', '#define CUT (gone(iP.xyz) ? 0. : 1.)') : vs0(vs)).replace(/vec4\(iP\.xyz, 1\.\)/, 'vec4(heave(iP.xyz, vSl, vO.x), 1.)'); } return t; }; } scene.add(m); };
   const flames = fires.filter(f => f.size > .05 && !f.dyn), late = fires.filter(f => f.dyn); flames.forEach((f, i) => { f.s = i * 7.13 % 10; });
@@ -131,6 +139,7 @@ if (uGlowW.y > 0.) { float gw = texture2D(uMask, maskUv(vW.xz)).r * 6. - 3., gh 
   const PX = v1(700); for (const a of def.air || []) { const m0 = mobile ? a.n * .6 | 0 : a.n, P = new Float32Array(m0 * 3), S = new Float32Array(m0), r = mulberry(8 + a.n); for (let i = 0; i < m0; i++) { P.set([r() * 40, r() * 9, r() * 36], i * 3); S[i] = r(); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('s', new THREE.BufferAttribute(S, 1));
     const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: a.solid ? THREE.NormalBlending : THREE.AdditiveBlending, uniforms: { ...U, uPx: PX }, vertexShader: `attribute float s; uniform float uTime, uNight, uPx; uniform vec3 uHero; varying vec4 c; void main() { float t = uTime, k = 1.; vec3 b = vec3(40., 9., 36.), p = position; ${a.vert} vec3 o = uHero - vec3(20., 1.5, 22.); p = o + mod(p - o, b); vec4 v = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * v; gl_PointSize = max(1.5, uPx * ${a.size.toFixed(3)} * k / -v.z); }`, fragmentShader: 'varying vec4 c; void main() { gl_FragColor = c; }' })); m.frustumCulled = false; m.renderOrder = 6; scene.add(m); }
 
+  yield;
   // ---- sun or moon, sky, fog, and real lights in the nearest flames for the figures
   const sun = new THREE.DirectionalLight(def.sun[0], def.sun[1]), hemi = new THREE.HemisphereLight(def.sky[0], def.sky[1], def.sky[2]), dir = V(...def.sun[2]).normalize(), R = def.shadow || 21; sun.castShadow = true; sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 90 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .045; sun.shadow.radius = 1.6;
   scene.add(sun, sun.target, hemi); scene.fog = new THREE.Fog(def.fog[0], def.fog[1], def.fog[2]); scene.background = new THREE.Color(def.fog[3] || def.fog[0]);

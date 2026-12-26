@@ -2,7 +2,8 @@
 // createHigh(group, opts) answers to the game like every other land. No fires, no chests: she walks through.
 import { THREE, Kit, noise, fbm, lerp, clamp, smooth, mulberry, L, AIR, sky, cloudSea } from './wood-kit.js';
 import { road, roadAt } from './engine.js';
-import { createLand } from './land.js';
+import { landSteps } from './land.js';
+import { finish } from './engine.js';
 import { north } from './cliff.js';
 const { sin, cos, abs, hypot, max, min, exp } = Math;
 const CLOUD = -6.2, BOX = [-48, -224, 96, 256];
@@ -49,25 +50,39 @@ const SKY = bluer(AIR.head.slice(AIR.head.indexOf('vec3 skyAt'), AIR.head.indexO
 // clear mountain air: only what lies far off goes into the sky, only what hangs over the cloud goes into mist
 const MIST = { head: `${SKY} vec3 airOver(vec3 c, vec3 p) { vec3 r = p - cameraPosition; float d = length(r); vec3 q = r / d; c = mix(c, vec3(.20, .28, .37), smoothstep(-1.5, -7., p.y) * .75); return mix(c, skyAt(normalize(vec3(q.x, max(q.y, .02), q.z))), clamp(1. - exp(-pow(max(d - 46., 0.) / 150., 1.2) * 1.5), 0., .9)); }`, frag: 'gl_FragColor.rgb = airOver(gl_FragColor.rgb, vW);' };
 const SNOW = 'smoothstep(-52., -78., vW.z + (texture2D(uNoise, vW.xz * .03).r - .5) * 14.)';
-function build(ctx) {
+function* build(ctx) {
+  yield;
   const { map, trees, grass, rnd: r, mobile } = ctx, y = map.ground, q = mulberry(23), kits = new Map(), kit = (x, z) => { const k = Math.floor(x / 32) + ',' + Math.floor(z / 26); return kits.get(k) || kits.set(k, new Kit()).get(k); }; ctx.rocks = kits; let id = 0;
+  yield;
   const rock = (x, z, s, sy = .8, up = .15, k = 0) => kit(x, z).rock(x, y(x, z) + s * up, z, s, sy, ++id * 1.7, ROCK[(id + k) % 3]);
+  yield;
   ctx.sky = sky(ctx); ctx.far = ridges(ctx); { const n = ctx.scene.children.length; cloudSea(ctx, CLOUD, [0, -999, 0]); ctx.south = ctx.scene.children.slice(n); for (const o of [ctx.sky, ...ctx.south]) o.material.fragmentShader = bluer(o.material.fragmentShader); }
   // ---- tors: slabs of weathered stone lying on each other
+  yield;
   for (const [X, Z, w] of TORS) { const g = y(X, Z), k = kit(X, Z); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + w, s = .75 + q() * .45, d = w - s * .8; rock(X + sin(a) * d, Z + cos(a) * d, s, .85, .12); } for (let i = 0; i < 4; i++) { const a = w * 9 + i * 1.7, s = w * (.62 - i * .07), d = w * .30; k.rock(X + sin(a) * d, g + .35 + i * .42, Z + cos(a) * d * .8, s, .95 - i * .1, ++id * 2.3, ROCK[i % 3]); } map.stamp(X, Z, w - .35); }
   // ---- the steps: broken edge, stones that have come down
+  yield;
   for (const s of STEPS) for (let x = s[0] + 1.5; x < s[1] - 1.5; x += .9 + q() * .7) { const z = stepZ(s, x), k = stepK(s, x); if (k < .3) continue; const e = .45 + q() * .5 * k; kit(x, z).rock(x, y(x, z - .7) - e * .35, z - .15, e, .9, ++id * 1.3, ROCK[id % 3]); if (q() < .3) { const v = .16 + q() * .2; rock(x + q() - .5, z + 1.3 + q() * 1.6, v); } }
   // ---- grey rock along the rim, and stones lying about in the grass
+  yield;
   for (let i = 0, n = 0; i < 6000 && n < 120; i++) { const x = -38 + q() * 76, z = 2 - q() * 94, d = rim(x, z); if (d < -.6 || d > 1.15 || hypot(x - EDGE.x, z - EDGE.z) < 3.4 || noise(x * .16 + 40, z * .16) < .40) continue; const s = .35 + q() * q() * 1.25; rock(x, z, s, .85, .05); n++; }
+  yield;
   for (let i = 0; i < 130; i++) { const x = -31 + q() * 62, z = 4 - q() * 88, d = walk(x, z), s = .14 + q() * q() * .55; if (d > -.4 || roadAt(R, x, z)[0] < 1 || camps.some(c => hypot(x - c.x, z - c.z) < 9) || hypot(x - EDGE.x, z - EDGE.z) < 4) continue; rock(x, z, s); if (s > .32) map.solids.push({ x, z, r: s * .85 }); }
   // ---- pines. The camera looks down from the south: a tree may only be so high that it does not hide the ground she walks on
+  yield;
   const room = (x, z, w) => { for (let k = .5; k < 22; k += .75) for (const o of [-w, 0, w]) if (walk1(x + o, z - k) < .2) return max(0, k * 1.02 + (y(x + o, z - k) - y(x, z)) - .2); return 99; };
+  yield;
   const pine = (x, z, big, gap) => { if (walk1(x, z) < .9 || rim(x, z) < .5 || trees.some(t => t.k === 'pine' && hypot(t.x - x, t.z - z) < gap)) return 0; const sy = 1.12 + q() * .28, a = min(big, room(x, z, 1) / (6.6 * sy)), s = min(a, room(x, z, 1.1 * a) / (6.6 * sy)); if (s < .34) return 0; trees.push({ k: 'pine', x, z, s, sy, ry: q() * 6, tone: q(), lean: [.05, .02], far: z > 13 }); return 1; };
+  yield;
   for (const [X, Z, w] of GROVES) { for (let i = 0, n = 0; i < 260 && n < w * 2.1; i++) { const a = q() * 6.283, d = Math.sqrt(q()) * (w - .7); n += pine(X + sin(a) * d, Z + cos(a) * d, 1.2 + q() * .7, 1.35); } for (let i = 0; i < w * 4.2; i++) { const a = q() * 6.283, d = w - .35 - q() * .9, x = X + sin(a) * d, z = Z + cos(a) * d; if (rim(x, z) > .8) trees.push({ k: 'bush', x, z, s: .42 + q() * .42, ry: q() * 6, tone: q() }); } }
-  for (let i = 0; i < 2600; i++) pine(-44 + q() * 88, 23 - q() * 26, 1.7 + q() * 1.1, 2.1); // the wood she comes out of
+  yield;
+  for (let i = 0; i < 2600; i++) i % 40 === 39 && (yield), pine(-44 + q() * 88, 23 - q() * 26, 1.7 + q() * 1.1, 2.1); // the wood she comes out of
+  yield;
   for (let i = 0, n = 0; i < 4000 && n < 70; i++) { const x = -40 + q() * 80, z = 13 - q() * 17, d = walk1(x, z); if (d < .3 || d > 1.3 || rim(x, z) < 2 || z < edgeOfWood(x) - 1) continue; trees.push({ k: 'bush', x, z, s: .5 + q() * .5, ry: q() * 6, tone: q() }); n++; }
   // ---- long grass, thinner and paler towards the snow
-  ctx.north = north.build(ctx);
+  yield;
+  ctx.north = yield* north.build(ctx);
+  yield;
   const st = mobile ? .35 : .25; for (let z = -89; z < 17; z += st) for (let x = -36; x < 36; x += st) { const X = x + (r() - .5) * st * 1.7, Z = z + (r() - .5) * st * 1.7, k = r(), e = rim(X, Z); if (e < .3 + k * .5 || Z > edgeOfWood(X) + 4) continue; const cl = noise(X * .32, Z * .32) * .65 + noise(X * .09 + 5, Z * .09) * .45, sn = snowAt(X, Z); if (k > (.10 + cl * .92) * (1 - .86 * sn) || map.sample(map.path, X, Z) > .3 || map.sample(map.solidD, X, Z) < .05 || stepD(X, Z) > .1) continue;
     const v = .74 + fbm(X * .1, Z * .1) * .55, dry = smooth(.5, .72, noise(X * .13 + 30, Z * .13)); grass.push({ x: X, y: y(X, Z) - .03, z: Z, w: r(), a: r() * 6.28, h: (.34 + cl * .98) * (1 - .35 * sn), c: [[104, 150, 196], [146, 152, 212], [116, 104, 226]].map(([a, b, c]) => min(255, lerp(lerp(a, b, dry), c, sn) * v)).concat(255) }); }
 }
@@ -87,8 +102,9 @@ const high = { id: 'high', name: 'The Highlands', areaAt: (x, z) => z < -88 ? no
     for (const k of ctx.rocks.values()) { const o = new THREE.Mesh(k.geo(), mat); o.castShadow = o.receiveShadow = true; scene.add(o); } high.ctx = ctx; },
   air: [{ n: 420, size: .05, solid: 1, vert: 'p += vec3(t * (1.1 + s * .8), -t * (.5 + s * .5), t * .35) + vec3(sin(t * 1.3 + s * 40.) * .4, 0., 0.); k = .7 + s * .9; c = vec4(vec3(.74, .83, .96), .65 * step(s, smoothstep(-48., -76., uHero.z)));' }], // a few flakes, more of them the further north she is
 };
-export function createHigh(scene, opts) {
-  const w = createLand(scene, high, opts), { ctx } = high, { U } = w, N = ctx.north, V = new THREE.Vector3(), GLOW = new THREE.Color('#ff9d45').multiplyScalar(1.1), MOSS = new THREE.Color('#48624a'), SNOWY = new THREE.Color('#b4c8e4'), S = ctx.south; let far = null, first = true, warm = false; const mount = N.high, gorge = N.scene.children.filter(o => !mount.includes(o));
+export const createHigh = (...a) => finish(steps(...a));
+export function* steps(scene, opts) {
+  const w = yield* landSteps(scene, high, opts), { ctx } = high, { U } = w, N = ctx.north, V = new THREE.Vector3(), GLOW = new THREE.Color('#ff9d45').multiplyScalar(1.1), MOSS = new THREE.Color('#48624a'), SNOWY = new THREE.Color('#b4c8e4'), S = ctx.south; let far = null, first = true, warm = false; const mount = N.high, gorge = N.scene.children.filter(o => !mount.includes(o));
   const beyond = ctx.scene.children.filter(o => { const g = o.geometry; if (!o.isMesh || g.isInstancedBufferGeometry || S.includes(o) || o === ctx.sky || o === ctx.far) return false; g.boundingSphere || g.computeBoundingSphere(); const b = o.boundingSphere || g.boundingSphere; return b.center.z < -92; }); // not in the picture from the wood
   const south = { pitch: 30, fov: 20, up: 3.2, back: -5, far: 330 }, up = { pitch: 41, fov: 24, up: 6.4, back: -8, far: 400 }; let view = south;
   const api = { far: 400, safe: () => null, look: null, get view() { return view; }, warm() { warm = true; }, lair(on, instant) { N.lair.set(!!on, instant); },

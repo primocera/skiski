@@ -2,7 +2,8 @@
 // createWood(group, opts) answers to the game like every other land. land() is the scene of her arrival; four fires open the way north.
 import { THREE, Kit, noise, fbm, lerp, clamp, smooth, mulberry, L, AIR, sky, banks, cloudSea, tube, lantern, boat, bone, egg, smin, cut, skin, puffs } from './wood-kit.js';
 import { road, roadAt } from './engine.js';
-import { createLand } from './land.js';
+import { landSteps } from './land.js';
+import { finish } from './engine.js';
 import { createBoat } from './boat.js';
 const { sin, cos, abs, hypot, max, min } = Math;
 const R = [road(1.1, [[.6, 9.5, .2], [.9, 6, .3], [1.4, 0, .9], [1, -8, 1.7], [.4, -18, 2.6], [-1.8, -28, 3.6], [-1, -40, 5], [2, -52, 6.6], [1.4, -62, 7.5], [-.6, -72, 8.4], [-3, -82, 9.3], [-4, -99, 10.6]]),
@@ -110,9 +111,10 @@ const wood = {
     wood.ctx = ctx; },
   air: [{ n: 150, size: .05, vert: 'p += vec3(sin(t * .5 + s * 40.) * 1.2, sin(t * .7 + s * 60.) * .5, cos(t * .43 + s * 90.) * .9); float tw = smoothstep(.2, .9, sin(t * (1. + s * 2.) + s * 50.) * .5 + .5); c = vec4(vec3(1., .80, .32) * 1.5 * tw, 1.);' }],
 };
-export function createWood(scene, opts) {
+export const createWood = (...a) => finish(steps(...a));
+export function* steps(scene, opts) {
   wood.uniforms = { uAir: { value: 24 }, uOpening: { value: 0 }, uShut: { value: 1 }, uShop: { value: new THREE.Vector4() }, uLit: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0)) } };
-  const w = createLand(scene, wood, opts), { ctx } = wood, U = w.U, V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(), B = ctx.boat, FLAME = new THREE.Color().setRGB(1.5, .72, .27); let open = 0, way = 0, wayGoal = 0, grown = -1, ship = null; const floor = S.y + .16;
+  const w = yield* landSteps(scene, wood, opts), { ctx } = wood, U = w.U, V = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(), B = ctx.boat, FLAME = new THREE.Color().setRGB(1.5, .72, .27); let open = 0, way = 0, wayGoal = 0, grown = -1, ship = null; const floor = S.y + .16;
   let lean = false; const deep = []; scene.traverse(o => { if (!o.isMesh || !o.frustumCulled || o.parent !== scene) return; const b = o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere; if (b && b.center.z < (o.isInstancedMesh ? -66 : -34) && b.radius < 30 && o !== ctx.curtain && !ctx.banks.includes(o) && !ctx.high.includes(o)) deep.push(o); }); // in the low view of the arrival these lie deep in the fog
   const ease = (t, a, b) => { const k = clamp((t - a) / (b - a)); return k * k * (3 - 2 * k); };
   const roots = () => { const e = way * way * (3 - 2 * way); for (const o of ctx.roots) { o.m.rotation.set(0, o.s * e * .5, -o.s * e * 1.15); o.m.position.y = o.y - e * 1.1; } U.uShut.value = 1 - e; ctx.curtain.visible = e < .99; };

@@ -18,15 +18,15 @@ export const DOORS = [ // used with the action button, both ways. A door without
 const LATE = { deeps: async () => { const [d, l] = await Promise.all([import('./areas/deeps.js'), import('./areas/land.js')]); return { U: null, make: (g, o) => l.createLand(g, d.deeps, o) }; },
   hills: async () => { const [b] = await Promise.all([import('./areas/body.js')]); return { U: null, make: (g, o) => b.createHills(g, o) }; },
   sea: async () => { const [f] = await Promise.all([import('./areas/sea.js')]); return { U: null, make: (g, o) => f.createSea(g, o) }; },
-  wood: async () => { const [f] = await Promise.all([import('./areas/wood.js')]); return { U: null, make: (g, o) => f.createWood(g, o) }; },
-  high: async () => { const [f] = await Promise.all([import('./areas/high.js')]); return { U: null, make: (g, o) => f.createHigh(g, o) }; },
-  lake: async () => { const [f] = await Promise.all([import('./areas/lake.js')]); return { U: null, make: (g, o) => f.createLake(g, o) }; },
-  peaks: async () => { const [f] = await Promise.all([import('./areas/peaks.js')]); return { U: null, make: (g, o) => f.createPeaks(g, o) }; },
+  wood: async () => { const [f] = await Promise.all([import('./areas/wood.js')]); return { U: null, make: (g, o) => f.createWood(g, o), steps: f.steps }; },
+  high: async () => { const [f] = await Promise.all([import('./areas/high.js')]); return { U: null, make: (g, o) => f.createHigh(g, o), steps: f.steps }; },
+  lake: async () => { const [f] = await Promise.all([import('./areas/lake.js')]); return { U: null, make: (g, o) => f.createLake(g, o), steps: f.steps }; },
+  peaks: async () => { const [f] = await Promise.all([import('./areas/peaks.js')]); return { U: null, make: (g, o) => f.createPeaks(g, o), steps: f.steps }; },
   fog: async () => { const [f] = await Promise.all([import('./areas/waking.js')]); return { U: null, make: (g, o) => f.createFog(g, o) }; } };
 export const BESIDE = { hills: 'fog', fog: 'hills', sea: 'wood' }; // lands one walks between are always built as a pair
 export function createLands(scene, region, opts) {
   const stage = f => { const g = new THREE.Group(); g.visible = false; scene.add(g); const w = f(g); return { g, w }; }, make = m => ({ ...stage(g => m.createWorld(g, opts)), U: m.U });
-  const all = { '': make(valley), east: make(east) }, files = {}; let cur; dressDoors(DOORS, all);
+  const all = { '': make(valley), east: make(east) }, files = {}, pend = {}; let cur; dressDoors(DOORS, all);
   const api = {
     region: '',
     go(id) { if (cur) cur.g.visible = false; cur = all[id]; cur.g.visible = true; scene.fog = cur.g.fog; scene.background = cur.g.background; api.region = id; return cur; },
@@ -34,7 +34,10 @@ export function createLands(scene, region, opts) {
     fetch: id => files[id] ||= LATE[id]().catch(e => { delete files[id]; throw e; }), // only the files, long before they are needed
     late: id => id in LATE,
     async load(id) { if (BESIDE[id]) await api.build(BESIDE[id]); await api.build(id); },
-    async build(id) { if (all[id]) return; const m = await api.fetch(id), s = stage(g => m.make(g, opts)); all[id] = { ...s, get U() { return s.w.U; } }; },
+    // `slow`: a few thousandths of a second in every frame. Somebody who gets there sooner calls build again, and the rest is done at once
+    build(id, slow, after) { if (all[id]) return Promise.resolve(); const p = pend[id]; if (p) { if (!slow) p.slow = false; return p.done; } const job = pend[id] = { slow: !!slow }; return job.done = (async () => { const m = await api.fetch(id); if (!m.steps) { const s = stage(g => m.make(g, opts)); all[id] = { ...s, get U() { return s.w.U; } }; return; }
+      const g = new THREE.Group(); g.visible = false; scene.add(g); const it = m.steps(g, opts); let r, t = performance.now(); for (; !(r = it.next()).done;) if (job.slow && performance.now() - t > 5) { await new Promise(f => requestAnimationFrame(f)); t = performance.now(); }
+      const w = r.value, land = { g, w, get U() { return w.U; } }; if (after) { const it = after(land, id); for (let k = 0; !it.next().done;) if (job.slow) { await new Promise(f => requestAnimationFrame(f)); k++; } } all[id] = land; })().finally(() => { delete pend[id]; }); },
     drop(...ids) { for (const id of ids) { const o = all[id]; if (!o || o === cur) continue; o.g.traverse(m => { m.geometry?.dispose(); for (const k of [].concat(m.material || [])) k.dispose(); m.shadow?.map?.dispose(); }); scene.remove(o.g); delete all[id]; } }, // gives the memory back; the land is built again when somebody goes there
     doors: id => DOORS.flatMap(d => [[d, d.a, d.b], [d, d.b, d.a]]).filter(l => l[1]?.land === id).map(([d, here, there]) => ({ ...d, here, there })),
   };
