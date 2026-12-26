@@ -57,3 +57,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && self === top && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+{ // a present of 10,000 embers for whoever has the secret link, once on a device; only the hash of the word stands here
+  const u = new URL(location.href), w = u.searchParams.get('gift');
+  if (w && crypto.subtle) crypto.subtle.digest('SHA-256', new TextEncoder().encode(w)).then(d => { u.searchParams.delete('gift'); history.replaceState(null, '', u); if ([...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('') !== '49b1073d4c8ebbe9a84d071686349e0d2db5dd610e006c85218c7bae36751fae' || game.S.f.gift) return; game.S.f.gift = 1; game.S.embers += 10000; game.save(); }).catch(() => {});
+}
