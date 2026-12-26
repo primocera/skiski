@@ -105,12 +105,12 @@ export function createSkaldra(G, place = {}) {
   function clear() { for (const w of wave) { scene.remove(w.m); w.m.material.dispose(); } wave = []; extra = []; sky = []; ray = null; }
   function die() { b.hp = 0; b.st = 'die'; b.t = 0; b.now = null; b.stun = false; run = null; b.status.clear(); tells.clear(); clear(); G.ice.clear(); G.foes.clearShots(); anim('die', false, 1.5); audio.sfx('roar', { pitch: .55 }); G.slow(.18, 1.4); G.shake(1); G.guardDead(b, D); }
   const hold = () => { world.collide(b.p, b.r * .8); const x = b.p.x - D.x, z = b.p.z - D.z, d = Math.hypot(x, z); if (d > D.arena) { b.p.x = D.x + x / d * D.arena; b.p.z = D.z + z / d * D.arena; } };
-  function rest() { run = null; clear(); b.status.clear(); b.air = 0; b.on = false; b.now = null; b.stun = b.inv = false; b.st = 'rest'; b.p.set(D.x, 0, D.z); b.dx = D.face[0]; b.dz = D.face[1]; if (b.a) { if (done()) anim('die', false, .01); else { anim('stun', true); b.a.rate = .5; } } if (G.boss === b) G.setBoss(null); }
-  function start() { if (b.on || !b.a || b.a.waiting) return; G.H.mount && G.on.mount?.(); clear(); b.status.clear(); b.max = b.hp = D.hp; b.poise = 100; b.phase = 1; count = 0; b.on = true; b.st = 'intro'; away = 0; G.setBoss(b); run = open(); }
+  function rest() { run = null; clear(); b.status.clear(); b.air = 0; b.on = false; b.now = null; b.stun = b.inv = false; b.st = 'rest'; b.p.set(D.x, 0, D.z); b.dx = D.face[0]; b.dz = D.face[1]; if (b.a) { if (done()) anim('die', false, .01); else { anim('stun', true); b.a.rate = .5; } } if (G.boss === b) G.setBoss(null); world.lair?.(!done(), true); }
+  function start() { if (b.on || !b.a || b.a.waiting) return; G.H.mount && G.on.mount?.(); clear(); b.status.clear(); b.max = b.hp = D.hp; b.poise = 100; b.phase = 1; count = 0; b.on = true; world.lair?.(false); b.st = 'intro'; away = 0; G.setBoss(b); run = open(); }
   function update(dt, here) {
     if (!here) { if (b.a) b.a.group.visible = false; if (bolts) bolts.mesh.visible = false; return; }
     if (!b.a) { bolts = makeBolts(G); G.ice.run; b.a = sprites.make('skaldra'); b.a.scale = D.size; b.a.glow = .75; rest(); }
-    if (b.a.waiting) { sprites.north('skaldra'); b.a.group.visible = true; return; } b.a.group.visible = true; dtNow = dt; const h = G.H, d0 = Math.hypot(h.p.x - D.x, h.p.z - D.z);
+    if (b.a.waiting) { sprites.north('skaldra'); b.a.group.visible = true; return; } b.a.group.visible = done() || b.st !== 'rest' && !world.lairFlying; dtNow = dt; const h = G.H, d0 = Math.hypot(h.p.x - D.x, h.p.z - D.z);
     if (b.st === 'rest') { if (!done() && d0 < D.wake && G.started && !G.calm && !G.fight && h.st !== 'dead' && h.st !== 'fish') start(); }
     else {
       if (b.status.on) b.status.update(dt); if (run) run.next(); if (b.st === 'die') { b.air = Math.max(0, b.air - dt * 6); b.t += dt; if (b.t > 3.2) { b.on = false; b.st = 'rest'; G.setBoss(null); } }
