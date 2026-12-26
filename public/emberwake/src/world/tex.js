@@ -40,7 +40,10 @@ export function noiseTexture() { // r: soft clouds, g: cell edges (caustics), b:
     for (let q = -1; q <= 1; q++) for (let w = -1; w <= 1; w++) { const ix = Math.floor(cx) + w, iy = Math.floor(cy) + q, p = pts[((iy + C) % C) * C + (ix + C) % C], d = Math.hypot(ix + p[0] - cx, iy + p[1] - cy); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
     D[i] = (a8(u * 8, v * 8) * 0.5 + a16(u * 16, v * 16) * 0.3 + a32(u * 32, v * 32) * 0.2) * 255; D[i + 1] = clamp(1 - (b - a) * 2.6) * 255; D[i + 2] = (a32(u * 32, v * 32) * 0.5 + a64(u * 64, v * 64) * 0.5) * 255; D[i + 3] = r() * 255;
   }
-  noiseT = new THREE.DataTexture(D, n, n); noiseT.wrapS = noiseT.wrapT = THREE.RepeatWrapping; noiseT.magFilter = THREE.LinearFilter; noiseT.minFilter = THREE.LinearMipmapLinearFilter; noiseT.generateMipmaps = true; noiseT.needsUpdate = true; return noiseT;
+  noiseT = new THREE.DataTexture(D, n, n); noiseT.wrapS = noiseT.wrapT = THREE.RepeatWrapping; noiseT.magFilter = THREE.LinearFilter; noiseT.minFilter = THREE.LinearMipmapLinearFilter; noiseT.generateMipmaps = false;
+  // the smaller copies are made here and there are only two of them: with the full set an iPhone read far too small ones, and stone and grass came out flat with a grid of dashes
+  { let q = D, w = n; noiseT.mipmaps = [{ data: D, width: n, height: n }]; for (let l = 0; l < 2; l++) { const h = w / 2, o = new Uint8Array(h * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) for (let c = 0; c < 4; c++) { const i = (y * 2 * w + x * 2) * 4 + c; o[(y * h + x) * 4 + c] = (q[i] + q[i + 4] + q[i + w * 4] + q[i + w * 4 + 4] + 2) >> 2; } noiseT.mipmaps.push({ data: o, width: h, height: h }); q = o; w = h; } }
+  noiseT.needsUpdate = true; return noiseT;
 }
 // Leaf cards, 4 tiles of 64 px: broad leaves, willow strands, pine sprays, plain
 export function leafTexture() {
