@@ -64,7 +64,7 @@ export function crowd(scene, mats, near, far, items, reach, tall) {
   const fill = (o, l) => { const sig = l.map(t => t.i).join(); if (sig === o.sig) return; o.sig = sig; l.forEach((t, j) => { o.m.instanceMatrix.array.set(t.m, j * 16); if (t.k) o.m.instanceColor.array.set(t.k, j * 3); }); o.m.count = l.length; o.m.visible = l.length > 0; o.m.instanceMatrix.needsUpdate = true; if (o.m.instanceColor) o.m.instanceColor.needsUpdate = true; };
   use.forEach((o, i) => fill(o, items.filter(t => t.v === i % n).slice(0, 1))); // something of each at first, so that the shaders and buffers are made ready while the land is built ahead
   return { update(p, camera, long, warm) { for (const o of use) o.l.length = 0; if (camera) F.setFromProjectionMatrix(PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const t of items) { const dx = t.x - p.x, dz = t.z - p.z, d = hypot(dx, dz); if (!warm && d > (long ? reach : 48)) continue; const r = tall * t.s, on = f => { S.center.set(t.x + f * r * .75, t.y + r * (.55 - f * .5), t.z + f * r * .25); S.radius = r * .95 + 1.5; return F.intersectsSphere(S); }; if (warm || !camera || on(0) || d < 30 && on(1)) use[t.v + (d < (long ? 24 : 48) ? 0 : n)].l.push(t); }
+    for (const t of items) { const dx = t.x - p.x, dz = t.z - p.z, d = hypot(dx, dz); if (!warm && d > (long ? reach : 48)) continue; const r = tall * t.s, on = f => { S.center.set(t.x + f * r * .75, t.y + r * (.55 - f * .5), t.z + f * r * .25); S.radius = r * .95 + 1.5; return F.intersectsSphere(S); }; if (warm || !camera || on(0) || d < 30 && on(1)) use[t.v + (d < (long ? 24 : 27) ? 0 : n)].l.push(t); }
     for (const o of use) fill(o, o.l); } };
 }
 
