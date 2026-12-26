@@ -1,4 +1,5 @@
 // What Nix sells, drawn: the violet blade and bow, the ice and thorns the arrows leave on a foe, and the icons of the shop.
+import { ICONS3, mats3 } from './tallow.js';
 import { V, frame, still } from './raster.js';
 import { HERO2 } from './hero2.js';
 import { weapon, bowDraw, HERO_MATS } from './hero.js';
@@ -46,6 +47,6 @@ const IC2 = {
 function candleWand(R, M) { const q = turned(UP, [-5.4, 3.2, 0]); R.chain([[0, -3], [.4, 2], [-.4, 7], [0, 11]].map(q), [.8, 1.1, 1, 1.3], M.pale, 0); R.chain([q([0, 3]), q([0, 4.4])], [1.45], M.band, 1, .4); for (const s of [-1, 1]) R.chain([[0, 9.6], [s * 3, 11.2], [s * 3, 14]].map(q), [1, .8, .3], M.pale, s, .2); R.chain([q([0, 11, 1]), q([0, 14.4, 1])], [2, 1.8], M.pale, 1, .6); R.chain([q([1.6, 13.6, 2]), q([1.9, 10.6, 2])], [.7, .5], M.pale, 2, 1); const t = q([0, 14.6, 2]); R.chain([t, V.add(t, [.3, 2, 0]), V.add(t, [-.2, 4, 0]), V.add(t, [.5, 6.6, 0])], [1.6, 2.1, 1.3, .3], M.gemE, 0, 2); R.chain([V.add(t, [0, .8, 2]), V.add(t, [0, 2.8, 2])], [1, .5], M.gemE, 3, 2); }
 export const WARE_ART = Object.fromEntries(Object.entries(IC2).map(([k, f]) => [k, { mats: mats2, draw: f }]));
 const paint = (d, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(d, w, h), 0, 0); return c; };
-export const WARE_ICONS = [...Object.keys(IC), ...Object.keys(IC2)];
+export const WARE_ICONS = [...Object.keys(IC), ...Object.keys(IC2), ...Object.keys(ICONS3)];
 const made = {};
-export const wareIcon = id => { const I = IC[id] || IC2[id]; if (!I) return null; const o = made[id] ||= paint(still({ mats: IC[id] ? mats : mats2, base: {}, line: 2, draw: (R, p, cl, M) => I(R, M) }, { w: 24, h: 24, cx: 12, cy: 21.5, scale: .98, view: 0 }), 24, 24), c = o.cloneNode(); c.getContext('2d').drawImage(o, 0, 0); return c; };
+export const wareIcon = id => { const I = IC[id] || IC2[id] || ICONS3[id]; if (!I) return null; const o = made[id] ||= paint(still({ mats: IC[id] ? mats : IC2[id] ? mats2 : mats3, base: {}, line: 2, draw: (R, p, cl, M) => I(R, M) }, { w: 24, h: 24, cx: 12, cy: 21.5, scale: .98, view: 0 }), 24, 24), c = o.cloneNode(); c.getContext('2d').drawImage(o, 0, 0); return c; };

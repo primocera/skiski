@@ -119,4 +119,10 @@ export const TALK = {
   tamDone: ['Look at it. Look! And there, across the clouds. Somebody answers.', 'You came through the old drains? Then you know a fat little man by a lake. Straw hat. Says he was fast.', 'He was never fast. Tell him Tam still has his lantern.'],
   tamEnd: ['One light calls the next. That is all a beacon is.', 'Sit down a while. The soup is mostly water, but it is warm water.'],
   end: ['Listen. Frogs again. You did that.'],
+  // Locke Town
+  vane: ['Stand still. No spots, no cough. Good. You may come closer.', 'I was sent here to cure the town. The town did not agree.', 'My medicine is still in the pot. It is not ready until it stops moving.'],
+  harl: ['People ask about the arm. It was a good arm. That is all.', 'I mend brass, iron and sometimes tempers.', 'The fire is still too cold to work. Come back another day.'],
+  pim: ['Mind your toes. One of them got out this morning.', 'They are not pets, so I give them no names. That one is Gerald.', 'No bait today. The rats ate it.'],
+  wick: ['Everything I own is on my back, dear. Some of it was yours once.', 'The clock is wrong. It was wrong before the big one stopped.', 'Do not look at the lamps for too long. They look back.'],
+  tock: ['I built this hand. It turns time back. Only a little. Mostly it ruins soup.', 'The tower clock stands still. That was not me. Probably.', 'Do not touch the dial. I have told you that twice already.'],
 };

@@ -2,7 +2,7 @@
 // She comes over a bridge in the south onto the main square (four places for stalls, three for townspeople, the WANTED board). The avenue leads on to the bent bell tower; a street and a lane on either side go round the houses and join it again.
 // createLocke(group, opts) answers to the game like every other land. Nothing here fights: no camps.
 import { finish } from './engine.js'; import { landSteps } from './land.js';
-import { THREE, noise, fbm, lerp, clamp, smooth, mulberry, L, BRASS, BRASS2, BEAM, BEAM2, BRICK, WOODS, IRON, MIST, dome, house, tower, post, barrel, crate, cart, lamp, pipe, kettle, wall, quay, board, greenLight } from './locke-kit.js';
+import { THREE, noise, fbm, lerp, clamp, smooth, mulberry, L, BRASS, BRASS2, BEAM, BEAM2, BRICK, WOODS, IRON, MIST, dome, house, tower, post, barrel, crate, cart, lamp, pipe, kettle, wall, quay, board, stall, greenLight } from './locke-kit.js';
 const { sin, cos, abs, hypot, max, min, PI } = Math, BOX = [-48, -88, 96, 112], ARRIVE = { x: 0, z: 8 };
 // houses: x, z of the middle of the front at the ground, turn (0 looks south), width, depth, floors, how far it leans over (front), sideways. Whatever stands south of a way is low, so that nobody walks hidden behind it
 const Hs = [[-11.6, -18.7, 1.45, 6.0, 7, 3, 1.8, .5], [12.0, -17.6, -1.66, 6.2, 7, 3, 1.5, -.6], [-17.6, -13.6, .12, 6.6, 6, 3, 1.1, -.8], [18.6, -10.8, -.1, 6.6, 6, 4, 1.3, .7], // round the square
@@ -22,13 +22,14 @@ export const camps = [];
 const turned = (x, z, turn) => ({ x, z, turn, face: { x: sin(turn), z: cos(turn) } });
 export const spots = { arrive: ARRIVE, spawn: ARRIVE, chests: [], beacons: [], climbs: [], bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 },
   stalls: [turned(-13.3, -9.6, .12), turned(12.6, -8.7, -.12), turned(-13.6, .4, 1.1), turned(13.6, .4, -1.1)], // free ground for a stall each, r 2.4
-  folk: [turned(3.4, -11.6, -.2), turned(-3.2, -3.4, .5), turned(-1.6, -37.4, .3)],
+  folk: [turned(3.4, -11.6, -.2), turned(-3.2, -3.4, -.35), turned(-1.6, -37.4, .3)],
   board: turned(-5.8, -12.4, .10) };
+spots.people = [['vane', spots.stalls[0]], ['harl', spots.stalls[1]], ['pim', spots.stalls[2]], ['wick', spots.stalls[3]], ['tock', spots.folk[1]]].map(([who, s]) => ({ who, ...s })); // who lives here and where; folk 0 and 2 are still empty (game/town.js)
 function at(x, z) { const b = built(x, z), w = canalD(x, z); let y = (fbm(x * .07 + 40, z * .07 + 40) - .5) * .7 + max(0, -z - 26) * .045; y = lerp(0, y, smooth(.5, 5, w)); y = lerp(y, -CANAL, smooth(-.06, -.36, w)); if (z > 17.2 && abs(x) > 5) y -= smooth(17.2, 22, z) * 2; const g = min(abs(z + 8 + sin(x * .13) * 1.4) - .6, abs(x - 1 + sin(z * .17) * 1.6) - .6); return { y, path: smooth(.6, -.5, g), pave: smooth(2.2, .4, b), water: min(w, 2.9) }; }
 function* build(ctx) {
   const { map, kit, rnd: r, fires } = ctx, y = map.ground, q = mulberry(91), K = (x, z) => kit(z, x); ctx.sky = dome(ctx); yield;
   for (let i = 0; i < Hs.length; i++) { yield* house(Hs[i], i, ctx, kit); yield; } yield* tower(ctx, kit, TOWER); fires.push({ x: ctx.lantern[0], y: y(-5, -38) + 1.4, z: ctx.lantern[2] + 2, size: 0, r: 15, k: 1.9, hex: '#a8e83a' }); yield;
-  board(ctx, K(spots.board.x, spots.board.z), spots.board.x, spots.board.z, spots.board.turn); yield;
+  board(ctx, K(spots.board.x, spots.board.z), spots.board.x, spots.board.z, spots.board.turn); yield; spots.people.forEach((p, i) => { if (i < 4) stall(ctx, K(p.x, p.z), p.x, p.z, p.turn, p.who); else map.solids.push({ x: p.x, z: p.z, r: .35 }); }); for (const s of [-1, 1]) for (const z of [-.6, -1.6, -2.6, -3.4]) map.solids.push({ x: s * 16.5, z, r: .8 }); /* no pocket between these two stalls and the canal */ yield;
   for (const [x, z, a, s] of [[8.8, -13.2, -1.5, 1.05], [-6.9, -31.6, .9, 1], [8.6, -31, -1, 1], [-15.6, -3.6, 1.3, 1], [15.6, -3.6, -1.3, 1], [2.6, -32.6, -1.1, 1], [-5.6, 8.2, 1.9, 1], [5.6, 8.2, -1.9, 1], [-22.2, -7.2, -.6, 1], [22.6, -6, .4, 1], [-22, -20.6, -1.2, 1], [22.8, -20, 1.2, 1], [-20.4, -32.4, .3, 1], [18.6, -32.2, -.3, 1]]) { post(ctx, K(x, z), x, z, a, s); yield; }
   cart(ctx, K(-.9, -22.6), -.9, -22.6, -.95, 'barrels'); yield; cart(ctx, K(-8.4, 5.4), -8.4, 5.4, 2.25, 'sacks', 1); yield; cart(ctx, K(25.4, -25), 26.8, -25.4, .2, 'sacks'); yield;
   // the well in the square, dry and nailed shut
