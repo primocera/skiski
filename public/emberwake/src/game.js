@@ -30,7 +30,7 @@ export function createGame(X) {
   const spawn0 = G.foes.spawn; G.foes.spawn = (...a) => G.foes.wrap(spawn0(...a));
   G.save = save; G.arrows = createArrows(G); G.shop = createShop(G);
   const { foes, tells } = G, warden = G.boss; let boss = warden; // whoever is fighting right now
-  G.setBoss = b => { boss = G.boss = b || warden; }; const guards = G.guards = ['rootback', 'gravewarden'].map(k => createGuardian(G, k)), skaldra = createSkaldra(G); guards.push(skaldra, createGreat(G, 'orsevar')); const atHome = g => g === skaldra ? land === 'peaks' : g.D.land ? land === g.D.land : east; const omen = G.omen = createOmen(G, () => CH2[land] && land !== 'sea' && land !== 'peaks' && !S.guards?.skaldra && G.started && !cine && !cross && !G.calm && !G.fight && H.st !== 'dead');
+  G.setBoss = b => { boss = G.boss = b || warden; }; const guards = G.guards = ['rootback', 'gravewarden'].map(k => createGuardian(G, k)), skaldra = createSkaldra(G); guards.push(skaldra, createGreat(G, 'nythera'), createGreat(G, 'orsevar')); const atHome = g => g === skaldra ? land === 'peaks' : g.D.land ? land === g.D.land : east; const omen = G.omen = createOmen(G, () => CH2[land] && land !== 'sea' && land !== 'peaks' && !S.guards?.skaldra && G.started && !cine && !cross && !G.calm && !G.fight && H.st !== 'dead');
   G.guardDead = (b, D) => { const n = S.guards[b.id] = (S.guards[b.id] || 0) + 1; setTimeoutG(() => { ui.banner(D.title, D.rest); audio.sfx('treasure'); for (let i = 0; i < 8; i++) addPick('ember', b.p.x, b.p.z, { pop: 1, n: Math.ceil(D.embers / 8 * (n > 1 ? .5 : 1)) }); setTimeoutG(G.smile, 1.5); if (n === 1) { S.maxHp += 15; H.hp = S.maxHp; setTimeoutG(() => ui.toast(D.win, 'heart'), 3); } save(true); }, 2.2); };
 
   // ---------- small helpers ----------

@@ -1,11 +1,11 @@
-// The great ones after Skaldra: Orsevar, the Chained King (on top of the volcano in the Burning Sands), and Nythera, the Needle Queen (her place is not decided: she is made only when she has one).
+// The great ones after Skaldra: Orsevar, the Chained King (on top of the volcano in the Burning Sands), and Nythera, the Needle Queen (her nest in the west of the Twisted Treeline).
 // Same interface as skaldra.js: rests, wakes, three phases, lets go, falls. Blows are read from the body; only what comes from above shows where it lands. Harder than Skaldra: more life, harder blows, ground that stays dangerous.
 import * as THREE from 'three';
 import { makeStatus } from './foes2.js';
 const V = new THREE.Vector3(), S = Math.sin, C = Math.cos, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const GREATS = {
   orsevar: { title: 'Orsevar', sub: 'The Chained King', land: 'ash', x: 0, z: -88, face: [.2, .98], wake: 8.5, arena: 10.4, leash: 21, r: 1.9, h: 4.8, hp: 2700, speed: 4, size: .8, embers: 260, again: 'Rattle the chains', rest: 'The old fire is out', win: 'You feel sturdier', rages: ['His own fire eats him', 'The chains break'], down: 'He is down. Strike now!', tint: ['#ff9a30', '#ff5a18', '#ffd070'], floor: '#ff5a14', dmg: { claw: 26, spin: 28, breath: 24, leap: 32, rain: 18, floor: 9 }, bag: ['claws', 'claws', 'breath', 'leap', 'chains'], more: { 2: ['chains'], 3: ['rain'] } },
-  nythera: { title: 'Nythera', sub: 'The Needle Queen', land: '', x: 0, z: 0, face: [0, 1], wake: 9, arena: 11, leash: 24, r: 1.8, h: 4.2, hp: 3200, speed: 5.4, size: .85, embers: 320, again: 'Pluck the web', rest: 'The threads go slack', win: 'You feel sturdier', rages: ['The web tightens', 'Every needle at once'], down: 'She is down. Strike now!', tint: ['#c08cff', '#8a4cff', '#f0e4ff'], floor: '#b48cff', slow: .5, dmg: { claw: 24, spin: 0, breath: 0, leap: 34, rain: 20, floor: 0, rush: 30, web: 14 }, bag: ['claws', 'claws', 'leap', 'rush', 'webs'], more: { 2: ['webs', 'rush'], 3: ['rain'] } } };
+  nythera: { title: 'Nythera', sub: 'The Needle Queen', land: 'grove', x: -50, z: -89, face: [.94, .34], wake: 9, arena: 11, leash: 24, r: 1.8, h: 4.2, hp: 3200, speed: 5.4, size: .85, embers: 320, again: 'Pluck the web', rest: 'The threads go slack', win: 'You feel sturdier', rages: ['The web tightens', 'Every needle at once'], down: 'She is down. Strike now!', tint: ['#c08cff', '#8a4cff', '#f0e4ff'], floor: '#b48cff', slow: .5, dmg: { claw: 24, spin: 0, breath: 0, leap: 34, rain: 20, floor: 0, rush: 30, web: 14 }, bag: ['claws', 'claws', 'leap', 'rush', 'webs'], more: { 2: ['webs', 'rush'], 3: ['rain'] } } };
 
 export function createGreat(G, id, place = {}) {
   const D = { ...GREATS[id], ...place }, { world, sprites, fx, audio, scene, tells } = G, tone = D.tint.map(c => fx.c3(c)), X = D.dmg;
@@ -95,7 +95,7 @@ export function createGreat(G, id, place = {}) {
     if (!here) { if (b.a) b.a.group.visible = false; if (floors.length || wave.length) clear(); return; }
     const h = G.H, d0 = Math.hypot(h.p.x - D.x, h.p.z - D.z); if (!b.a) { if (d0 > 48) return; b.a = sprites.make(id); b.a.scale = D.size; b.a.glow = .6; rest(); } // drawn only when she comes nearer
     if (b.a.waiting) { sprites.north(id); b.a.group.visible = true; return; } b.a.group.visible = d0 < 40; dtNow = dt;
-    if (b.st === 'rest') { if (!done() && d0 < D.wake && G.started && !G.calm && !G.fight && h.st !== 'dead' && h.st !== 'fish') start(); }
+    if (b.st === 'rest') { if (!done() && d0 < D.wake && G.started && !G.calm && (!G.fight || d0 < D.wake - 1.5) && h.st !== 'dead' && h.st !== 'fish') start(); }
     else {
       if (b.status.on) b.status.update(dt); if (run) run.next(); if (b.st === 'die') { b.air = Math.max(0, b.air - dt * 6); b.t += dt; if (b.t > 3.2) { b.on = false; b.st = 'rest'; G.setBoss(null); } }
       for (let i = extra.length; i--;) { const e = extra[i], y = world.heightAt(e.x, e.z); e.t -= dt; const u = clamp(e.t / e.time); if (dt) for (let k = 0; k < 2; k++) flame(e.x + u * 2 + rnd(-.2, .2), y + u * 9 + rnd(0, .5), e.z - u * 2, 0, 2, 0, .3, .5); if (e.t <= 0) { extra.splice(i, 1); V.set(e.x, y, e.z); fx.dust(V); for (let k = 0; k < 14; k++) { const a = k * .45; flame(e.x, y + .3, e.z, S(a) * 5, rnd(1, 4), C(a) * 5, .45, .45); } audio.sfx('pillar', { pitch: 1.1, pan: G.pan(V) }); G.shake(.25); circle(e.x, e.z, e.r, X.rain); if (Math.random() < .35) floor(e.x, e.z, 1.3, 3.5); } }
