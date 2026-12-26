@@ -1,6 +1,6 @@
 import { jump } from './enchants.js';
-// Fire, frost and thorn arrows from Nix, storm and ghost arrows from Tallow: eight of each, full again at a fire. What they do to a foe over time lives in foes2.js (f.status), here is the choice, the count and what one sees.
-export const QUIVER = 8, KINDS = { fire: { name: 'Fire arrows', st: 'burn', o: { dmg: 20, time: 4 } }, frost: { name: 'Frost arrows', st: 'frost', o: { time: 3.5 } }, thorn: { name: 'Thorn arrows', st: 'thorn', o: { dmg: 14, time: 3.6 } }, storm: { name: 'Storm arrows', leap: 5 }, ghost: { name: 'Ghost arrows', plus: 1 } };
+// Fire, frost and thorn arrows from Nix, storm and ghost arrows from Tallow: bought by the bundle of eight. What they do to a foe over time lives in foes2.js (f.status), here is the choice, the count and what one sees.
+export const KINDS = { fire: { name: 'Fire arrows', st: 'burn', o: { dmg: 20, time: 4 } }, frost: { name: 'Frost arrows', st: 'frost', o: { time: 3.5 } }, thorn: { name: 'Thorn arrows', st: 'thorn', o: { dmg: 14, time: 3.6 } }, storm: { name: 'Storm arrows', leap: 5 }, ghost: { name: 'Ghost arrows', plus: 1 } };
 const FX = { fire: 'arrowFire', frost: 'arrowFrost', thorn: 'arrowThorn', storm: 'arrowStorm', ghost: 'arrowGhost' };
 export function createArrows(G) {
   const { S, H, fx, ui, audio, sprites, foes } = G, stuck = new Map(); S.own ||= {}; S.quiver ||= {}; S.arrow ||= '';
@@ -9,15 +9,13 @@ export function createArrows(G) {
     get any() { return list().length > 1; },
     choose(k) { if (k in KINDS && !own(k)) return; S.arrow = k; audio.sfx('ui'); },
     cycle() { const l = list(); if (l.length < 2) return; let i = l.indexOf(S.arrow); do i = (i + 1) % l.length; while (l[i] && !left(l[i])); api.choose(l[i]); }, // empty kinds are passed over
-    fill(k) { for (const n of k ? [k] : Object.keys(KINDS)) if (own(n)) S.quiver[n] = QUIVER; },
-    onRest() { api.fill(); },
+    add(k, n) { S.quiver[k] = left(k) + n; },
     // the shot as the game made it; comes back with the arrow that is chosen. A violet bow without a special arrow leaves a violet line
     onShot(s) {
-      const k = S.arrow && left(S.arrow) > 0 ? S.arrow : ''; if (k) { s.arrow = k; if (KINDS[k].plus) { s.pierce = true; s.dmg += KINDS[k].plus; } /* goes through everyone in its way */ s.pr.kind = FX[k]; if (--S.quiver[k] <= 0) { S.arrow = ''; ui.toast('No more ' + KINDS[k].name.toLowerCase() + '. A fire fills them.', 'w:' + k); } } else if (S.own.bowV) s.pr.kind = 'arrowViolet';
+      const k = S.arrow && left(S.arrow) > 0 ? S.arrow : ''; if (k) { s.arrow = k; if (KINDS[k].plus) { s.pierce = true; s.dmg += KINDS[k].plus; } /* goes through everyone in its way */ s.pr.kind = FX[k]; if (--S.quiver[k] <= 0) { S.arrow = ''; ui.toast('No more ' + KINDS[k].name.toLowerCase() + '. The trader sells them.', 'w:' + k); } } else if (S.own.bowV) s.pr.kind = 'arrowViolet';
       s.hit = new Set(); const add = s.hit.add; s.hit.add = f => { add.call(s.hit, f); api.onHit(f, s); G.shop?.onHit(f, s.dmg, s.dir.x, s.dir.z); return s.hit; }; return s;
     },
     onHit(f, s) { if (!s.arrow) return; const K = KINDS[s.arrow]; fx.land(s.arrow, f.p, f.h, s.dir); if (K.st) { f.status?.add(K.st, { ...K.o }); if (K.st === 'burn' && f.status) f.status.witch = 0; } if (K.leap) jump(G, f, K.leap, 2, 4.5, '#ffe45c'); audio.sfx(s.arrow === 'frost' ? 'clang' : 'ember', { pitch: s.arrow === 'frost' ? 1.7 : .7, vol: .6, pan: G.pan?.(f.p) }); },
-    onDeath() { api.fill(); },
     // flames, ice and thorns stay on the body as long as the state does
     update(dt) {
       const here = G.targets(); for (const f of here) { const t = f.status; if (!t || !t.on) continue; const o = stuck.get(f) || {}; if (!o.f) { o.f = f; o.t = 0; stuck.set(f, o); } }

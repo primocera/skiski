@@ -1,4 +1,4 @@
-// What sits in the pocket beside the flask: pumpkin bombs and the scarecrow. S.toys counts them; a rest fills them up.
+// What sits in the pocket beside the flask: pumpkin bombs and the scarecrow. S.toys counts them; Tallow sells them by the pack.
 import * as THREE from 'three'; import { wareIcon } from '../sprites/wares.js'; import { BUFFS } from '../data.js';
 export const TOYS = { bomb: { n: 3, dmg: 62, r: 3, reach: 10, fly: .55 }, scare: { n: 1, time: 10, hp: 6, far: 18 }, wasps: { n: 2, dmg: 9, every: .45, time: 6, r: 3, reach: 10, fly: .55 },
   pMana: { n: 2, c: '#48b8ff' }, pRage: { n: 2, c: '#ff5a3c', buff: 'might', time: 20 }, pStone: { n: 2, c: '#b8bcc8', buff: 'stone', time: 15 }, pGhost: { n: 2, c: '#eef6ff', buff: 'ghost', time: 5 }, pSwift: { n: 2, c: '#7ce86c', buff: 'swift', time: 20 } }; // the potions work at once
@@ -27,8 +27,8 @@ export function createToys(G, ghost) {
       man.lure = { p, r: .45, st: 'free', hit() { if (!man) return; man.shake = .25; fx.straw(p, 6); audio.sfx('guard', { pitch: .7, vol: .6 }); if (--man.hp <= 0) down(); } }; if (!ghost()) G.lure = man.lure; return true; } };
   const boom = o => { const D = TOYS.bomb, p = o.b; fx.pumpkin(p, D.r); audio.sfx('burst', { pitch: 1.2, vol: .8 }); G.shake(.5); G.stop(.04); for (const f of G.targets()) { const x = f.p.x - p.x, z = f.p.z - p.z, l = Math.hypot(x, z) || .01; if (l - f.r < D.r && Math.abs(f.p.y - p.y) < 2.8 && !(f.air > .5)) f.hurt(D.dmg * (H.buffs.might ? 1.3 : 1) * (S.hardWon ? 1.2 : 1), x / l, z / l, { knock: 4, poise: 50, skill: true }); } };
   const api = { get any() { return Object.keys(TOYS).some(k => S.own[k]); }, get lure() { return man?.lure || null; }, list: () => Object.keys(TOYS).filter(k => S.own[k] && S.toys[k] > 0), has: id => !!(TOYS[id] && S.own[id]), left: id => S.toys[id] || 0,
-    fill() { for (const k in TOYS) if (S.own[k]) S.toys[k] = TOYS[k].n; },
-    use(id) { if (!(S.toys[id] > 0)) { audio.sfx('deny'); ui.toast('A rest at a fire brings it back', 'w:' + id); return; } if (DO[id]()) S.toys[id]--; else audio.sfx('deny'); },
+    add(id, n) { S.toys[id] = (S.toys[id] || 0) + n; },
+    use(id) { if (!(S.toys[id] > 0)) { audio.sfx('deny'); ui.toast('None left. Tallow sells more', 'w:' + id); return; } if (DO[id]()) S.toys[id]--; else audio.sfx('deny'); },
     clear() { for (const o of flying) { o.m.removeFromParent(); o.m.material.dispose(); } flying.length = 0; swarms.length = 0; if (man) { man.a.remove(); if (G.lure === man.lure) G.lure = null; man = null; } },
     update(dt) {
       for (let i = swarms.length; i--;) if (!buzz(swarms[i], dt)) swarms.splice(i, 1);

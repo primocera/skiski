@@ -91,3 +91,4 @@ button:focus-visible{outline:3px solid var(--ember);outline-offset:-3px}
 .strip .k,.pad .strip .k{position:relative;width:42px;height:42px;background:none!important;clip-path:none;border-radius:50%}.pad .strip .k .ic{width:28px;height:28px}.pad .strip .k em{font-size:12px;right:3px;bottom:0;opacity:.85}.pad .strip .k.sel{background:radial-gradient(circle,#ffc86a66,#ffc86a22 60%,#ffc86a00 72%)!important}@media (max-height:480px){.strip{max-height:188px}}
 /* what works on her now: small lines under the lamp, clear of the quest */
 .buffs{flex-direction:column;gap:0;font-size:13px;line-height:1.2;position:absolute;left:0;top:64px;white-space:nowrap}@media (max-width:640px){.buffs{top:92px}}
+.good b em{font-style:normal;font-weight:700;color:var(--ember);font-size:.82em;margin-left:4px;white-space:nowrap}
