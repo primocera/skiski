@@ -1,10 +1,17 @@
 // What sits in the pocket beside the flask: pumpkin bombs and the scarecrow. S.toys counts them; a rest fills them up.
 import * as THREE from 'three'; import { wareIcon } from '../sprites/wares.js';
-export const TOYS = { bomb: { n: 3, dmg: 62, r: 3, reach: 10, fly: .55 }, scare: { n: 1, time: 10, hp: 6, far: 18 } };
+export const TOYS = { bomb: { n: 3, dmg: 62, r: 3, reach: 10, fly: .55 }, scare: { n: 1, time: 10, hp: 6, far: 18 }, wasps: { n: 2, dmg: 9, every: .4, time: 6, reach: 12 } };
 export function createToys(G, ghost) {
   const { S, H, fx, audio, sprites, world, scene, ui } = G, V = new THREE.Vector3(), flying = []; let man = null, tex = null; S.toys ||= {}; const own = Object.keys(TOYS).filter(k => S.own[k]); for (const k of own) S.toys[k] ??= TOYS[k].n;
   const down = () => { if (!man) return; fx.straw(man.p, 22); man.a.remove(); if (G.lure === man.lure) G.lure = null; man = null; };
+  // the bottle breaks and blue wasps fly out, small bright pixels; they go after whoever is nearest, one after the other
+  const swarms = [], BLUE = ['#38a8ff', '#7cd8ff', '#1c6cf0', '#e8fbff'].map(c => fx.c3(c)), nearest = (p, r) => { let t = null; for (const f of G.targets()) { const l = Math.hypot(f.p.x - p.x, f.p.z - p.z); if (l < r && !(f.air > .5)) { r = l; t = f; } } return t; };
+  function buzz(s, dt) {
+    const D = TOYS.wasps; s.t -= dt; const f = nearest(s.p, D.reach); if (f) { const x = f.p.x - s.p.x, z = f.p.z - s.p.z, l = Math.hypot(x, z) || 1, v = Math.min(l, 8 * dt); s.p.x += x / l * v; s.p.z += z / l * v; s.p.y += (f.p.y + .4 + (f.h || f.d?.h || 2) * .4 - s.p.y) * Math.min(1, dt * 5); if (l < f.r + .8 && (s.c -= dt) <= 0) { s.c = D.every; f.hurt(D.dmg, x / l, z / l, { knock: 0, poise: 4, skill: true }); audio.sfx('evade', { pitch: 2.2, vol: .35, pan: G.pan(s.p) }); } }
+    for (const w of s.w) { w.a += dt * w.v; w.b += dt * w.u; const r = w.r * (1 + Math.sin(w.b * 1.7) * .35), x = s.p.x + Math.sin(w.a) * r, y = s.p.y + Math.sin(w.b) * .6, z = s.p.z + Math.cos(w.a) * r; fx.bit({ x, y, z, vx: 0, vy: 0, vz: 0, life: .09, size: w.s, c: w.c, cells: [4] }); if (Math.random() < .2) fx.bit({ x, y, z, vx: 0, vy: .2, vz: 0, life: .3, size: w.s * .5, c: BLUE[2], cells: [4] }); }
+    return s.t > 0; }
   const DO = {
+    wasps() { const t = nearest(H.p, TOYS.wasps.reach), p = H.p.clone(); p.y += 1.2; if (t) { const l = Math.hypot(t.p.x - p.x, t.p.z - p.z) || 1; H.dx = (t.p.x - p.x) / l; H.dz = (t.p.z - p.z) / l; } p.x += H.dx; p.z += H.dz; fx.pulse(p, '#58b8ff', 2.4, 6); audio.sfx('guard', { pitch: 2, vol: .6 }); swarms.push({ p, t: TOYS.wasps.time, c: .1, w: Array.from({ length: 26 }, (_, i) => ({ a: Math.random() * 6.3, b: Math.random() * 6.3, v: (i % 2 ? 1 : -1) * (5 + Math.random() * 6), u: 6 + Math.random() * 7, r: .3 + Math.random() * .8, s: .13 + Math.random() * .08, c: BLUE[i % 4] })) }); return true; },
     bomb() { const D = TOYS.bomb; let t = null, b = D.reach; for (const f of G.targets()) { const l = Math.hypot(f.p.x - H.p.x, f.p.z - H.p.z); if (l < b) { b = l; t = f; } } const to = t ? { x: t.p.x, z: t.p.z } : { x: H.p.x + H.dx * 5, z: H.p.z + H.dz * 5 }; if (t && b > .1) { H.dx = (t.p.x - H.p.x) / b; H.dz = (t.p.z - H.p.z) / b; }
       if (!tex) { tex = new THREE.CanvasTexture(wareIcon('bomb')); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace; } const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, alphaTest: .4 })); m.scale.setScalar(.8); scene.add(m); flying.push({ m, t: 0, a: H.p.clone().setY(H.p.y + 1.3), b: new THREE.Vector3(to.x, world.heightAt(to.x, to.z) + .3, to.z) }); audio.sfx('wave', { pitch: .8, vol: .5 }); return true; },
     scare() { if (man || H.mount) return false; const p = new THREE.Vector3(H.p.x + H.dx * 1.4, 0, H.p.z + H.dz * 1.4); world.collide(p, .5); if (world.waterAt?.(p.x, p.z)) return false; p.y = world.heightAt(p.x, p.z); const a = sprites.make('scare'); a.group.position.copy(p); fx.straw(p, 10); fx.dust(p); audio.sfx('slam', { pitch: 1.6, vol: .5 }); man = { a, p, t: TOYS.scare.time, hp: TOYS.scare.hp, shake: 0 };
@@ -13,8 +20,9 @@ export function createToys(G, ghost) {
   const api = { get any() { return Object.keys(TOYS).some(k => S.own[k]); }, get lure() { return man?.lure || null; }, list: () => Object.keys(TOYS).filter(k => S.own[k] && S.toys[k] > 0), has: id => !!(TOYS[id] && S.own[id]), left: id => S.toys[id] || 0,
     fill() { for (const k in TOYS) if (S.own[k]) S.toys[k] = TOYS[k].n; },
     use(id) { if (!(S.toys[id] > 0)) { audio.sfx('deny'); ui.toast('A rest at a fire brings it back', 'w:' + id); return; } if (DO[id]()) S.toys[id]--; else audio.sfx('deny'); },
-    clear() { for (const o of flying) { o.m.removeFromParent(); o.m.material.dispose(); } flying.length = 0; if (man) { man.a.remove(); if (G.lure === man.lure) G.lure = null; man = null; } },
+    clear() { for (const o of flying) { o.m.removeFromParent(); o.m.material.dispose(); } flying.length = 0; swarms.length = 0; if (man) { man.a.remove(); if (G.lure === man.lure) G.lure = null; man = null; } },
     update(dt) {
+      for (let i = swarms.length; i--;) if (!buzz(swarms[i], dt)) swarms.splice(i, 1);
       for (let i = flying.length; i--;) { const o = flying[i], u = Math.min(1, (o.t += dt) / TOYS.bomb.fly); o.m.position.lerpVectors(o.a, o.b, u); o.m.position.y += Math.sin(u * Math.PI) * 2; o.m.material.rotation = -u * 7; fx.fuse(o.m.position); if (u >= 1) { flying.splice(i, 1); o.m.removeFromParent(); o.m.material.dispose(); boom(o); } }
       if (man) { man.t -= dt; man.shake = Math.max(0, man.shake - dt); man.a.group.position.x = man.p.x + Math.sin(man.shake * 60) * man.shake * .4; if (man.t <= 0 || Math.hypot(man.p.x - H.p.x, man.p.z - H.p.z) > TOYS.scare.far || H.st === 'dead') down(); }
     } };

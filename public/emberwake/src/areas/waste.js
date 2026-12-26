@@ -7,7 +7,7 @@ import { dome, ridges, tower, MIST, TINT } from './waste-kit.js';
 const { sin, cos, abs, hypot, max, min } = Math, BOX = [-80, -180, 160, 208];
 const NAME = { id: 'waste', name: 'The Storm Plain' }, ARRIVE = { x: 0, z: 8 }, NEXT = { x: 6, z: -157 };
 // the places of the camps; no creatures yet (kinds: []). Planned: lance | maul | lance, lance | maul, lance | lance, maul | maul, lance, lance | maul, maul
-export const camps = [[29, -21, 3], [-14, -35, 3], [-46, -50, 3.6], [12, -63, 3.6], [50, -58, 3.6], [-35, -129, 4], [33, -144, 3.8]].map(([x, z, r]) => ({ x, z, r, kinds: [] }));
+export const camps = [[29, -21, 3], [-14, -35, 3], [-46, -50, 3.6], [12, -63, 3.6], [50, -58, 3.6], [-35, -129, 4], [33, -144, 3.8]].map(([x, z, r], i) => ({ x, z, r, kinds: { 1: ['bearer'], 2: ['long'], 4: ['bearer', 'shaman'], 5: ['long'] }[i] || [] })); // the others belong to the shamans
 // the trails: one through the middle, one round the west, one round the east, and two that join them
 const R = [
   road(1.1, [[0, 26, .4], [0, 14, .4], [1, 6, .6], [4, -10, .9], [5, -28, 1.2], [-2, -46, 1.5], [-10, -64, 1.8], [-8, -84, 2.2], [2, -104, 2.8], [8, -130, 3.4], [6, -148, 3.8], [6, -176, 4]]),

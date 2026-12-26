@@ -1,5 +1,5 @@
 // What Nix sells, drawn: the violet blade and bow, the ice and thorns the arrows leave on a foe, and the icons of the shop.
-import { ICONS3, mats3 } from './tallow.js';
+import { ICONS3, mats3, mats4 } from './tallow.js';
 import { V, frame, still } from './raster.js';
 import { HERO2 } from './hero2.js';
 import { weapon, bowDraw, HERO_MATS } from './hero.js';
@@ -49,4 +49,4 @@ export const WARE_ART = Object.fromEntries(Object.entries(IC2).map(([k, f]) => [
 const paint = (d, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(d, w, h), 0, 0); return c; };
 export const WARE_ICONS = [...Object.keys(IC), ...Object.keys(IC2), ...Object.keys(ICONS3)];
 const made = {};
-export const wareIcon = id => { const I = IC[id] || IC2[id] || ICONS3[id]; if (!I) return null; const o = made[id] ||= paint(still({ mats: IC[id] ? mats : IC2[id] ? mats2 : mats3, base: {}, line: 2, draw: (R, p, cl, M) => I(R, M) }, { w: 24, h: 24, cx: 12, cy: 21.5, scale: .98, view: 0 }), 24, 24), c = o.cloneNode(); c.getContext('2d').drawImage(o, 0, 0); return c; };
+export const wareIcon = id => { const I = IC[id] || IC2[id] || ICONS3[id]; if (!I) return null; const o = made[id] ||= paint(still({ mats: IC[id] ? mats : IC2[id] ? mats2 : id.startsWith('frog') ? mats4 : mats3, base: {}, line: 2, draw: (R, p, cl, M) => I(R, M) }, { w: 24, h: 24, cx: 12, cy: 21.5, scale: .98, view: 0 }), 24, 24), c = o.cloneNode(); c.getContext('2d').drawImage(o, 0, 0); return c; };
