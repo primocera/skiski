@@ -27,7 +27,7 @@ export function createUI(root, on, { mobile, sprites }) {
     <div class="logo" hidden><h1>EMBERWAKE</h1><p></p></div><div class="area"></div><div class="ban"><h2></h2><p></p></div><div class="cine"></div><div class="end" hidden><h1>EMBERWAKE</h1><p>The valley is yours to wander.</p><p>In the Kiln Court, white heat waits for the brave.</p></div><div class="black"></div><div class="layer"></div>`;
   const $ = s => root.querySelector(s), hud = $('.hud');
   document.addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
-  document.addEventListener('touchmove', e => { if (!e.target.closest?.('.scroll')) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', e => { if (!e.target.closest?.('.scroll, .world')) e.preventDefault(); }, { passive: false });
   const press = (b, down, up) => { let id = null; b.addEventListener('pointerdown', e => { if (id !== null) return; e.preventDefault(); e.stopPropagation(); id = e.pointerId; try { b.setPointerCapture(id); } catch { /* lifted */ } b.classList.add('dn'); on.start(); down?.(); }); const end = e => { if (e.pointerId !== id) return; id = null; b.classList.remove('dn'); up?.(); }; b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); };
 
   // ---------- belt (desktop) and thumb buttons (touch) ----------

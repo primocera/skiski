@@ -17,10 +17,11 @@ export const REGIONS = [
     { land: 'peaks', name: 'The Frozen Peaks', x: 158, y: 44, r: 29, kind: 'snow', places: ['The White Ridge', 'The Icefall', 'The Crown of Ice'] }] },
   { id: 5, name: 'The Far East', chapter: 'Chapter 5', way: { land: 'waste', name: 'The Storm Plain' }, zones: [{ land: 'waste', name: 'The Storm Plain', x: 238, y: 130, r: 28, kind: 'waste', places: ['The open plain'] },
     { land: 'ash', name: 'The Burning Sands', x: 230, y: 214, r: 30, kind: 'ash', places: ['The river of fire', 'The broken gate'] }] },
+  { id: 6, name: 'The West', chapter: 'Chapter 3', way: { land: 'swords', name: 'The Graveyard of Swords' }, zones: [{ land: 'swords', name: 'The Graveyard of Swords', x: 40, y: 190, r: 34, kind: 'blade', places: ['The fallen sword', 'The king of swords'] }] },
 ];
-const HIDDEN = [{ x: 40, y: 190, r: 34, kind: 'waste' }, { x: 26, y: 100, r: 30, kind: 'waste' }]; // still under cloud
+const HIDDEN = [{ x: 26, y: 100, r: 30, kind: 'waste' }]; // still under cloud
 export const W = 270, H = 390;
-const COL = { green: [[78, 104, 62], [96, 124, 70]], wood: [[36, 70, 58], [48, 86, 66]], stone: [[84, 82, 84], [104, 100, 98]], hill: [[92, 108, 66], [116, 126, 78]], rock: [[74, 84, 102], [96, 108, 126]], ice: [[92, 146, 172], [128, 182, 200]], snow: [[158, 178, 204], [204, 218, 234]], waste: [[112, 106, 72], [130, 122, 84]], glow: [[28, 62, 98], [40, 92, 122]], ash: [[62, 44, 42], [122, 58, 36]] };
+const COL = { green: [[78, 104, 62], [96, 124, 70]], wood: [[36, 70, 58], [48, 86, 66]], stone: [[84, 82, 84], [104, 100, 98]], hill: [[92, 108, 66], [116, 126, 78]], rock: [[74, 84, 102], [96, 108, 126]], ice: [[92, 146, 172], [128, 182, 200]], snow: [[158, 178, 204], [204, 218, 234]], waste: [[112, 106, 72], [130, 122, 84]], glow: [[28, 62, 98], [40, 92, 122]], ash: [[62, 44, 42], [122, 58, 36]], blade: [[118, 40, 34], [150, 56, 40]] };
 const h2 = (x, y) => { let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
 const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (h2(i, j) * (1 - a) + h2(i + 1, j) * a) * (1 - b) + (h2(i, j + 1) * (1 - a) + h2(i + 1, j + 1) * a) * b; };
 let done; export function draw() {
@@ -44,6 +45,5 @@ export function panel({ el, btn, state, travel }) { // state: land, open(region)
   const goal = (r, z) => state.been(z.land) ? z.land === 'cliff' ? { land: 'high', name: 'The Highlands' } : z : state.open(r.id) ? r.way : null;
   const show = (r, z) => { for (const b of buttons) b.classList.toggle('sel', b.zone === z); const to = goal(r, z), open = !!to, t = el('div'); t.append(el('b', '', z.name), el('small', '', `${r.chapter}, ${r.name}`), el('p', '', z.places.join(' · '))); const go = btn('go', open ? `Travel to ${to.name}` : 'Not reached yet', () => travel(to.land)); go.disabled = !open; info.replaceChildren(t, go); };
   for (const r of REGIONS) { for (const z of r.zones) { const b = place(btn('wz' + (z.land === here ? ' here' : ''), '', () => show(r, z)), z.x, z.y); b.zone = z; b.append(el('span', '', z.name)); if (z.land === here) b.append(el('i', 'wme')); buttons.push(b); if (z.land === r.way.land || z.land !== 'cliff' && state.been(z.land)) { const w = place(btn('wp' + (state.open(r.id) || state.been(z.land) ? ' lit' : ''), '', () => show(r, z)), z.x, z.y - (z.name.length > 11 ? 18 : 13)); w.setAttribute('aria-label', 'Waypoint, ' + z.name); } } }
-  place(el('b', 'wr', 'The North'), 60, 40); place(el('b', 'wr', 'The Lantern Valley'), 135, 372); for (const [x, y] of [[40, 190], [26, 100]]) place(el('span', 'wq', '?'), x, y); box.append(info, v); // the button stands above the map: on a phone nothing can cut it off there
-  const r = REGIONS.find(r => r.zones.some(z => z.land === here)) || REGIONS[0]; show(r, r.zones.find(z => z.land === here) || r.zones[0]); return box;
+  place(el('b', 'wr', 'The North'), 60, 40); place(el('b', 'wr', 'The Lantern Valley'), 135, 372); for (const { x, y } of HIDDEN) place(el('span', 'wq', '?'), x, y); box.append(v, info); const r = REGIONS.find(r => r.zones.some(z => z.land === here)) || REGIONS[0]; show(r, r.zones.find(z => z.land === here) || r.zones[0]); return box;
 }
