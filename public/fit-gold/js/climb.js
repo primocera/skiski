@@ -40,15 +40,15 @@ function paint(W, H, pr) {
   g.restore(); return c;
 }
 
-export function mountClimb(canvas, { n, at, still = false, stops = 0, whole = false }) {   // stops: lamps on the trail when it is not one for each step; whole: start with the whole mountain in view
+export function mountClimb(canvas, { n, at, still = false }) {
   const g = canvas.getContext('2d'), T = trail(), len = [0]; for (let i = 1; i < T.length; i++) len.push(len[i - 1] + Math.hypot(T[i][0] - T[i - 1][0], (T[i][1] - T[i - 1][1]) * ASPECT)); const L = len.at(-1);
   const point = k => { const d = clamp(k) * L; let i = 1; while (i < len.length - 1 && len[i] < d) i++; const t = (d - len[i - 1]) / (len[i] - len[i - 1] || 1); return [mix(T[i - 1][0], T[i][0], t), mix(T[i - 1][1], T[i][1], t), i]; };
   const R = rng(77), stars = Array.from({ length: 110 }, () => [R(), R() * 1.4, .4 + R() * .8, R() * TAU]), sparks = [];
   const gold = halo('244 214 150'), amber = halo('214 150 80'), star = halo('206 196 246');
   const hill = Array.from({ length: 41 }, (_, i) => .5 + .28 * Math.sin(i * .19 + 4) + .1 * Math.sin(i * .5)), firs = Array.from({ length: 16 }, () => [R(), 9 + R() * 17]);
-  let w = 0, h = 0, pr = 1, W = 0, H = 0, cx = 0, art = null, k = at / n, cam = 0, from = null, last = performance.now(), raf = 0, dead = false, ring = 0, onStep = null, sweep = null, z = 1, bW = 0, bH = 0, zoom = null; const focus = .60, zAll = () => h * .60 / bH, scale = v => { z = v; W = bW * z * (1 + .75 * (1 - z) / Math.max(.05, 1 - zAll())); H = bH * z; };
-  function size() { const b = canvas.getBoundingClientRect(); w = b.width; h = b.height; pr = Math.min(2, devicePixelRatio || 1); canvas.width = Math.round(w * pr); canvas.height = Math.round(h * pr); const wide = w > 800; W = wide ? Math.min(w * .62, h * .95) : Math.max(w * 1.5, h * .8); H = W * ASPECT; bW = W; bH = H; cx = wide ? w * .66 : w * .5; art = paint(W, H, pr); if (whole) scale(zAll()); }
-  const camAll = () => -h * .30, camFor = q => whole ? camAll() : clamp(point(q)[1] * H - h * focus, -h * .36, H - h * .86), X = x => cx + x * W, Y = y => y * H - cam;
+  let w = 0, h = 0, pr = 1, W = 0, H = 0, cx = 0, art = null, k = at / n, cam = 0, from = null, last = performance.now(), raf = 0, dead = false, ring = 0, onStep = null, sweep = null; const focus = .60;
+  function size() { const b = canvas.getBoundingClientRect(); w = b.width; h = b.height; pr = Math.min(2, devicePixelRatio || 1); canvas.width = Math.round(w * pr); canvas.height = Math.round(h * pr); const wide = w > 800; W = wide ? Math.min(w * .62, h * .95) : Math.max(w * 1.5, h * .8); H = W * ASPECT; cx = wide ? w * .66 : w * .5; art = paint(W, H, pr); }
+  const camFor = q => clamp(point(q)[1] * H - h * focus, -h * .36, H - h * .86), X = x => cx + x * W, Y = y => y * H - cam;
   function stroke(a, b, style, width, dash) {   // the stretch of trail between two shares of its length
     if (b <= a) return; const p = point(a), q = point(b); g.beginPath(); g.moveTo(X(p[0]), Y(p[1])); for (let i = p[2]; i < q[2]; i++) if (len[i] > a * L) g.lineTo(X(T[i][0]), Y(T[i][1])); g.lineTo(X(q[0]), Y(q[1])); g.strokeStyle = style; g.lineWidth = width; g.setLineDash(dash || []); g.stroke(); g.setLineDash([]);
   }
@@ -64,18 +64,17 @@ export function mountClimb(canvas, { n, at, still = false, stops = 0, whole = fa
     const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#050817'); sky.addColorStop(.45, '#0e1638'); sky.addColorStop(1, '#1d2b62'); g.fillStyle = sky; g.fillRect(0, 0, w, h);
     const l = g.createRadialGradient(0, h * .6, 0, 0, h * .6, Math.max(w, h) * .6); l.addColorStop(0, 'rgb(44 66 158 / .55)'); l.addColorStop(1, 'rgb(44 66 158 / 0)'); g.fillStyle = l; g.fillRect(0, 0, w, h);
     g.fillStyle = '#dfe6ff'; for (const [x, y, r, p] of stars) { const yy = y * h - cam * .10; if (yy < -5 || yy > h) continue; g.globalAlpha = .25 + .4 * Math.sin(s * .9 + p) ** 2; g.beginPath(); g.arc(x * w, yy, r, 0, TAU); g.fill(); } g.globalAlpha = 1;
-    if (z < .98 || whole) moon(1 - clamp((z - zAll()) / (1 - zAll()))); g.drawImage(art, cx - W / 2, Y(0), W, H); bank(.40, s, .34); bank(.74, -s, .36); if (z < .98) { const a = clamp((1 - z) * 2), y0 = Y(.80), y1 = Y(1.02), q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, 'rgb(21 23 46 / 0)'); q.addColorStop(1, `rgb(21 23 46 / ${a})`); g.fillStyle = q; g.fillRect(0, y0, w, h - y0); } summit(s); foot(s);
+    g.drawImage(art, cx - W / 2, Y(0), W, H); bank(.40, s, .34); bank(.74, -s, .36); summit(s); foot(s);
     g.lineCap = g.lineJoin = 'round'; const far = g.createLinearGradient(0, h * .16, 0, h * .5); far.addColorStop(0, `rgb(226 216 204 / ${w > 800 ? .46 : .1})`); far.addColorStop(1, 'rgb(226 216 204 / .5)'); stroke(k, 1, far, 1.7, [6, 8]);   // quiet behind the words
-    const m = stops || n; for (let i = 1; i < m; i++) { const p = point(i / m), x = X(p[0]), y = Y(p[1]); if (y < -40 || y > h + 40) continue; const on = i / m <= k + 1e-4, q = .45 + .55 * z; lamp(on ? gold : amber, x, y, (on ? 24 : 19) * q, on ? .75 : .42); }
+    for (let i = 1; i < n; i++) { const p = point(i / n), x = X(p[0]), y = Y(p[1]); if (y < -40 || y > h + 40) continue; const on = i / n <= k + 1e-4; lamp(on ? gold : amber, x, y, on ? 24 : 19, on ? .75 : .42); }
     g.globalCompositeOperation = 'lighter'; stroke(0, k, 'rgb(226 180 96 / .10)', 13); stroke(0, k, 'rgb(226 180 96 / .22)', 6.5); g.globalCompositeOperation = 'source-over'; stroke(0, k, '#e6cb8c', 2.9); stroke(0, k, 'rgb(255 246 220 / .75)', 1);
     const p = point(k), x = X(p[0]), y = Y(p[1]), be = 1 + .04 * Math.sin(s * 2.2); lamp(gold, x, y, 92 * be, .8); g.strokeStyle = 'rgb(232 206 146 / .85)'; g.lineWidth = 1.7; g.beginPath(); g.arc(x, y, 22 * be, 0, TAU); g.stroke();
     if (ring > 0) { g.globalAlpha = ring; g.beginPath(); g.arc(x, y, 22 + (1 - ring) * 100, 0, TAU); g.stroke(); g.globalAlpha = 1; }
     g.fillStyle = '#fbf6ea'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * TAU / 8 - TAU / 4, r = i % 2 ? 5 : 15; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); g.fill(); g.fillRect(x - 5.2, y - 5.2, 10.4, 10.4);
     for (const q of sparks) { const a = Math.min(1, q.t * 6) * (1 - q.t / q.life); lamp(q.im, cx + q.x, q.y - cam, q.r * 1.9, a); }
   }
-  function moon(a) { const x = w > 800 ? w * .84 : w * .80, y = h * .19, r = Math.min(30, w * .075); lamp(star, x, y, r * 4.2, .5 * a); g.save(); g.globalAlpha = a; g.beginPath(); g.arc(x, y, r, .32 * TAU - 1.05, .32 * TAU + 2.62, false); g.arc(x + r * .42, y - r * .22, r * .84, .32 * TAU + 2.30, .32 * TAU - .74, true); g.closePath(); g.fillStyle = '#cfcaf0'; g.fill(); g.restore(); }
   function foot(s) {   // the camp where the trail starts, and dark hills in front
-    const y = Y(.962); if (y > h + 200) return; const p = T[0], x = X(p[0]), yy = Y(p[1]); lamp(amber, x - 34, yy + 6, 74, .75 + .06 * Math.sin(s * 6)); lamp(gold, x - 34, yy + 6, 14, .9); g.fillStyle = '#17142a'; if (z > .7) for (const [dx, z] of [[-74, 1], [40, 1.25], [70, .8]]) { g.beginPath(); g.moveTo(x + dx - 17 * z, yy + 13); g.lineTo(x + dx, yy + 13 - 22 * z); g.lineTo(x + dx + 17 * z, yy + 13); g.closePath(); g.fill(); }
+    const y = Y(.962); if (y > h + 200) return; const p = T[0], x = X(p[0]), yy = Y(p[1]); lamp(amber, x - 34, yy + 6, 74, .75 + .06 * Math.sin(s * 6)); lamp(gold, x - 34, yy + 6, 14, .9); g.fillStyle = '#17142a'; for (const [dx, z] of [[-74, 1], [40, 1.25], [70, .8]]) { g.beginPath(); g.moveTo(x + dx - 17 * z, yy + 13); g.lineTo(x + dx, yy + 13 - 22 * z); g.lineTo(x + dx + 17 * z, yy + 13); g.closePath(); g.fill(); }
     const l = g.createLinearGradient(0, y, 0, y + 150); l.addColorStop(0, '#15172e'); l.addColorStop(1, '#0c0e20'); g.fillStyle = l; g.beginPath(); g.moveTo(0, h + 4); hill.forEach((v, i) => g.lineTo(i / 40 * w, y + 62 - v * 46)); g.lineTo(w, h + 4); g.closePath(); g.fill(); for (const [q, z] of firs) { const v = hill[Math.round(q * 40)], a = y + 66 - v * 46; g.beginPath(); g.moveTo(q * w - z * .26, a); g.lineTo(q * w, a - z); g.lineTo(q * w + z * .26, a); g.closePath(); g.fill(); }
   }
   function summit(s) {   // a small round tower on the top; its light grows when you get there
@@ -85,7 +84,7 @@ export function mountClimb(canvas, { n, at, still = false, stops = 0, whole = fa
   function frame(now) {
     if (dead) return; const dt = Math.min(.05, Math.max(0, now - last) / 1000); last = now;
     if (from) { const t = clamp((now - from.t) / from.ms); k = mix(from.a, from.b, ease(t)); if (t > .04 && t < .96 && Math.random() < dt * 34) { const p = point(k); sparks.push({ im: gold, x: p[0] * W, y: p[1] * H, vx: (Math.random() - .5) * 26, vy: 8 + Math.random() * 24, t: 0, life: .7 + Math.random() * .8, r: 3 + Math.random() * 4 }); } onStep?.(k); if (t >= 1) { k = from.b; const done = from.done; from = null; ring = 1; burst(k > .999 ? 80 : 38, k > .999); done?.(); } }
-    if (zoom) { const t = clamp((now - zoom.t) / zoom.ms), e = ease(t), p0 = camAll(); scale(mix(zoom.a, 1, e)); const u = clamp(point(k)[1] * H - h * focus, -h * .36, H - h * .86); cam = mix(p0, u, e); if (t >= 1) { const d = zoom.done; zoom = null; scale(1); d?.(); } } else if (sweep) { const t = clamp((now - sweep.t) / sweep.ms); cam = mix(sweep.a, camFor(k), ease(t)); if (t >= 1) { const d = sweep.done; sweep = null; d?.(); } } else cam += (camFor(k) - cam) * Math.min(1, dt * 7);
+    if (sweep) { const t = clamp((now - sweep.t) / sweep.ms); cam = mix(sweep.a, camFor(k), ease(t)); if (t >= 1) { const d = sweep.done; sweep = null; d?.(); } } else cam += (camFor(k) - cam) * Math.min(1, dt * 7);
     ring = Math.max(0, ring - dt * .8); for (let i = sparks.length; i--;) { const q = sparks[i]; q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= .97; q.vy = q.vy * .97 + 5 * dt; if (q.t > q.life) sparks.splice(i, 1); }
     draw(still ? 0 : now); raf = requestAnimationFrame(frame);
   }
@@ -94,8 +93,6 @@ export function mountClimb(canvas, { n, at, still = false, stops = 0, whole = fa
     // look: start at the summit and come down to where the person stands
     look(ms = 2600) { return new Promise(ok => { if (still) return ok(); cam = -h * .36; sweep = { t: performance.now() + 350, ms, a: cam, done: ok }; }); },
     to(m, step) { return new Promise(ok => { const b = clamp(m / n); if (still || Math.abs(b - k) < 1e-6) { k = b; step?.(k); return ok(); } sweep = null; onStep = step; from = { a: k, b, t: performance.now() + 500, ms: clamp(Math.abs(b - k) * 9000, 2200, 4600), done: ok }; }); },
-    // near: from the whole mountain down to the person on the trail
-    near(ms = 2400) { return new Promise(ok => { whole = false; if (still) { scale(1); cam = camFor(k); return ok(); } sweep = null; zoom = { t: performance.now(), ms, a: z, done: ok }; }); },
     goal(m, a = 0) { n = m; k = a / m; },
     destroy() { dead = true; cancelAnimationFrame(raf); removeEventListener('resize', fit); },
   };
