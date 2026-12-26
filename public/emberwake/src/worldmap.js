@@ -7,15 +7,16 @@ export const REGIONS = [
     { land: 'deeps', name: 'The Undercroft', x: 124, y: 288, r: 21, kind: 'stone', places: ['Under the town'] },
     { land: 'hills', name: 'The Beacon Hills', x: 88, y: 250, r: 33, kind: 'hill', places: ['The Broken Watch', 'The Keeper\'s Rise', 'The High Beacon'] },
     { land: 'fog', name: 'The Hill in the Clouds', x: 128, y: 214, r: 17, kind: 'hill', places: ['The Sleeper', 'Above the Clouds'] }] },
-  { id: 2, name: 'The North', chapter: 'Chapter 2', way: { land: 'wood', name: 'The Stranding' }, zones: [
-    { land: 'wood', name: 'The Bone Wood', x: 166, y: 162, r: 32, kind: 'wood', places: ['The Stranding', 'The Lookout', 'The Quiet Glade', 'The High Stone', 'The Bone Beacon'] },
+  { id: 2, name: 'Over the Clouds', chapter: 'Chapter 2', way: { land: 'wood', name: 'The Stranding' }, zones: [
+    { land: 'wood', name: 'The Bone Wood', x: 166, y: 162, r: 32, kind: 'wood', places: ['The Stranding', 'The Lookout', 'The Quiet Glade', 'The High Stone', 'The Bone Beacon'] }] },
+  { id: 3, name: 'The Glowing Wood', chapter: 'Chapter 3', way: { land: 'grove', name: 'The Glowing Wood' }, zones: [{ land: 'grove', name: 'The Glowing Wood', x: 100, y: 172, r: 25, kind: 'glow', places: ['The round floor', 'The old bones'] }] },
+  { id: 4, name: 'The North', chapter: 'Chapter 4', way: { land: 'high', name: 'The Highlands' }, zones: [
     { land: 'high', name: 'The Highlands', x: 112, y: 132, r: 32, kind: 'green', places: ['Griffin country'] },
     { land: 'cliff', name: 'The Hanging Bridges', x: 176, y: 102, r: 22, kind: 'rock', places: ['Orc landings'] },
     { land: 'lake', name: 'The Frozen Lake', x: 122, y: 78, r: 29, kind: 'ice', places: ['Four islets', 'The drowned town'] },
     { land: 'peaks', name: 'The Frozen Peaks', x: 158, y: 44, r: 29, kind: 'snow', places: ['The White Ridge', 'The Icefall', 'The Crown of Ice'] }] },
-  { id: 3, name: 'The Storm Plain', chapter: 'Chapter 3', way: { land: 'waste', name: 'The Storm Plain' }, zones: [{ land: 'waste', name: 'The Storm Plain', x: 238, y: 130, r: 28, kind: 'waste', places: ['The open plain'] }] },
-  { id: 4, name: 'The Glowing Wood', chapter: 'Chapter 4', way: { land: 'grove', name: 'The Glowing Wood' }, zones: [{ land: 'grove', name: 'The Glowing Wood', x: 230, y: 226, r: 32, kind: 'glow', places: ['The round floor', 'The old bones'] }] },
-  { id: 5, name: 'The Burning Sands', chapter: 'Chapter 5', way: { land: 'ash', name: 'The Burning Sands' }, zones: [{ land: 'ash', name: 'The Burning Sands', x: 236, y: 312, r: 26, kind: 'ash', places: ['The river of fire', 'The broken gate'] }] },
+  { id: 5, name: 'The Far East', chapter: 'Chapter 5', way: { land: 'waste', name: 'The Storm Plain' }, zones: [{ land: 'waste', name: 'The Storm Plain', x: 238, y: 130, r: 28, kind: 'waste', places: ['The open plain'] },
+    { land: 'ash', name: 'The Burning Sands', x: 230, y: 214, r: 30, kind: 'ash', places: ['The river of fire', 'The broken gate'] }] },
 ];
 const HIDDEN = [{ x: 40, y: 190, r: 34, kind: 'waste' }, { x: 26, y: 100, r: 30, kind: 'waste' }]; // still under cloud
 export const W = 270, H = 390;

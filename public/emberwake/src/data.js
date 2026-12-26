@@ -69,7 +69,7 @@ export const DCHESTS = [{ items: { mushroom: 3, root: 2 }, embers: 90, text: 'So
 export const HCHESTS = [{ items: { berry: 3, herb: 3 }, embers: 100, text: 'A watchman\'s bag' }, { heart: 20, embers: 120, text: 'You feel sturdier' }, { flask: 1, embers: 160, text: 'One more flask' }];
 // chapter 2
 export const MATS = [['plank', -9, -11], ['plank', 13, -15], ['rope', -12, -28], ['lantern', 14, -38], ['plank', -16, -50], ['sail', 18, -51]], MAT = { plank: 'Plank', rope: 'Rope', sail: 'Sail', lantern: 'Lantern' }; // what the boat needs, all over the islet
-export const CH2 = { sea: 1, wood: 1, high: 1, lake: 1, peaks: 1, waste: 1, grove: 1, ash: 1 }, NAMES2 = { sea: 'The Sea of Cloud', wood: 'The Bone Wood', high: 'The Highlands', lake: 'The Frozen Lake', peaks: 'The Frozen Peaks', waste: 'The Storm Plain', grove: 'The Glowing Wood', ash: 'The Burning Sands' }, CHAPTER = { waste: 3, grove: 4, ash: 5 };
+export const CH2 = { sea: 1, wood: 1, high: 1, lake: 1, peaks: 1, waste: 1, grove: 1, ash: 1 }, NAMES2 = { sea: 'The Sea of Cloud', wood: 'The Bone Wood', high: 'The Highlands', lake: 'The Frozen Lake', peaks: 'The Frozen Peaks', waste: 'The Storm Plain', grove: 'The Glowing Wood', ash: 'The Burning Sands' }, CHAPTER = { grove: 3, high: 4, waste: 5 };
 export const CHESTS2 = {
   wood: [{ items: { berry: 3, mushroom: 2 }, embers: 120, text: 'Somebody waited here for a boat' }, { heart: 20, embers: 140, text: 'You feel sturdier' }, { flask: 1, embers: 160, text: 'One more flask' }],
   peaks: [{ items: { root: 3, trout: 1 }, embers: 200, text: 'A climber\'s supper' }, { heart: 20, embers: 220, text: 'You feel sturdier' }, { flask: 1, embers: 260, text: 'One more flask' }],
