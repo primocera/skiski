@@ -128,4 +128,7 @@ export { stonebig, stone1 as stone } from './gloomgolem.js';
 export { wolfbig, wolf } from './gloomwolf.js';
 export { ghostbig, ghost } from './gloomghost.js';
 export { cairn, cairnB, dog } from './tallow.js';
-export { lockefolk } from './lockefolk.js';
+export { lockefolk, runner as tock } from './lockefolk.js';
+export { vat } from './vat.js';
+export { masked, maskman } from './masked.js';
+export { robe, gate, gargoyle } from './sky.js';

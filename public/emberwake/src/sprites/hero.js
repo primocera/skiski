@@ -71,11 +71,12 @@ export function drawLantern(R, top, M, k = 1, dirY = [0, -1, 0]) {
 }
 export function weapon(R, kind, h, d, M, side) {
   const f = along(h, V.add(h, d), side), e = y => at(f, 0, y, 0);
+  R.mark?.(e(kind === 'sword' ? 3 : 10), e(kind === 'sword' ? 20 : 22));
   if (kind === 'sword') { R.chain([e(-3), e(1)], [.8], M.boot, 0, .3); R.ell(f, [0, -3.4, 0], [1, 1, 1], M.brass, 1); R.box(f, [0, 1.6, 0], [2.7, .7, .9], M.brass, 0); R.box(f, [0, 10, 0], [1.25, 8, .5], M.steel, 0, .72); R.flat([at(f, -.95, 18, .3), at(f, 0, 20.8, 0), at(f, .95, 18, .3)], M.steel, 1); R.chain([e(3.2), e(15.5)], [.55, .4], M.ember, 0, 1.1); }
   else { R.chain([e(-11), e(13)], [.75], M.wood, 0, .2); R.ell(f, [0, 12.4, 0], [1.3, 1.1, 1.3], M.brass, 1); R.box(f, [0, 15, 0], [1.9, 2, .6], M.steel, 0, .8); R.flat([at(f, -1.7, 16.6, .2), at(f, 0, 22, 0), at(f, 1.7, 16.6, .2)], M.steel, 1); R.chain([e(13.8), e(19)], [.6, .4], M.ember, 0, 1.1); for (const s of [-1, 1]) R.chain([e(12), at(f, s * 2, 10, 0), at(f, s * 1.6, 7.6, 0)], [.7, .5], M.scarf, 0); }
 }
 export function bowDraw(R, g, aim, pull, M, up, hr) { // g grip, aim direction
-  const tips = [1, -1].map(s => V.add(V.add(g, V.mul(up, s * 9)), V.mul(aim, -3.6 - pull * 1.8))); for (const s of [0, 1]) { const u = s ? -1 : 1; R.chain([g, V.add(V.add(g, V.mul(up, u * 5)), V.mul(aim, .2)), tips[s]], [1.05, .85, .5], M.wood, 0, .6); R.ball(tips[s], .8, M.brass, 1, .8); }
+  const tips = [1, -1].map(s => V.add(V.add(g, V.mul(up, s * 9)), V.mul(aim, -3.6 - pull * 1.8))); R.mark?.(tips[1], tips[0]); for (const s of [0, 1]) { const u = s ? -1 : 1; R.chain([g, V.add(V.add(g, V.mul(up, u * 5)), V.mul(aim, .2)), tips[s]], [1.05, .85, .5], M.wood, 0, .6); R.ball(tips[s], .8, M.brass, 1, .8); }
   const m = pull > .15 ? hr : V.mix(tips[0], tips[1], .5); R.chain([tips[0], m, tips[1]], [.3], M.white, 0); R.ball(g, 1.3, M.boot, 0, .8); if (pull > .05) { const n = V.add(m, V.mul(aim, 14)); R.chain([m, n], [.45], M.wood, 1, .7); R.ball(n, .9, M.ember, 0, 1); }
 }
 export function makeDraw(kind) {

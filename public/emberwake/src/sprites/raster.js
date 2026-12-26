@@ -30,9 +30,10 @@ export class Raster {
   constructor(w, h) { this.w = w; this.h = h; const n = w * h; this.z = new Float32Array(n); this.m = new Uint8Array(n); this.t = new Uint8Array(n); this.p = new Uint8Array(n); this.nx = new Int8Array(n); this.ny = new Int8Array(n); this.om = new Uint8Array(n); this.soft = []; }
   // cx, cy: where the model origin lands (pixel, y down)
   begin(yaw, pitch, scale, cx, cy) {
-    this.z.fill(-1e9); this.m.fill(0); this.s = scale; this.cx = cx; this.cy = cy; this.part = 1; this.c = Math.cos(yaw); this.sn = Math.sin(yaw); this.cp = Math.cos(pitch); this.sp = Math.sin(pitch);
+    this.z.fill(-1e9); this.m.fill(0); this.s = scale; this.cx = cx; this.cy = cy; this.part = 1; this.edge = null; this.c = Math.cos(yaw); this.sn = Math.sin(yaw); this.cp = Math.cos(pitch); this.sp = Math.sin(pitch);
     this.x0 = this.w; this.x1 = 0; this.y0 = this.h; this.y1 = 0;
   }
+  mark(a, b) { const A = this.pt(a), B = this.pt(b); this.edge = [A[0] - this.cx, this.cy - A[1], B[0] - this.cx, this.cy - B[1], (A[2] + B[2]) / 2]; } // where the blade lies in this picture
   dir(v) { const x = v[0] * this.c + v[2] * this.sn, z = -v[0] * this.sn + v[2] * this.c; return [x, v[1] * this.cp - z * this.sp, z * this.cp + v[1] * this.sp]; } // y up, z to viewer
   pt(v) { const d = this.dir(v), s = this.s; return [this.cx + d[0] * s, this.cy - d[1] * s, d[2] * s]; }
   put(i, x, y, z, mat, tone, nx, ny) {
@@ -149,7 +150,7 @@ export function* bakeGen(def, only) {
       R.begin(yaw + (pose.spin || 0), def.view ?? .46, def.scale || 1, cx, cy); def.draw(R, pose, cloths[i] || {}, id, timeOf(an, i), a, d); R.finish(glow, def.line);
       const w = R.x1 - R.x0 + 1, h = R.y1 - R.y0 + 1, data = new Uint8Array(w * h * 2);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = (R.y1 - y) * cw + R.x0 + x, o = (y * w + x) * 2; if (R.m[s]) { data[o] = R.m[s] * 6 + R.t[s]; data[o + 1] = Math.round(R.nx[s] / 127 * 7 + 7) * 16 + Math.round(R.ny[s] / 127 * 7 + 7); } } // rows bottom up
-      const c = { a, d, i, w, h, ox: cx - R.x0, oy: R.y1 + 1 - cy, data }; cells.push(c); (out[a].rects[d] ||= [])[i] = c;
+      const c = { a, d, i, w, h, ox: cx - R.x0, oy: R.y1 + 1 - cy, data }; if (R.edge) c.edge = R.edge; cells.push(c); (out[a].rects[d] ||= [])[i] = c;
     }
     if (an.dirs) { const own = out[a].rects; out[a].rects = dirs.map((_, d) => own[an.dirs[d]]); } // an.dirs: [1, 1, 1, 3, 3] draws only SE and NE and shares them
   }

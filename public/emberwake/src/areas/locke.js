@@ -24,7 +24,7 @@ export const spots = { arrive: ARRIVE, spawn: ARRIVE, chests: [], beacons: [], c
   stalls: [turned(-13.3, -9.6, .12), turned(12.6, -8.7, -.12), turned(-13.6, .4, 1.1), turned(13.6, .4, -1.1)], // free ground for a stall each, r 2.4
   folk: [turned(3.4, -11.6, -.2), turned(-3.2, -3.4, -.35), turned(-1.6, -37.4, .3)],
   board: turned(-5.8, -12.4, .10) };
-spots.people = [['vane', spots.stalls[0]], ['harl', spots.stalls[1]], ['pim', spots.stalls[2]], ['wick', spots.stalls[3]], ['tock', spots.folk[1]]].map(([who, s]) => ({ who, ...s })); // who lives here and where; folk 0 and 2 are still empty (game/town.js)
+spots.people = [['vane', spots.stalls[0]], ['harl', spots.stalls[1]], ['pim', spots.stalls[2]], ['wick', spots.stalls[3]], ['nemo', spots.folk[0]]].map(([who, s]) => ({ who, ...s })); // who stands here and where; folk 1 and 2 are empty, Tock runs about (game/town.js, game/tock.js)
 function at(x, z) { const b = built(x, z), w = canalD(x, z); let y = (fbm(x * .07 + 40, z * .07 + 40) - .5) * .7 + max(0, -z - 26) * .045; y = lerp(0, y, smooth(.5, 5, w)); y = lerp(y, -CANAL, smooth(-.06, -.36, w)); if (z > 17.2 && abs(x) > 5) y -= smooth(17.2, 22, z) * 2; const g = min(abs(z + 8 + sin(x * .13) * 1.4) - .6, abs(x - 1 + sin(z * .17) * 1.6) - .6); return { y, path: smooth(.6, -.5, g), pave: smooth(2.2, .4, b), water: min(w, 2.9) }; }
 function* build(ctx) {
   const { map, kit, rnd: r, fires } = ctx, y = map.ground, q = mulberry(91), K = (x, z) => kit(z, x); ctx.sky = dome(ctx); yield;

@@ -14,12 +14,13 @@ export function scytheDraw(R, h, d, M, side, k = 1, turn = 0) {
   const f = along(h, V.add(h, V.norm(d)), side), e = (y, u = 0, w = 0) => at(f, (-S(turn) * u + C(turn) * w) * k, y * k, (C(turn) * u + S(turn) * w) * k), n = V.norm(V.add(V.mul(f.X, C(turn)), V.mul(f.Z, S(turn))));
   R.chain([e(-9, -.8), e(-2, .3), e(6, -.3), e(14)], [.7 * k, .8 * k, .8 * k, .9 * k], M.wandwood, 1, .2); R.chain([e(4.6, -.2), e(6, -.2)], [1.05 * k], M.band, 1, .4); R.chain([e(13, -1.4), e(14.4), e(15, 1.6)], [1 * k, 1.4 * k, 1.1 * k], M.band, 0, .4);
   const N = 9, out = [], inn = []; for (let i = 0; i <= N; i++) { const u = i / N, y = 15.6 + 2.6 * S(u * 2.5) - u * u * 9.4, x = 1 + u * 14.5, w = 4 * (1 - u) ** .72 + .1; out.push(e(y + w * .35, x)); inn.push(e(y - w * .75, x - w * .28)); }
-  R.part++; for (let i = 0; i < N; i++) { R.tri(out[i], inn[i], inn[i + 1], n, n, n, M.crescent, 0, .3); R.tri(out[i], inn[i + 1], out[i + 1], n, n, n, M.crescent, 0, .3); }
+  R.mark?.(out[1], out[N]); R.part++; for (let i = 0; i < N; i++) { R.tri(out[i], inn[i], inn[i + 1], n, n, n, M.crescent, 0, .3); R.tri(out[i], inn[i + 1], out[i + 1], n, n, n, M.crescent, 0, .3); }
   R.chain(out, [.75 * k, .7 * k, .6 * k, .3 * k], M.crescent, -1, 0); R.chain(inn.slice(1), [.42 * k], M.moon, 1, 1); R.flat([e(13, -1), e(16.4, -1), e(14.6, -4.4)], M.crescent, 0, .2); // the thin light runs along the edge
 }
 export function maulDraw(R, h, d, M, side, k = 1) {
   const f = along(h, V.add(h, V.norm(d)), side), e = (x, y, z = 0) => at(f, x * k, y * k, z * k), box = (c, q, m, o, t) => R.box(f, c.map(v => v * k), q.map(v => v * k), m, o, t);
   R.chain([e(0, -8), e(.3, 0), e(0, 10)], [.85 * k, .95 * k, 1.1 * k], M.wandwood, 1, .2); R.ball(e(0, -8.6), 1.3 * k, M.band, 0, .2);
+  R.mark?.(e(0, 9), e(0, 19));
   // a block of an old stump: bark, two iron rings, and a face that glows out of the wood
   box([0, 14, 0], [3.9, 3.6, 6.4], M.bark, 0, .92); for (const z of [-4.4, 4.4]) box([0, 14, z], [4.3, 4, .8], M.band, 0, .94); for (const s of [-1, 1]) { R.ell(f, [0, 14 * k, s * 6.6 * k], [3.3 * k, 3.1 * k, .6 * k], M.ring, 1, (x, y) => Math.abs(Math.hypot(x, y) - .55) < .13 ? [0, -2] : 0); R.chain([e(s * 1.5, 17.4, s * 2), e(s * 2.6, 20, s * 3.4), e(s * 2, 21.4, s * 5)], [1.2 * k, .8 * k, .3 * k], M.bark, 1, .1); }
   for (const s of [-1, 1]) { const n = 4.15; R.flat([e(s * n, 15.8, -2.7), e(s * n, 14.9, -.5), e(s * n, 14.2, -2.4)], M.gem, 1, .8); R.flat([e(s * n, 15.8, 2.7), e(s * n, 14.9, .5), e(s * n, 14.2, 2.4)], M.gem, 1, .8); R.chain([e(s * n, 12.6, -2.6), e(s * n, 11.7, -1), e(s * n, 12.5, 0), e(s * n, 11.7, 1), e(s * n, 12.6, 2.6)], [.45 * k], M.gem, 1, .8); }

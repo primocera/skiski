@@ -25,7 +25,7 @@ const anims = {
 export const dagger = { ...HERO2.sword, mats: { ...HERO2.sword.mats, ...BLOOD, aura: { e: .5, c: ['#5c060c', '#5c060c', '#80090f', '#ac1218', '#dc2424', '#ff5a48'] } }, anims,
   draw(R, p, cl, M, t, name, dir) {
     HERO2.sword.draw(R, p, cl, M, t, 'dodge', dir); // her body without a weapon
-    const { chest } = rig(p), a = ik(at(chest, -5, 9.8, 0), at(chest, ...p.hr), 5.6, 5.4, dirOf(chest, -.8, -.6, -.7)); bloodBlade(R, a.end, V.norm(dirOf(chest, ...p.w)), M, chest.X);
+    const { chest } = rig(p), a = ik(at(chest, -5, 9.8, 0), at(chest, ...p.hr), 5.6, 5.4, dirOf(chest, -.8, -.6, -.7)); bloodBlade(R, a.end, V.norm(dirOf(chest, ...p.w)), M, chest.X); { const q = V.norm(dirOf(chest, ...p.w)); R.mark(V.add(a.end, V.mul(q, 2)), V.add(a.end, V.mul(q, 12))); }
     const w = R.w, add = [], ph = Math.floor(t * 8); for (let y = R.y0; y <= R.y1; y++) for (let x = R.x0; x <= R.x1; x++) { const m = R.m[y * w + x]; if (m !== M.blade && m !== M.edge) continue; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const X = x + i, Y = y + j, k = Y * w + X, q = Math.hypot(i, j); if (X < 2 || Y < 2 || X > w - 3 || Y > R.h - 3 || R.m[k]) continue; if (q <= 1.01 || (q < 2.3 && (X * 7 + Y * 13 + ph * 5) % 9 === 0)) add.push([k, X, Y, q <= 1.01 ? 3 : 4]); } }
     R.part++; for (const [k, X, Y, o] of add) if (!R.m[k] || o === 3) R.put(k, X, Y, -1e6, M.aura, o, 0, 0); // a thin red line round it
   } };

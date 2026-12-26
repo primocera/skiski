@@ -1,15 +1,15 @@
 // Regular enemies: notice, circle, take turns, show the blow, strike, rest.
 import * as THREE from 'three';
 import { FOES } from '../data.js';
-import { FOES2, makeStatus, makeIce, makeQuake } from './foes2.js';
+import { FOES2, makeStatus, makeIce, makeQuake, makeAcid } from './foes2.js';
 import { makeFeats } from './feats.js';
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 export function createFoes(G) {
   const { world, sprites, fx, tells, audio } = G, list = [], shots = [];
-  const V = new THREE.Vector3(); let ice = null; Object.defineProperty(G, 'ice', { get: () => ice ||= makeIce(G) }); let quake = null; const ground = () => quake ||= makeQuake(G); // made when the first one who needs it is there
+  const V = new THREE.Vector3(); let ice = null; Object.defineProperty(G, 'ice', { get: () => ice ||= makeIce(G) }); let quake = null; let acid = null; const ground = () => quake ||= makeQuake(G); // made when the first one who needs it is there
   function spawn(kind, x, z, camp, art) {
     const d = FOES[kind] || FOES2[kind], cast = kind.endsWith('*'); if (cast) kind = kind.slice(0, -1); const f = { kind, d, cast: cast || kind === 'mage' || !!d.magic, a: art || sprites.make(kind), p: new THREE.Vector3(x, 0, z), home: { x, z }, hp: d.hp, max: d.hp, poise: d.poise, st: 'idle', t: rnd(2), dx: 0, dz: 1, kx: 0, kz: 0, cool: rnd(1, 2), side: Math.random() < .5 ? -1 : 1, camp, r: d.r, h: d.h, seen: 0, ab: d.feat ? rnd(1.5, 4) : 0, air: 0, rage: 0, rest: 0 };
-    world.collide(f.p, d.r); f.home.x = f.p.x; f.home.z = f.p.z; f.p.y = world.heightAt(f.p.x, f.p.z); f.a.group.position.copy(f.p); anim(f, 'idle', true); f.status = makeStatus(G, f); f.frozen = () => frozen(f); if (d.shape === 'ice') G.ice.run; if (d.lava || d.move) ground(); if (d.glow) f.a.glow = d.glow; list.push(f); return f;
+    world.collide(f.p, d.r); f.home.x = f.p.x; f.home.z = f.p.z; f.p.y = world.heightAt(f.p.x, f.p.z); f.a.group.position.copy(f.p); anim(f, 'idle', true); f.status = makeStatus(G, f); f.frozen = () => frozen(f); if (d.shape === 'ice') G.ice.run; if (d.lava || d.move) ground(); if (d.spit || d.vial) acid ||= makeAcid(G, shots); if (d.glow) f.a.glow = d.glow; list.push(f); return f;
   }
   function anim(f, n, loop = false, speed = 1) { if (f.an === n && loop) return; f.an = n; f.a.setAnim(n, { loop, speed }); }
   const go = (f, st) => { f.st = st; f.t = 0; };
@@ -66,12 +66,12 @@ export function createFoes(G) {
         if (d.feat && f.ab <= 0 && ready && feats.start(f, dist)) break;
         if (d.shot) { // keep a good distance
           const want = dist < 5 ? -1 : dist > d.reach ? 1 : 0; vx = nx * want - nz * f.side * .45; vz = nz * want + nx * f.side * .45; if (ready && dist < d.reach + 2 && dist > 2.5) { f.m = d.move && Math.random() < d.move.chance ? { ...d.move, x: h.p.x, z: h.p.z } : null; begin(f); break; }
-        } else { const near = ready ? d.reach * .92 : 3.6; if (dist > near + .3) { vx = nx; vz = nz; } else if (!ready) { const b = dist < 2.6 ? -.7 : 0; vx = -nz * f.side * .5 + nx * b; vz = nx * f.side * .5 + nz * b; } if (ready && dist <= d.reach + .35) { const n = d.near; f.m = n && dist < n.dist && Math.random() < n.chance ? n : null; begin(f); break; } }
+        } else { const s = d.spit; if (s && ready && dist > s.from && dist < s.to && G.T > (f.spat || 0)) { f.spat = G.T + s.cool; f.m = { ...s, x: h.p.x, z: h.p.z }; begin(f); break; } const near = ready ? d.reach * .92 : 3.6; if (dist > near + .3) { vx = nx; vz = nz; } else if (!ready) { const b = dist < 2.6 ? -.7 : 0; vx = -nz * f.side * .5 + nx * b; vz = nx * f.side * .5 + nz * b; } if (ready && dist <= d.reach + .35) { const n = d.near; f.m = n && dist < n.dist && Math.random() < n.chance ? n : null; begin(f); break; } }
         for (const o of list) if (o !== f && o.st !== 'die') { const ex = f.p.x - o.p.x, ez = f.p.z - o.p.z, ed = Math.hypot(ex, ez) || .01, m = f.r + o.r + .5; if (ed < m) { vx += ex / ed * (m - ed) * 2; vz += ez / ed * (m - ed) * 2; } }
         const sp = d.speed * (dist > 6 ? 1.15 : 1) * (hot ? hot.speed : 1); vx *= sp; vz *= sp; const mv = Math.hypot(vx, vz); if (mv > sp * 1.2) { vx *= sp * 1.2 / mv; vz *= sp * 1.2 / mv; } anim(f, mv > .3 ? 'run' : 'idle', true, Math.min(1.2, mv / 3)); break; }
       case 'tell': {
         if (f.t < f.tt * .6) { f.dx = nx; f.dz = nz; } const ah = m.ahead || 0; if (f.tell && m.shape !== 'storm') f.tell.place(f.p.x + f.dx * ah, f.p.z + f.dz * ah, f.dx, f.dz);
-        if (f.t >= f.tt) { go(f, 'act'); anim(f, f.m ? 'atk2' : 'atk'); f.hitDone = false; f.tell = null; if (m.shape === 'storm') storm(f, m); else if (d.shot) shoot(f); else if (m.shape === 'dash') { f.run = { x: f.p.x, z: f.p.z, y: f.p.y, s: 0 }; fx.dust(f.p); audio.sfx('bossswing', { pitch: 1.3, vol: .7, pan: G.pan(f.p) }); } else if (m.shape === 'ice') { f.hitDone = true; audio.sfx('slam', { pitch: 1.15, pan: G.pan(f.p) }); G.shake(.35); G.ice.run({ x: f.p.x, z: f.p.z, dx: f.dx, dz: f.dz, len: m.range, width: m.width, dmg: m.dmg, src: f }); } else { audio.sfx(m.shape === 'circle' ? 'slam' : 'swipe', { pan: G.pan(f.p) }); V.copy(f.p); V.y += .7; m.shape === 'circle' ? (fx.dust(ah ? V.set(f.p.x + f.dx * ah, f.p.y, f.p.z + f.dz * ah) : f.p), G.shake(ah ? .55 : .35), d.lava && erupt(f, d.lava)) : fx.slash(V, { x: f.dx, z: f.dz }, 'claw'); } } break; }
+        if (f.t >= f.tt) { go(f, 'act'); anim(f, f.m ? 'atk2' : 'atk'); f.hitDone = false; f.tell = null; if (m.pool) { f.hitDone = true; acid.spit(f, m); } else if (m.shape === 'storm') storm(f, m); else if (d.shot) shoot(f); else if (m.shape === 'dash') { f.run = { x: f.p.x, z: f.p.z, y: f.p.y, s: 0 }; fx.dust(f.p); audio.sfx('bossswing', { pitch: 1.3, vol: .7, pan: G.pan(f.p) }); } else if (m.shape === 'ice') { f.hitDone = true; audio.sfx('slam', { pitch: 1.15, pan: G.pan(f.p) }); G.shake(.35); G.ice.run({ x: f.p.x, z: f.p.z, dx: f.dx, dz: f.dz, len: m.range, width: m.width, dmg: m.dmg, src: f }); } else { audio.sfx(m.shape === 'circle' ? 'slam' : 'swipe', { pan: G.pan(f.p) }); V.copy(f.p); V.y += .7; m.shape === 'circle' ? (fx.dust(ah ? V.set(f.p.x + f.dx * ah, f.p.y, f.p.z + f.dz * ah) : f.p), G.shake(ah ? .55 : .35), d.lava && erupt(f, d.lava)) : fx.slash(V, { x: f.dx, z: f.dz }, 'claw'); } } break; }
       case 'feat': feats.step(f, dt); break;
       case 'act':
         if (m.shape === 'dash') { // along the line, until its end or something in the way
@@ -91,10 +91,10 @@ export function createFoes(G) {
     f.a.group.position.copy(f.p); f.a.group.position.y += f.air; f.a.face(f.dx, f.dz);
   }
   function follow(f, x, z, dt) { const a = Math.atan2(f.dx, f.dz), q = Math.atan2(x, z) - a, w = Math.atan2(Math.sin(q), Math.cos(q)), m = f.d.turn * dt, b = a + Math.max(-m, Math.min(m, w)); f.dx = Math.sin(b); f.dz = Math.cos(b); }
-  function begin(f, time) { const d = f.d, m = f.m || d; f.rest = 0; go(f, 'tell'); f.tt = (time || m.tell) * (f.rage > 0 ? d.feat.quick : 1); anim(f, f.m ? 'tell2' : 'tell', false, 1 / Math.max(.4, f.tt)); audio.sfx('tell', { vol: .5, pan: G.pan(f.p) }); if (m.shape === 'storm') f.tell = tells.circle(m.x, m.z, m.range, f.tt); else if (!d.shot) f.tell = m.shape === 'ice' || m.shape === 'dash' ? tells.line(f.p.x, f.p.z, f.dx, f.dz, m.range, m.width, f.tt) : m.shape === 'circle' ? tells.circle(f.p.x + f.dx * (m.ahead || 0), f.p.z + f.dz * (m.ahead || 0), m.range, f.tt) : tells.cone(f.p.x, f.p.z, f.dx, f.dz, m.range, m.arc, f.tt); }
+  function begin(f, time) { const d = f.d, m = f.m || d; f.rest = 0; go(f, 'tell'); f.tt = (time || m.tell) * (f.rage > 0 ? d.feat.quick : 1); anim(f, f.m ? 'tell2' : 'tell', false, 1 / Math.max(.4, f.tt)); audio.sfx('tell', { vol: .5, pan: G.pan(f.p) }); if (m.shape === 'storm') f.tell = tells.circle(m.x, m.z, m.range, f.tt + (m.fly || 0), { red: !!m.pool }); else if (!d.shot) f.tell = m.shape === 'ice' || m.shape === 'dash' ? tells.line(f.p.x, f.p.z, f.dx, f.dz, m.range, m.width, f.tt) : m.shape === 'circle' ? tells.circle(f.p.x + f.dx * (m.ahead || 0), f.p.z + f.dz * (m.ahead || 0), m.range, f.tt) : tells.cone(f.p.x, f.p.z, f.dx, f.dz, m.range, m.arc, f.tt); }
 
   function update(dt) {
-    const h = G.H; let fight = 0; ice?.update(dt); quake?.update(dt); feats.update(dt);
+    const h = G.H; let fight = 0; ice?.update(dt); quake?.update(dt); acid?.update(dt); feats.update(dt);
     const B = G.boss; if (B?.on && !B.ownStatus) { const s = B.status ||= makeStatus(G, B, true); s.update(dt); B.k = B.now || B.extra?.length || B.waves?.length || B.st !== 'fight' ? 1 : s.k; } // the old bosses burn too
     for (let i = list.length; i--;) { const f = list[i], far = Math.abs(f.p.z - h.p.z) > 34 || Math.abs(f.p.x - h.p.x) > 34; f.a.group.visible = !far; if (far && f.st === 'idle') continue; if (f.status.on) f.status.update(dt); think(f, dt); if (f.gone) list.splice(i, 1); else if (f.st !== 'idle' && f.st !== 'die' && f.st !== 'back') fight++; }
     for (let i = shots.length; i--;) { const s = shots[i], p = s.pr.pos; s.t += dt; p.x += s.dir.x * s.sp * dt; p.z += s.dir.z * s.sp * dt; p.y += (s.y - p.y) * Math.min(1, dt * 3); let end = s.t > (s.life || 2.2) || p.y < world.heightAt(p.x, p.z) - .2;
@@ -106,6 +106,6 @@ export function createFoes(G) {
   }
   const wrap = f => (f.hurt ||= (a, b, c, o) => hurt(f, a, b, c, o), f);
   // foes of the land one leaves wait where they are; camps of a new land are filled the first time
-  function swap(bank) { ice?.clear(); quake?.clear(); feats.clear(); const old = list.splice(0); for (const f of old) { f.tell?.end(); f.tell = null; if (f.d.feat) feats.calm(f); if (f.st !== 'idle' && f.st !== 'die') { go(f, 'back'); f.seen = 0; } f.a.group.visible = false; } if (bank) list.push(...bank); else { world.camps.forEach(fillCamp); list.forEach(wrap); } return old; }
-  return { swap, feats, list, get quake() { return quake; }, shots, spawn, update, hurt, stagger, shot, wrap, clearShots() { quake?.clear(); for (const s of shots) s.pr.remove(); shots.length = 0; }, reset() { for (const f of list) { f.tell?.end(); f.a.remove(); } list.length = 0; world.camps.forEach(fillCamp); }, removeSummons() { for (let i = list.length; i--;) if (!list[i].camp) { list[i].tell?.end(); list[i].a.remove(); list.splice(i, 1); } } };
+  function swap(bank) { ice?.clear(); quake?.clear(); acid?.clear(); feats.clear(); const old = list.splice(0); for (const f of old) { f.tell?.end(); f.tell = null; if (f.d.feat) feats.calm(f); if (f.st !== 'idle' && f.st !== 'die') { go(f, 'back'); f.seen = 0; } f.a.group.visible = false; } if (bank) list.push(...bank); else { world.camps.forEach(fillCamp); list.forEach(wrap); } return old; }
+  return { swap, feats, list, get quake() { return quake; }, shots, spawn, update, hurt, stagger, shot, wrap, get acid() { return acid; }, clearShots() { quake?.clear(); acid?.clear(); for (const s of shots) s.pr.remove(); shots.length = 0; }, reset() { for (const f of list) { f.tell?.end(); f.a.remove(); } list.length = 0; world.camps.forEach(fillCamp); }, removeSummons() { for (let i = list.length; i--;) if (!list[i].camp) { list[i].tell?.end(); list[i].a.remove(); list.splice(i, 1); } } };
 }
