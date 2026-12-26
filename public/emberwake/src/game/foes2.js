@@ -25,6 +25,15 @@ FOES2.shaman = { name: 'Horned shaman', hp: 190, speed: 2.7, dmg: 24, see: 12, r
 // the burning sands. Both fists come down ahead of it, and where the shown red places are the ground breaks open right after. `vents`: [ahead, aside], `late`: seconds after the fists
 FOES2.firegolem = { name: 'Fire golem', hp: 330, speed: 1.7, dmg: 28, see: 11, reach: 4.2, r: 1.25, h: 4.9, poise: 120, tell: 1.4, act: .25, rec: 1.8, shape: 'circle', range: 2.4, ahead: 2.7, heavy: true, glow: .3, turn: 2.4, lava: { vents: [[5.6, 0], [5, -3], [5, 3]], range: 1.45, late: .8, dmg: 20 }, drop: ['root', 'herb', 'mushroom'], embers: 24 };
 
+// the glowing wood: between the bone wood and the highlands. `glow`: how much light they give off themselves
+{ const drop = ['root', 'herb', 'mushroom'], glow = .55;
+  FOES2.stonebig = { name: 'Stone golem', hp: 270, speed: 1.8, dmg: 25, see: 10, reach: 4, r: 1.25, h: 5, poise: 110, tell: 1.3, act: .2, rec: 1.7, shape: 'circle', range: 2.5, ahead: 2.7, heavy: true, turn: 2.6, glow, drop, embers: 21 };
+  FOES2.stone = { name: 'Small stone golem', hp: 130, speed: 2.4, dmg: 19, see: 9, reach: 2.6, r: .8, h: 3, poise: 65, tell: 1, act: .2, rec: 1.4, shape: 'circle', range: 2, ahead: 1.5, heavy: true, glow, drop, embers: 13 };
+  FOES2.wolfbig = { name: 'Wolf leader', hp: 220, speed: 3.4, dmg: 23, see: 11, reach: 3.2, r: 1, h: 5, poise: 85, tell: .95, act: .2, rec: 1.4, shape: 'cone', range: 3.8, arc: 120, heavy: true, turn: 3.4, glow, drop, embers: 19 };
+  FOES2.wolf = { name: 'Red wolf', hp: 85, speed: 4.2, dmg: 16, see: 10, reach: 4.6, r: .65, h: 2.6, poise: 30, tell: .8, act: .35, rec: 1.3, shape: 'dash', range: 6, width: 1.5, glow, drop, embers: 10 };
+  FOES2.ghostbig = { name: 'Hooded ghost', hp: 180, speed: 2.5, dmg: 21, see: 12, reach: 7.5, r: .8, h: 5, poise: 60, tell: 1.1, act: .3, rec: 1.6, shot: true, magic: true, light: '#30e880', bolt: 9.5, ball: 'lantern', fan: 3, glow, drop, embers: 18 };
+  FOES2.ghost = { name: 'Small ghost', hp: 80, speed: 3.2, dmg: 16, see: 10, reach: 2.4, r: .5, h: 3.4, poise: 30, tell: .85, act: .18, rec: 1.3, shape: 'cone', range: 2.9, arc: 100, glow, drop, embers: 10 }; }
+
 // ---- what arrows leave behind. t.status.add('burn' | 'slow' | 'frost' | 'thorn', { dmg, time }); arrows.js reads burn, slow, freeze and thorn (seconds left) and frost (hits so far, 0 to 2)
 const STEP = { burn: .5, thorn: .6 };
 export function makeStatus(G, t, boss = false) {

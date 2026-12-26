@@ -124,3 +124,6 @@ export const orc = {
 export { mage } from './mage.js';
 export { firegolem } from './firegolem.js';
 export { shaman } from './shaman.js';
+export { stonebig, stone1 as stone } from './gloomgolem.js';
+export { wolfbig, wolf } from './gloomwolf.js';
+export { ghostbig, ghost } from './gloomghost.js';

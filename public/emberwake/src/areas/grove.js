@@ -18,7 +18,7 @@ const BLOCKS = [ // wood one walks round: a line and how thick it is
 const FIRES = [[-29, 23], [31.5, 33], [29.5, -14], [-30, -37]].map(([x, o]) => ({ x, z: MID + o }));
 const SHOP = { x: 0, z: RING.z - RING.r - .8, y: .14, turn: 0 }, TRADE = { x: 0, z: SHOP.z + 3.0 }, SELLER = { x: 0, z: SHOP.z + 5 * STUMP.u }; // at the north edge of the first floor, open towards its middle: she stands on the old signs while she talks to him
 // the places. want: who lives there one day
-export const camps = [{ x: 3.2, o: 27.5, r: 5, want: 'wolves' }, { x: 4, o: 0, r: 4.6, want: 'golems' }, { x: -4.6, o: -31, r: 4.6, want: 'ghosts' }, { x: 13, o: -23, r: 4.4, want: 'lizard' }].map(({ x, o, r, want }) => ({ x, z: MID + o, r, kinds: [], want }));
+export const camps = [{ x: 3.2, o: 27.5, r: 5, want: 'wolves', kinds: ['wolfbig', 'wolf', 'wolf'] }, { x: 4, o: 0, r: 4.6, want: 'golems', kinds: ['stonebig', 'stone'] }, { x: -4.6, o: -31, r: 4.6, want: 'ghosts', kinds: ['ghostbig', 'ghost', 'ghost'] }, { x: 13, o: -23, r: 4.4, want: 'lizard' }].map(({ x, o, r, want, kinds = [] }) => ({ x, z: MID + o, r, kinds, want }));
 const line = (P, x, o) => { let d = 99; for (let i = 0; i < P.length - 1; i++) d = min(d, segD(x, o, P[i], P[i + 1])[0]); return d; }, across = (P, o) => { for (let i = 0; i < P.length - 1; i++) if (o <= P[i][1] && o >= P[i + 1][1]) return lerp(P[i][0], P[i + 1][0], (P[i][1] - o) / (P[i][1] - P[i + 1][1])); return 0; };
 const laneD = (x, z) => min(line(WEST, x, z - MID), line(EAST, x, z - MID)), base = (x, z, c) => (hypot(x / 29, (z - c) / 18.5) - 1) * 18.5;
 const ringD = (x, z) => min(hypot(x - RING.x, z - RING.z), hypot(x - RING2.x, z - RING2.z)) - RING.r, lairD = (x, z) => hypot(x - LAIR.x, z - LAIR.z) - LAIR.r;

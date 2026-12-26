@@ -21,7 +21,8 @@ const ALT = { tell2: 'tell', tell3: 'tell', atk2: 'atk', atk3: 'atk', atk1: 'atk
 
 // `aura(colour, strength)` on an actor is a glow that stays until it is set to 0.
 // chapter 2: each creature has its own small atlas, drawn when `north('rimehorn')` asks for it and gone again with `south()`, or when `north('orc')` asks for others. Height, then layer and row of each part (sizes: test/ch2/build-size.mjs, build-new-size.mjs). `by`: comes and goes with that one
-const NORTH = { rimehorn: { h: 704, at: [[0, 0]] }, skaldra: { h: 2016, at: [[0, 0], [1, 0], [1, 1056]], by: 'rimehorn' }, griffin: { h: 1024, at: [[0, 0]], file: 'wilds' }, orc: { h: 720, at: [[0, 0]], file: 'wilds' }, ogre: { h: 1472, at: [[0, 0]], file: 'wilds' }, mage: { h: 360, at: [[0, 0]], file: 'wilds' }, firegolem: { h: 1872, at: [[0, 0]], file: 'wilds' }, shaman: { h: 848, at: [[0, 0]], file: 'wilds' } }; for (const k in NORTH) ROW[k] = Object.keys(ROW).length;
+const NORTH = { rimehorn: { h: 704, at: [[0, 0]] }, skaldra: { h: 2016, at: [[0, 0], [1, 0], [1, 1056]], by: 'rimehorn' }, griffin: { h: 1024, at: [[0, 0]], file: 'wilds' }, orc: { h: 720, at: [[0, 0]], file: 'wilds' }, ogre: { h: 1472, at: [[0, 0]], file: 'wilds' }, mage: { h: 360, at: [[0, 0]], file: 'wilds' }, firegolem: { h: 1872, at: [[0, 0]], file: 'wilds' }, shaman: { h: 848, at: [[0, 0]], file: 'wilds' }, stonebig: { h: 1240, at: [[0, 0]], file: 'wilds' }, stone: { h: 512, at: [[0, 0]], file: 'wilds' }, wolfbig: { h: 1136, at: [[0, 0]], file: 'wilds' }, wolf: { h: 392, at: [[0, 0]], file: 'wilds' }, ghostbig: { h: 1144, at: [[0, 0]], file: 'wilds' }, ghost: { h: 456, at: [[0, 0]], file: 'wilds' } }, PACK = { stonebig: ['stonebig', 'stone', 'wolfbig', 'wolf', 'ghostbig', 'ghost'] }; // PACK: whoever asks for the first gets them all (the Glowing Wood)
+ for (const k in NORTH) ROW[k] = Object.keys(ROW).length;
 
 const COMMON = `attribute vec4 aPos, aRect, aOff, aFx, aTint; varying vec3 vTexel; varying float vW; flat varying vec4 vRect; flat varying vec4 vFx; flat varying vec4 vTint; flat varying float vLayer, vMir;
 void card(out vec2 l) { float b = -aOff.y, t = aRect.w - aOff.y, m = clamp(0., b, t); l.x = (position.x * aRect.z - aOff.x) * aOff.z; l.y = position.y < .5 ? b : position.y < 1.5 ? m : t; vRect = aRect; vFx = aFx; vTint = aTint; vLayer = aOff.w; vMir = aOff.z; vTexel = vec3(position.x * aRect.z, l.y + aOff.y, 1.); vW = 1.; }`;
@@ -58,7 +59,7 @@ export function createSprites(scene, world, { mobile = false, renderer = null } 
   function drop(k) { const v = vaults[k]; if (!v) return; v.worker?.terminate(); for (const s of v.strips) s.src.dispose(); v.tex.dispose(); delete vaults[k]; }
   function south(...keep) { for (const k in vaults) { if (keep.includes(k)) continue; drop(k); fill(k, blank(), true); decks[k].tex.value = null; decks[k].mesh.visible = false; } }
   // the kinds of the land one is in: north('griffin'), north('orc', 'ogre'). All others give their memory back. Skaldra comes on top of the Rimehorns of her land
-  function north(...ks) { if (!ks.length || !ks.every(k => NORTH[k]?.by)) south(...ks, ...Object.keys(NORTH).filter(k => ks.includes(NORTH[k].by))); const all = Promise.all(ks.map(load)); all.catch(() => {}); return all; }
+  function north(...ks) { ks = ks.flatMap(k => PACK[k] || k); if (!ks.length || !ks.every(k => NORTH[k]?.by)) south(...ks, ...Object.keys(NORTH).filter(k => ks.includes(NORTH[k].by))); const all = Promise.all(ks.map(load)); all.catch(() => {}); return all; }
   const pushNorth = r => { for (const k in vaults) { const v = vaults[k], s = v.strips.shift(); if (!s) continue; r.copyTextureToTexture(s.src, v.tex, null, new THREE.Vector3(0, s.y, s.layer)); s.src.dispose(); s.then?.(); return; } };
 
   // ---- one mesh for everybody
