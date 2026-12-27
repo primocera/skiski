@@ -10,7 +10,7 @@ export const GUARDS = {
 export function createGuardian(G, id) {
   const D = GUARDS[id], { world, sprites, fx, tells, audio, scene } = G, col = new THREE.Color(...D.tint);
   const b = { id, wild: true, title: D.title, p: new THREE.Vector3(D.x, 0, D.z), a: null, on: false, hp: 0, max: D.hp, r: D.r, h: D.h, dx: D.face[0], dz: D.face[1], poise: 100, phase: 1, st: 'rest', kind: 'boss', now: null, stun: false, inv: false, hurt };
-  const OWN = id === 'rootback' ? { bossswing: 'rbswing', slam: 'rbslam', pillar: 'rbroots' } : {}, snd = (n, o) => audio.sfx(OWN[n] || n, o); // Rootback has his own sounds
+  const OWN = id === 'rootback' ? { bossswing: 'rbswing', slam: 'rbslam', pillar: 'rbroots', charge: 'rbcharge' } : {}, snd = (n, o) => audio.sfx(OWN[n] || n, o); // Rootback has his own sounds
   let run = null, dtNow = 0, extra = [], wave = [], last = '', away = 0, woken = 0; const done = () => (G.S.guards ||= {})[id] > 0;
   const ringGeo = new THREE.RingGeometry(.93, 1, 72).rotateX(-Math.PI / 2);
   const anim = (n, loop = false, time = 0) => { b.a.setAnim(n, { loop, speed: time ? b.a.len(n) / time : 1 }); b.an = n; }, keep = n => { if (b.an !== n) anim(n, true); };
@@ -66,7 +66,7 @@ export function createGuardian(G, id) {
       },
       *charge() {
         turn(1); const time = T(.9), L = 13, l = tells.line(b.p.x, b.p.z, b.dx, b.dz, L, 3, time, { red: true }); anim('charge_w', false, time * .9); audio.sfx('bosstell', { pitch: .9 }); b.now = { type: 'line', x: b.p.x, z: b.p.z, dx: b.dx, dz: b.dz, w: 1.5, len: L };
-        let t = 0; while (t < time) { yield; t += dtNow; if (t < time * .6) { turn(.18); l.place(b.p.x, b.p.z, b.dx, b.dz); b.now.dx = b.dx; b.now.dz = b.dz; } } anim('charge', true); audio.sfx('charge');
+        let t = 0; while (t < time) { yield; t += dtNow; if (t < time * .6) { turn(.18); l.place(b.p.x, b.p.z, b.dx, b.dz); b.now.dx = b.dx; b.now.dz = b.dz; } } anim('charge', true); snd('charge');
         let gone = 0, hit = false, crash = false; while (gone < L - 1.2) { const s = 16 * dtNow, ox = b.p.x, oz = b.p.z; move(b.dx, b.dz, 16); hold(); const m = Math.hypot(b.p.x - ox, b.p.z - oz); gone += s; const h = to(); if (!hit && h.d < b.r + .7) hit = G.strike(26, b, null, true) !== 'evade'; if (s > .05 && m < s * .3) { crash = true; break; } yield; }
         b.now = null; fx.dust(b.p); if (crash) { G.shake(.8); snd('slam'); shiver(.9); b.poise -= 36; if (!G.once.crash) { G.once.crash = 1; G.ui.toast('It ran into the trees. That hurt it.'); } if (b.poise <= 0) { run = stunned(); yield; return; } } anim('idle', true); yield* wait(crash ? 1.4 : .7);
       },
