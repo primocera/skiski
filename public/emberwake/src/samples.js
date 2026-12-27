@@ -5,10 +5,10 @@ export const PLAY = {
   // her weapons in the air
   sword1: S('sword', 1.05), sword2: S('sword', .96), sword3: S('sword', .82, 1.25), scythe1: S('scythe', 1.04), scythe2: S('scythe', .96), scythe3: S('scythe', .82, 1.2), maul1: S('maul'), maul2: S('maul-hit', .95), spear: S('spear'), harpoon1: S('spear', .85), dagger1: S('dagger'), bow: S('bow-shot'), harpoonshot: S('harpoon'), boltW: S('wand', 1.1, .8), boltB: S('wand', .85), boltE: S('wand-fire'),
   // she herself
-  dodge: S('dash'), evade: S('cape-blink', 1.1, .8), guard: S('guard'), perfect: S('parry'), leap: S('leap'), land: S('land'), hop: S('ride-hoof', 1, .8),
+  dodge: S('cape-ember', 1, .5), evade: S('cape-blink', 1.1, .8), guard: S('guard'), perfect: S('parry'), leap: S('leap'), land: S('land'), hop: S('ride-hoof', 1, .8),
   // foes
   hit: S('hit-flesh'), crit: S('hit-flesh', .8, 1.3), clang: S('hit-metal'), foedie: S('foe-die'), slam: S('boss-slam'), ring: S('ram-ring'),
-  tell: S(['foe-tell1', 'foe-tell2']), tockback: S('cape-blink'), capevoid: S('cape-blink', .85), capeember: S('cape-ember'), capeghost: S('cape-ghost'), capecrow: S('cape-crow'), capefog: S('cape-fog'), rideon: S('ride-on'), swipe: S('foe-swing'), stagger: S('stagger'), wisp: S('wisp'), cinder: S('cinder'), bosstell: S('boss-tell'), bossswing: S('boss-swing'), roar: S('boss-roar'), bossdown: S('boss-down'), charge: S('charge'), pillar: S('pillar'),
+  tell: S(['foe-tell1', 'foe-tell2']), tockback: S('tock-rewind', 1, .45), capevoid: S('tock-rewind', 1, .45), capeember: S('cape-ember', 1, .5), capeghost: S('cape-ember', 1, .5), capecrow: S('cape-crow'), capefog: S('cape-ember', 1, .5), rideon: S('ride-on'), swipe: S('foe-swing'), stagger: S('stagger'), wisp: S('wisp'), cinder: S('cinder'), bosstell: S('boss-tell'), bossswing: S('boss-swing'), roar: S('boss-roar'), bossdown: S('boss-down'), charge: S('charge'), pillar: S('pillar'),
   // things
   ember: S('ember-pick', 1, .8), pickup: S('item-pick'), chest: S('chest'), beacon: S('beacon'), rest: S('rest-fire'), gate: S('gate'), cast: S('cast'), splash: S('splash'), treasure: S('treasure'), notice: S('notice'), nibble: S('nibble'), deny: S('deny'), eat: S('eat'), cook: S('cook'), quake: S('quake'), circle: S('circle'), fogreel: S('fog-reel'), fogrise: S('fog-rise'), bite: S('bite'), catch: S('catch'), ui: S('ui-tap'), door: S('door'), frosthit: S('frost-hit', 1, .8),
   throw: S('throw'), pumpkin: S('pumpkin'), smash: S('hit-glass'), wasps: S('wasps'), straw: S('straw'), drink: S('drink'), blink: S('cape-blink'),
