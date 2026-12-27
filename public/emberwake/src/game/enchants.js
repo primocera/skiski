@@ -8,7 +8,8 @@ export const ARMS = {
   wandE: { name: 'Candle wand', steps: [bolt('atk1', .30, .36, 18, 14, 'boltE'), bolt('atk2', .30, .36, 18, 14, 'boltE')] },
   scythe: { name: 'Moon scythe', steps: [st('atk1', 'scythe1', .11, .08, .23, 15, 2.8, 200, .6, .045, 1.8, 11), st('atk2', 'scythe2', .11, .08, .23, 15, 2.8, 200, .6, .045, 1.8, 11), st('atk3', 'scythe3', .18, .10, .34, 26, 3, 230, 1.1, .08, 4, 24)] },
   maul: { name: 'Stump maul', steps: [st('atk1', 'maul1', .26, .09, .35, 28, 2.5, 140, .7, .08, 4, 34), st('atk3', 'maul2', .32, .10, .40, 41, 2.9, 110, 1.2, .12, 6, 56)] } };
-const SOUND = { scythe1: 'sword1', scythe2: 'sword2', scythe3: 'sword3', maul1: 'bossswing', maul2: 'slam' }; for (const a of Object.values(ARMS)) for (const s of a.steps) if (s.fx) s.snd = SOUND[s.fx];
+ARMS.harpoon = { name: 'Ice harpoon', steps: [st('atk1', 'harpoon1', .10, .07, .22, 17, 3.7, 30, .8, .05, 2, 15), st('atk2', 'harpoon1', .10, .07, .22, 17, 3.7, 30, .8, .05, 2, 15), { anim: 'atk3', shot: true, magic: 'rope', wind: .22, act: .05, rec: .47, dmg: 28, reach: 7.5, arc: 0, push: 0, stop: .06, knock: .01, poise: 40 }] }; // found in the wreck on the Frozen Lake (harpoon.js), damage a second 44
+const SOUND = { harpoon1: 'spear',  scythe1: 'sword1', scythe2: 'sword2', scythe3: 'sword3', maul1: 'bossswing', maul2: 'slam' }; for (const a of Object.values(ARMS)) for (const s of a.steps) if (s.fx) s.snd = SOUND[s.fx];
 Object.assign(WEAPONS, ARMS);
 // `every`: the blow that wakes it. on(f, x) does the thing
 export const ENCHANTS = {
@@ -18,7 +19,7 @@ export const ENCHANTS = {
   blood: { name: 'Blood', hex: '#ff2a20', every: 4, mat: ['#5c0410', '#9c0a16', '#e0201c', '#ff5440', '#ff9a80', '#ffe4d8'] },
   venom: { name: 'Venom', hex: '#7cff40', every: 5, mat: ['#176a14', '#2ea024', '#5ce03a', '#94fa60', '#ccffa0', '#f6ffe4'] },
   void: { name: 'Void', hex: '#9a50ff', every: 5, mat: ['#0c0418', '#200a48', '#4a1aa0', '#8a44f4', '#c49aff', '#ffffff'] } };
-const GLOW = { sword: ['ember'], spear: ['ember'], bow: ['ember'], swordV: ['ember', 'aura'], bowV: ['ember', 'aura'], dagger: ['edge', 'ruby', 'aura'], wandW: ['gem'], wandE: ['gem'], scythe: ['moon'], maul: ['gem'] };
+const GLOW = { sword: ['ember'], spear: ['ember'], bow: ['ember'], swordV: ['ember', 'aura'], bowV: ['ember', 'aura'], dagger: ['edge', 'ruby', 'aura'], wandW: ['gem'], wandE: ['gem'], scythe: ['moon'], maul: ['gem'], harpoon: ['hcore', 'hice'] };
 // lightning from one to the next ones who stand near
 export function jump(G, from, dmg, n, range, hex) { const near = G.targets().filter(f => f !== from && !(f.air > .5) && Math.hypot(f.p.x - from.p.x, f.p.z - from.p.z) < range + f.r).sort((a, b) => a.p.distanceTo(from.p) - b.p.distanceTo(from.p)).slice(0, n); let a = from; for (const f of near) { G.fx.zap({ x: a.p.x, y: a.p.y + a.h * .55, z: a.p.z }, { x: f.p.x, y: f.p.y + f.h * .55, z: f.p.z }, hex); const x = f.p.x - a.p.x, z = f.p.z - a.p.z, l = Math.hypot(x, z) || 1; f.hurt(dmg, x / l, z / l, { knock: .6, poise: 8 }); a = f; } if (near.length) G.audio.sfx('clang', { pitch: 1.9, vol: .5, pan: G.pan?.(from.p) }); return near.length; }
 export function createEnchants(G) {

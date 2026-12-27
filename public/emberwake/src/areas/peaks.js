@@ -7,6 +7,7 @@ import { noise, fbm, lerp, clamp, smooth, mulberry, road, segD } from './engine.
 import { L } from '../world/tex.js';
 import { sky, bolts, sheets, dragon, ice } from './peaks-ice.js';
 import { mountains, lair } from './peaks-mount.js';
+import * as WIDE from './peaks-wide.js'; // the land to both sides
 const PI = Math.PI, far = r => { r.bb = [r.bb[0] - 60, r.bb[1] + 60, r.bb[2] - 14, r.bb[3] + 14]; return r; };
 export const ARENA = { x: 0, z: -92, r: 14.4, y: 36.5 }, BRIDGE = { x: .6, z0: -6.9, z1: -21.1 }, GATE = { x: .3, z: -74.8 };
 const ROADS = [
@@ -18,27 +19,28 @@ const ROADS = [
   [1.35, [[-8, -64.4, 18.6], [-6, -65, 19], [-1, -65.8, 21.8], [5, -66.4, 24.8], [11, -67.4, 27.8], [14, -69.6, 29.1], [12.6, -72.4, 30.2], [7, -72.8, 32.4], [2.2, -72, 34.2], [.4, -73.2, 34.8], [.2, -77, 36], [0, -80, 36.5]]],
   [1.05, [[-.8, -27.6, 2.55], [3.6, -29.2, 2.5], [8.6, -29.4, 2.5], [13, -30, 2.5], [16.4, -33.6, 2.5]]], // behind the ice: hardly to be seen
   [.9, [[-1, 8.6, .05], [-3.6, 7.6, .1], [-6.2, 6.4, .15]]],
-].map(([w, p]) => far(road(w, p)));
-const FLATS = [[3.0, .4, 3.7, .45], [-6.2, 6.4, 2.5, .15], [-8, -36.4, 7.6, 4.2], [9.8, -54.8, 6.4, 11.4], [-10, -62.6, 4.3, 18.6], [16.8, -34.6, 2.9, 2.5], [ARENA.x, ARENA.z, ARENA.r, ARENA.y]];
+].map(([w, p]) => far(road(w, p))).concat(WIDE.WAYS);
+const FLATS = [[3.0, .4, 3.7, .45], [-6.2, 6.4, 2.5, .15], [-8, -36.4, 7.6, 4.2], [9.8, -54.8, 6.4, 11.4], [-10, -62.6, 4.3, 18.6], [16.8, -34.6, 2.9, 2.5], [ARENA.x, ARENA.z, ARENA.r, ARENA.y], ...WIDE.FLATS];
 // how far from the edge of the nearest way or floor, its height, how far from a way; then how much this nearest one counts here, and the height of the next one
-const near1 = (x, z) => { let d = 1e9, y = 0, W = 0, path = 1e9, w1 = 0, h1 = 0, w2 = 0, h2 = 0; const put = (e, h, s) => { const w = 1 / (Math.max(0, e + s) + .25) ** 4; y += h * w; W += w; if (w > w1) { if (Math.abs(h - h1) > 2) { w2 = w1; h2 = h1; } w1 = w; h1 = h; } else if (w > w2 && Math.abs(h - h1) > 2) { w2 = w; h2 = h; } };
-  for (const r of ROADS) { if (z < r.bb[2] || z > r.bb[3]) continue; const n = r.p.length - 1; let a = 1e9, h = 0, ia = 0; const q = r.p.slice(0, n).map((p, i) => segD(x, z, p, r.p[i + 1])); q.forEach(([e, t], i) => { if (e < a) { a = e; ia = i; h = lerp(r.p[i][2], r.p[i + 1][2], t); } }); put(a - r.w, h, r.w * .5); let b = 1e9, hb = 0; q.forEach(([e, t], i) => { const v = lerp(r.p[i][2], r.p[i + 1][2], t); if (Math.abs(v - h) > 3.2 && e < b) { b = e; hb = v; } }); if (b < 12) put(b - r.w, hb, r.w * .5); /* a way that turns back above itself */ path = Math.min(path, a - r.w); }
+const SE = new Float64Array(99), SH = new Float64Array(99), near1 = (x, z) => { let d = 1e9, y = 0, W = 0, path = 1e9, w1 = 0, h1 = 0, w2 = 0, h2 = 0; const put = (e, h, s) => { const w = 1 / (Math.max(0, e + s) + .25) ** 4; y += h * w; W += w; if (w > w1) { if (Math.abs(h - h1) > 2) { w2 = w1; h2 = h1; } w1 = w; h1 = h; } else if (w > w2 && Math.abs(h - h1) > 2) { w2 = w; h2 = h; } };
+  for (const r of ROADS) { if (z < r.bb[2] || z > r.bb[3] || x < r.bb[0] || x > r.bb[1]) continue; const P = r.p, n = P.length - 1; let a = 1e18, h = 0; for (let i = 0; i < n; i++) { const A = P[i], B = P[i + 1], X = B[0] - A[0], Z = B[1] - A[1], u = x - A[0], v = z - A[1], t = clamp((u * X + v * Z) / (X * X + Z * Z || 1)), e = (u - X * t) * (u - X * t) + (v - Z * t) * (v - Z * t), g = A[2] + (B[2] - A[2]) * t; SE[i] = e; SH[i] = g; if (e < a) { a = e; h = g; } } a = Math.sqrt(a); put(a - r.w, h, r.w * .5); let b = 1e18, hb = 0; for (let i = 0; i < n; i++) if (SE[i] < b && Math.abs(SH[i] - h) > 3.2) { b = SE[i]; hb = SH[i]; } b = Math.sqrt(b); if (b < 12) put(b - r.w, hb, r.w * .5); /* a way that turns back above itself */ path = Math.min(path, a - r.w); }
   d = path; for (const [X, Z, R, h] of FLATS) { const q = Math.hypot(x - X, z - Z) - R; if (q < 14) put(q, h, 1.1); d = Math.min(d, q); } y /= W || 1; for (const [X, Z, R, h] of FLATS) { const q = Math.hypot(x - X, z - Z) - R; if (q < .4) y = lerp(y, h, smooth(.4, -1.6, q)); } return [d, y, path, w1 / (w1 + w2 || 1), h2]; };
 // asked for the same places again and again while the land is made: every quarter metre is worked out once
-const BOX = [-32, -120, 64, 144]; let memo = new Map(); const near = (x, z) => { const i = (x + 40) * 4, j = (z + 130) * 4; if (i % 1 || j % 1) return near1(x, z); const k = j * 400 + i; let v = memo.get(k); if (!v) memo.set(k, v = near1(x, z)); return v; };
+const BOX = [-68, -120, 168, 144], MW = (BOX[2] + 4) * 4, MH = (BOX[3] + 4) * 4; let memo = null; const near = (x, z) => { const i = (x - BOX[0] + 2) * 4, j = (z - BOX[1] + 2) * 4; if (!memo || i % 1 || j % 1 || i < 0 || j < 0 || i >= MW || j >= MH) return near1(x, z); const k = (j * MW + i) * 5; if (memo[k + 2] === 0 && memo[k + 3] === 0) { const v = near1(x, z); memo.set(v, k); return v; } return [memo[k], memo[k + 1], memo[k + 2], memo[k + 3], memo[k + 4]]; };
 const rough = (x, z) => (noise(x * .55 + 9, z * .55) - .5) * 1.3 + (noise(x * 1.7, z * 1.7 + 5) - .5) * .35;
 const onPlanks = (x, z) => { for (const [X, Z, a, Y, g] of PLANKS) { const u = (x - X) * Math.sin(a) + (z - Z) * Math.cos(a), v = (x - X) * Math.cos(a) - (z - Z) * Math.sin(a); if (Math.abs(u) < 1.75 && Math.abs(v) < 1.6) return Y + g * u; } return null; };
 const onBridge = (x, z) => z < BRIDGE.z0 + .4 && z > BRIDGE.z1 - .4 && Math.abs(x - BRIDGE.x) < 1.35, deckY = z => { const t = clamp((z - BRIDGE.z0) / (BRIDGE.z1 - BRIDGE.z0)); return lerp(.76, 2.1, t) - Math.sin(t * PI) * .75; };
-export const roomD = (x, z) => { const gap = Math.min(z - BRIDGE.z1, BRIDGE.z0 - z); if (gap > 0) return Math.abs(x - BRIDGE.x) - 1.0; const [d] = near(x, z); return Math.max(d + rough(x, z) * smooth(-1.2, .4, d), gap + .05 > 0 ? Math.abs(x - BRIDGE.x) - 1.0 : -9) + .15; };
+export const roomD = (x, z) => { const gap = Math.min(z - BRIDGE.z1, BRIDGE.z0 - z); if (gap > 0 && Math.abs(x) < 24) return Math.abs(x - BRIDGE.x) - 1.0; const [d] = near(x, z); return Math.max(d + rough(x, z) * smooth(-1.2, .4, d), gap + .05 > 0 && Math.abs(x) < 24 ? Math.abs(x - BRIDGE.x) - 1.0 : -9) + .15; };
 const eastWall = z => Math.max(smooth(-22, -26, z) * smooth(-47, -41, z), smooth(-71, -76, z) * .9);
 function at(x, z) {
-  let [d, y, pd, own, next] = near(x, z); d += rough(x, z) * smooth(-1.2, .4, d); const inGap = z < -7.6 && z > -20.4, flat = Math.hypot(x - ARENA.x, z - ARENA.z) - ARENA.r;
+  let [d, y, pd, own, next] = near(x, z); d += rough(x, z) * smooth(-1.2, .4, d); const inGap = z < -7.6 && z > -20.4 && Math.abs(x) < 24, flat = Math.hypot(x - ARENA.x, z - ARENA.z) - ARENA.r;
   y += (fbm(x * .3, z * .3) - .5) * .5 * smooth(-.6, 1.2, pd) * smooth(-2, .6, flat);
   let e = inGap ? Math.max(d, Math.min(z + 20.4, -7.6 - z) + .3) : d;
   if (e > 0) { const h = .75, gz = (near(x, z + h)[0] - near(x, z - h)[0]) / (2 * h), gx = (near(x + h, z)[0] - near(x - h, z)[0]) / (2 * h), side = gx < .15 ? smooth(-21, -24.5, z) : lerp(smooth(-21, -24.5, z) * smooth(.75, .15, gx), 1, eastWall(z)); let up = smooth(.62, .02, gz) * lerp(side, smooth(.85, .3, Math.abs(gx)), smooth(-55, -61, z)); if (z > -20.8) up = 0; if (z < -77 && flat < pd) up = smooth(.45, .8, (ARENA.z - z) / (flat + ARENA.r)); const k = smooth(.55, .97, own);
-    const n = noise(x * .35 + 4, z * .35), T = 3.6 + 4.6 * n + 2.4 * noise(x * .12, z * .12 + 8) - (z < -90 ? 2 : 0), wall = y + (next > y + 2 ? Math.min(T, (next - y) * .55) : T) * k * (1 - Math.exp(-Math.max(0, e - .15) * (1.0 + n * 1.1))) + e * .22 * k, drop = y - k * Math.min(e * 3.4, 4.5) - k * Math.max(0, e - .9) * (1.6 + n * 1.2);
+    const n = noise(x * .35 + 4, z * .35), T = 3.6 + 4.6 * n + 2.4 * noise(x * .12, z * .12 + 8) - (z < -90 ? 2 : 0) + (x > 30 ? WIDE.lift(x, z) : 0), wall = y + (next > y + 2 ? Math.min(T, (next - y) * .55) : T) * k * (1 - Math.exp(-Math.max(0, e - .15) * (1.0 + n * 1.1))) + e * .22 * k, drop = y - k * Math.min(e * 3.4, 4.5) - k * Math.max(0, e - .9) * (1.6 + n * 1.2);
     y = lerp(drop, wall, up * (1 - smooth(3.4, 2.2, Math.abs(z - GATE.z)) * smooth(5.4, 4.4, Math.abs(x - GATE.x)))); { const o = (noise(x * .9, z * .9 + 7) - .5) * 1.6; y = Math.max(y, lerp(y, 33.6, smooth(5.8, 4.1, Math.abs(x - GATE.x) + o) * smooth(3.6, 2.0, Math.abs(z - GATE.z) + o * .6))); } }
   for (const [X, Z, a, Y] of PLANKS) { const u = (x - X) * Math.sin(a) + (z - Z) * Math.cos(a), v = (x - X) * Math.cos(a) - (z - Z) * Math.sin(a); if (Math.abs(u) < 1.6 && Math.abs(v) < 4) y = Math.min(y, lerp(y, Y - 5 - noise(x, z), smooth(1.55, .95, Math.abs(u)) * smooth(3.6, 1.9, Math.abs(v)))); }
+  if (Math.abs(x) > 30 && e > 17) y = lerp(y, -15, smooth(17, 24, e + (noise(x * .2, z * .2) - .5) * 6) * smooth(30, 37, Math.abs(x))); // far behind the walls the rock breaks off, nobody sees it
   y = Math.max(y, -15); return { y, path: e > .1 ? 0 : smooth(.4, -.5, pd + 1.0 + (fbm(x * .7 + 30, z * .7) - .5) * .9) * (flat < -1 ? 0 : 1), pave: smooth(.3, -1.6, flat + (noise(x * .8, z * .8) - .5) * 1.6), water: clamp(y / 14, -2.9, 2.9) };
 }
 // where the way has fallen out: [x, z, direction, height, how steep]
@@ -103,15 +105,16 @@ function* build(ctx) {
   for (const [x, z, s] of [[-4.4, 0, .95], [-9.2, 6.8, 1.0], [7.2, 2.0, 1.05], [2.6, 8.6, .8], [-14.8, -31, 1.2], [-16.8, -36, 1.3], [-13, -28, 1.05], [-1.2, -33.4, .85], [17.8, -51, 1.1], [-14.4, -60.4, 1.0], [-14, -66, 1.1]]) { trees.push({ k: 'pine', x, z, s, ry: x, tone: r(), lean: [.10, 0] }); map.solids.push({ x, z, r: .4 }); }
   yield;
   sky(ctx, MIST); mountains(ctx, MIST); sheets(ctx, MIST); ctx.lair = lair(ctx, MIST, ARENA.y); ctx.storm = bolts(ctx);
+  yield* WIDE.build(ctx, { roomD, near });
 }
-export const spots = { next: { x: ARENA.x, z: ARENA.z - ARENA.r + 1.6 }, arrive: { x: -1.6, z: 13.4 }, spawn: { x: -1.6, z: 13.4 }, campfire: { x: 2.2, z: 1.5 }, bossGate: { x: GATE.x, z: GATE.z }, bossCentre: { x: ARENA.x, z: ARENA.z }, chests: [{ x: -7, z: 5.4 }, { x: 14.4, z: -57 }, { x: 16.4, z: -35.8 }], beacons: [{ x: -10.6, z: -63.8 }], climbs: [], secret: { x: 16.8, z: -34.2 } };
-export const camps = [{ x: -8.6, z: -36.6, r: 3.4, kinds: ['rimehorn'] }, { x: 9.8, z: -55, r: 3.4, kinds: ['rimehorn', 'rimehorn'] }, { x: -7.4, z: -61.6, r: 2, kinds: ['rimehorn'] }];
+export const spots = { next: { x: ARENA.x, z: ARENA.z - ARENA.r + 1.6 }, arrive: { x: -1.6, z: 13.4 }, spawn: { x: -1.6, z: 13.4 }, campfire: { x: 2.2, z: 1.5 }, bossGate: { x: GATE.x, z: GATE.z }, bossCentre: { x: ARENA.x, z: ARENA.z }, chests: [{ x: -7, z: 5.4 }, { x: 14.4, z: -57 }, { x: 16.4, z: -35.8 }, ...WIDE.chests], beacons: [{ x: -10.6, z: -63.8 }], climbs: [], secret: { x: 16.8, z: -34.2 } };
+export const camps = [{ x: -8.6, z: -36.6, r: 3.4, kinds: ['rimehorn'] }, { x: 9.8, z: -55, r: 3.4, kinds: ['rimehorn', 'rimehorn'] }, { x: -7.4, z: -61.6, r: 2, kinds: ['rimehorn'] }, ...WIDE.camps];
 const COLD = 'normalize(vec3(.045, .42, -1.))';
 export const MIST = { head: `uniform float uFlash; vec3 skyAt(vec3 r) { float h = clamp(r.y, 0., 1.), d = max(dot(r, ${COLD}), 0.); vec3 c = mix(vec3(.120, .215, .400), vec3(.016, .034, .100), smoothstep(.0, .55, h)); c += vec3(.30, .58, .82) * (pow(d, 26.) * .26 + pow(d, 160.) * .34); return c * (1. + uFlash * .9) + vec3(.05, .07, .11) * uFlash; }
 vec3 airOver(vec3 c, vec3 p) { vec3 r = p - cameraPosition; float d = length(r); if (d < 60.) return c; vec3 q = r / d; float f = 1. - exp(-pow((d - 60.) / 430., 1.15) * 2.2); return mix(c, skyAt(normalize(vec3(q.x, max(q.y, .02), q.z))), min(f, .97)); }`, frag: 'gl_FragColor.rgb = airOver(gl_FragColor.rgb, vW);' };
 const NAMES = [[-20, 'ridge', 'The White Ridge'], [-76, 'icefall', 'The Icefall'], [-999, 'crown', 'The Crown of Ice']];
 export const peaks = { id: 'peaks', name: 'The Frozen Peaks', box: BOX, spots, camps, roomD, dry: 1, tall: 1, lean: 1, void: 999, seed: 9, night: 1, fire: 1.05, shadow: 23, east: 1, pitch: 47, grain: .8, mist: MIST,
-  areaAt: (x, z) => { const a = NAMES.find(n => z > n[0]); return { id: a[1], name: a[2] }; },
+  areaAt: (x, z) => { const w = WIDE.areaAt(x, z); if (w) return w; const a = NAMES.find(n => z > n[0]); return { id: a[1], name: a[2] }; },
   sun: ['#b9cdf5', 2.0, [-9, 10, 4]], sky: ['#587bb0', '#2b3750', 1.3], fog: ['#1a2840', 900, 1200, '#1a2840'], cover: ['#b4c8e4', .74, 0], wind: [.3, .2, .3, 0], leaves: ['#5f7d86', '#6d8a90', '#577480'], flowers: [], uniforms: { uFlash: { value: 0 }, uDeck: { value: -7.6 } },
   treeTop: 'if (vK > .5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.60, .71, .86), smoothstep(.45, .85, vS) * .75);', at, build,
   ground: /* glsl */`c = mix(vec3(.36, .45, .60), vec3(.60, .69, .82), smoothstep(.25, .75, nB.r * .6 + big * .4)) * mix(vec3(1.), lay(px, 0.), .45);
@@ -122,7 +125,7 @@ export const peaks = { id: 'peaks', name: 'The Frozen Peaks', box: BOX, spots, c
   air: [{ n: 1100, size: .055, solid: 1, vert: 'p += vec3(-t * (4.5 + s * 4.), -t * (1.8 + s * 1.4), t * 1.0) + vec3(sin(t * 2. + s * 40.) * .4, 0., 0.); k = .7 + s * 1.2; c = vec4(vec3(.72, .82, .97), .7);' }] };
 export const createPeaks = (...a) => finish(steps(...a));
 export function* steps(scene, opts) {
-  const w = yield* landSteps(scene, peaks, opts), { storm, U, lair: nest } = peaks.ctx; let shut = 0, goal = 0, next = 4, warm = false;
+  memo = new Float64Array(MW * MH * 5); const w = yield* landSteps(scene, peaks, opts), { storm, U, lair: nest } = peaks.ctx; let shut = 0, goal = 0, next = 4, warm = false;
   // ice that grows across the gate while she fights
   const gate = storm.gate(w.heightAt(GATE.x, GATE.z)); scene.add(gate);
   const api = {
@@ -134,9 +137,9 @@ export function* steps(scene, opts) {
     // lightning on the land at (x, z): bolt, light on the ground, the sky goes pale. far: only somewhere behind the summit
     strike(x, z) { storm.hit(x, api.heightAt(x, z), z); }, onThunder: null, far: 330, warm() { warm = true; gate.visible = true; storm.show(); nest.show(); }, safe: () => null,
     // 0..1: how far the camera of the game should come down here, so that the summit is seen (arrival and bridge, and once more at the gate)
-    vista: p => Math.max(smooth(-27, -17, p.z), lerp(.34, .86, smooth(-70.5, -74, p.z) * smooth(6, 2.5, Math.abs(p.x))) * smooth(-63.5, -67.5, p.z) * smooth(-84.5, -78.5, p.z)), view: { pitch: 41, fov: 24, up: 6.4, back: -8, far: 330 },
+    vista: p => Math.max(smooth(-27, -17, p.z) * smooth(24, 13, p.x), lerp(.34, .86, smooth(-70.5, -74, p.z) * smooth(6, 2.5, Math.abs(p.x))) * smooth(-63.5, -67.5, p.z) * smooth(-84.5, -78.5, p.z)), view: { pitch: 41, fov: 24, up: 6.4, back: -8, far: 330 },
     update(dt, p, cam, h) { w.update(dt, p, cam, h); if (warm) { warm = false; return; } dt = Math.min(dt, .1); if (shut !== goal) shut = goal > shut ? Math.min(1, shut + dt * 2.6) : Math.max(0, shut - dt * 1.6); gate.visible = shut > 0; gate.scale.y = Math.max(.001, shut * shut * (3 - 2 * shut)); if ((next -= dt) < 0) { next = 5 + Math.random() * 7; storm.far(); api.onThunder?.('far', .25 + Math.random() * .3); } storm.update(dt); nest.update(dt); const deck = lerp(-7.6, 26.5, smooth(9, 36, p.y)), gap = deck - U.uDeck.value; U.uDeck.value += gap * (Math.abs(gap) > 14 ? 1 : Math.min(1, dt * 1.5)); /* the cloud comes up after her */ },
   };
-  memo = new Map(); const own = Object.getOwnPropertyDescriptors(api);
+  memo = null; const own = Object.getOwnPropertyDescriptors(api);
   return new Proxy(api, { get: (o, k) => k in own ? o[k] : w[k], has: (o, k) => k in own || k in w, set: (o, k, v) => { if (k in own) o[k] = v; else w[k] = v; return true; } });
 }

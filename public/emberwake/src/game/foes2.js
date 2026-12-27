@@ -20,6 +20,9 @@ FOES2['orc*'] = cast(FOES2.orc, { name: 'Ice orc caster', reach: 7.5, dmg: 20, t
 FOES2['ogre*'] = cast(FOES2.ogre, { name: 'Frost ogre caster', reach: 8, dmg: 26, tell: 1.25, rec: 1.7, bolt: 9, fan: 3 });
 FOES2.mage = { name: 'Hooded mage', hp: 130, speed: 2.9, dmg: 22, see: 12, reach: 8, r: .5, h: 1.9, poise: 40, tell: .9, act: .3, rec: 1.3, shot: true, bolt: 10.5, drop: ['root', 'herb', 'mushroom'], embers: 18 };
 
+// Wreckback on the Frozen Lake: a wreck in the ice until she is near (`wake`; `hides`: nobody can aim at it before; `cracks`: how wide the ice breaks). `crab`: it comes sideways. `ridge`: where the claw ends the ice goes on in a line
+FOES2.wreck = { name: 'Wreckback', hp: 620, speed: 2.1, dmg: 32, see: 5, reach: 3.6, r: 1.3, h: 5, poise: 150, tell: 1.25, act: .24, rec: 1.7, shape: 'cone', range: 4, arc: 130, ridge: { len: 4, width: 1.8, dmg: 22 }, heavy: true, turn: 3, wake: 1.7, light: '#ffb84a', hides: true, cracks: 2.4, crab: true, skin: S => S.own?.harpoon ? 'wreckB' : 'wreck', drop: ['root', 'herb', 'mushroom'], embers: 40 };
+
 // the storm plain. `move`: his second blow, now and then: a strike of lightning out of the staff on the place where she stood. `bolt`: how fast the ball flies, `ball`: how it looks, `hand`: ahead, aside, up
 FOES2.shaman = { name: 'Horned shaman', hp: 190, speed: 2.7, dmg: 24, see: 12, reach: 8, r: .65, h: 3.9, poise: 60, tell: 1, act: .3, rec: 1.45, shot: true, magic: true, light: '#30e8a0', bolt: 10, ball: 'lantern', hand: [1.1, .7, 3], move: { chance: .4, shape: 'storm', range: 2.1, dmg: 26, tell: 1.25, act: .3, rec: 1.7 }, drop: ['root', 'herb', 'mushroom'], embers: 20 };
 // the burning sands. Both fists come down ahead of it, and where the shown red places are the ground breaks open right after. `vents`: [ahead, aside], `late`: seconds after the fists

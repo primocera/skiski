@@ -74,7 +74,8 @@ export const CH2 = { sea: 1, wood: 1, high: 1, lake: 1, peaks: 1, waste: 1, grov
 export const LIVES = { waste: { kind: 'shaman', n: 7 }, ash: { kind: 'firegolem', n: 10 }, grove: { kind: 'vat', n: 0 } }; // the camps of the grove name their own creatures
 export const CHESTS2 = {
   wood: [{ items: { berry: 3, mushroom: 2 }, embers: 120, text: 'Somebody waited here for a boat' }, { heart: 20, embers: 140, text: 'You feel sturdier' }, { flask: 1, embers: 160, text: 'One more flask' }],
-  peaks: [{ items: { root: 3, trout: 1 }, embers: 200, text: 'A climber\'s supper' }, { heart: 20, embers: 220, text: 'You feel sturdier' }, { flask: 1, embers: 260, text: 'One more flask' }],
+  peaks: [{ items: { root: 3, trout: 1 }, embers: 200, text: 'A climber\'s supper' }, { heart: 20, embers: 220, text: 'You feel sturdier' }, { flask: 1, embers: 260, text: 'One more flask' }, { items: { trout: 2 }, embers: 240, text: 'A climber\'s supper' }, { items: { root: 2, herb: 2 }, embers: 280, text: 'A watchman\'s bag' }],
+  lake: [{ items: { trout: 1, herb: 2 }, embers: 180, text: 'Somebody hid their supper here' }, { items: { root: 2, mushroom: 2 }, embers: 200, text: 'A watchman\'s bag' }],
 };
 // The list is read top to bottom; the first one not done is what the player sees.
 export const STORY = [

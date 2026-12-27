@@ -28,3 +28,22 @@ export function caped(def, kind) {
 // what the saved game says she wears: the one she chose, else crow over fog
 const KINDS = { crowcloak: 'crow', voidcape: 'void', embercape: 'ember', ghostcape: 'ghost', cloak: 'fog' };
 export const wornIn = (own, cape) => KINDS[own?.[cape] ? cape : Object.keys(KINDS).find(k => own?.[k])] || '';
+// The hood of Old Wick: charcoal cloth with a teal lining, sewn from pieces, a point that hangs down behind. It goes on over everything else, with or without a cape; the long hair is under it, the locks beside her face stay out.
+const HOOD = { hood: ['#07090c', '#12181d', '#1e282e', '#2d3b42', '#43565d', '#6d868b'], lining: ['#062023', '#0c3a3f', '#13565a', '#1f7a7b', '#3aa39f', '#7cd4c8'] };
+export function hooded(def) {
+  return { ...def, mats: { ...def.mats, ...HOOD },
+    sim(cl, p, an) { def.sim(cl, p, an); const { chest } = rig(p), H = headOf(p, chest), w = p.wind || 0, back = at(chest, 0, 6, -6.4), B = chest.Z, off = a => { const d = V.sub(a, back), z = d[0] * B[0] + d[1] * B[1] + d[2] * B[2]; return p.tuck || z < 0 ? a : V.sub(a, V.mul(B, z)); };
+      cl.step('hood', at(H, 0, 13.6, -9.4), [3.2, 3, 2.8].map(l => l * (p.tuck ? .6 : 1)), dirOf(H, .1, -.8, -.7), [(p.gust || 0) * .3, w * .35, -w * .95], { grav: .42, damp: .8, push: off }); },
+    draw(R, p, cl, M, t, name, dir) {
+      const under = { ...cl }; for (let i = 0; i < 5; i++) under['h' + i] = null; def.draw(R, { ...p, hood: 1 }, under, M, t, name, dir); const { chest } = rig(p), H = headOf(p, chest), q = (x, y, z) => at(H, x, y, z);
+      // the cloth over her head, open in front: an oval a little pointed at the top
+      const O = [0, 8.3, -1.2], Q = [9.7, 9.5, 9.2], ring = a => { const u = S(a) * .69, v = -.13 + C(a) * (C(a) > 0 ? .76 + .09 * Math.max(0, C(a) - .8) * 5 : .84); return [u, v]; }, on = (a, k, out) => { const [u, v] = ring(a), x = u * k, y = v * k, z = Math.sqrt(Math.max(.05, 1 - x * x - y * y)); return q(O[0] + x * Q[0], O[1] + y * Q[1], O[2] + z * Q[2] + out); };
+      R.ell(H, O, Q, M.hood, 0, (x, y, z) => { const v = (y + .13) / (y > -.13 ? .82 : .84), u = x / .69; if (z > 0 && u * u + v * v < 1) return null; return Math.abs(x) < .04 && z < .6 ? [M.hood, -1] : S(Math.atan2(x, z) * 5 + y * 3) > .93 && z < .5 ? [M.hood, -1] : 0; });
+      R.ell(H, [0, 3.4, -4.4], [7.4, 6.8, 5.6], M.hood, 0, (x, y) => S(x * 8) > .85 && y < .2 ? [M.hood, -1] : 0);
+      R.chain([q(0, 13.4, -4), q(0, 13.6, -8), q(0, 11.6, -11)], [4.6, 3.9, 2.5], M.hood, 0, .1); if (cl.hood) R.chain(cl.hood, [2.6, 2, 1.4, .5], M.hood, 0, .2);
+      // its edge, a soft roll of cloth with the lining showing inside
+      const N2 = 22, edge = (k, out) => Array.from({ length: N2 + 1 }, (_, i) => on(i / N2 * TAU, k, out)); R.chain(edge(.9, .1), [.95], M.lining, -1, 0); R.chain(edge(1.03, .5), [1.15], M.hood, 1, .3);
+      // round her neck and over the shoulders
+      R.ell(chest, [0, 10.4, -.5], [7.3, 4.8, 5.8], M.hood, 0, (x, y, z) => y < -.5 - .14 * C(Math.atan2(x, z) * 7) ? null : S(Math.atan2(x, z) * 7 + 1) > .8 ? [M.hood, -1] : 0, .3);
+      R.ball(at(chest, 0, 9.6, 5), 1, M.lining, 2, 1.6); } };
+}

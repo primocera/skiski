@@ -18,7 +18,7 @@ export const MATS2 = { ...HERO_MATS,
 const bloom = [[-.5, .15], [.55, -.2], [.12, -.55], [-.2, .62], [.7, .5], [-.75, -.45]];
 const flowers = (M, k) => (x, y, z) => { if (z < -.2) return 0; for (let i = 0; i < bloom.length; i++) { const dx = x - bloom[i][0], dy = (y - bloom[i][1]) * k, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx); if (d < .07) return [M.gold, 2]; if (d < .13 + .09 * Math.abs(C(a * 2.5 + i))) return [M.gold, 0]; } return 0; };
 function head2(R, H, p, M) {
-  const e = (c, r, m, o, pat, b) => R.ell(H, c, r, m, o, pat, b), lock = (pts, r, o = 0, m = M.hair) => R.chain(pts.map(q => at(H, ...q)), r, m, o, .2);
+  const e = (c, r, m, o, pat, b) => R.ell(H, c, r, m, o, pat, b), lock = (pts, r, o = 0, m = M.hair) => R.chain(pts.map(q => p.hood ? at(H, q[0] * .74, q[1] > 9 ? q[1] - (q[1] - 9) * .3 : q[1], q[1] > 9 ? q[2] - 1.5 : q[2]) : at(H, ...q)), r, m, o, .2); // under the hood her locks lie closer to the face
   e([0, 7.3, .3], [6.7, 7.1, 6.8], M.skin, 0, (x, y) => y < -.68 ? [M.skin, -1] : 0);
   // crown, parted in the middle, open at the forehead
   e([0, 9, -1.1], [7.9, 7.5, 7.5], M.hair, 0, (x, y, z) => { if (z > .1 && y < .52 + Math.abs(x) * -.75) return null; if (z > .02 && y < .1) return null; if (y > .5 && Math.abs(x) < .035 && z > -.35) return [M.hair, -2]; const g = S(Math.atan2(x, z + .3) * 9 + y * 3); return y > .22 && y < .46 && z > -.6 && g > -.2 ? [0, 1] : g > .86 ? [0, -1] : 0; });
@@ -69,7 +69,7 @@ function make(kind) {
     R.chain([at(chest, 0, 11, -.2), at(H, 0, 2, -.4)], [2, 1.9], M.skin, -1);
     // long hair in waves, down the back and over one shoulder
     R.part++; for (const i of [0, 4, 1, 3, 2]) { const h = cl['h' + i]; if (!h) continue; const X = H.X, w = h.map((q, j) => V.add(q, V.mul(X, S(j * 1.9 + i) * .75))); R.chain(w.slice(0, 5), [3.2, 3.3, 3.2, 2.8, 2.2], M.hair, i % 2 ? -1 : 0, .15); R.chain(w.slice(4), [2.2, .8], M.tips, 0, .15); }
-    if (!p.tuck) for (const s of [-1, 1]) { const y = s < 0 ? 5.5 : 2.2, q = [at(H, s * 6.7, 2, 3.6), at(chest, s * 5.4, 10.4, 3), at(chest, s * 4.6, 7.6, 4.4), at(chest, s * 5.2, y + 1.6, 4.6), at(chest, s * 4.4, y - .6, 4.4)]; R.chain(q, [2.1, 2.1, 1.9, 1.6, .6], M.hair, 0, .3); }
+    if (!p.tuck) for (const s of [-1, 1]) { const y = s < 0 ? 5.5 : 2.2, q = [at(H, s * (p.hood ? 4.8 : 6.7), 2, 3.6), at(chest, s * 5.4, 10.4, 3), at(chest, s * 4.6, 7.6, 4.4), at(chest, s * 5.2, y + 1.6, 4.6), at(chest, s * 4.4, y - .6, 4.4)]; R.chain(q, [2.1, 2.1, 1.9, 1.6, .6], M.hair, 0, .3); }
     head2(R, H, p, M);
   };
 }
