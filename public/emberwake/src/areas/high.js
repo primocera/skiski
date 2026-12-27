@@ -10,7 +10,7 @@ const { sin, cos, abs, hypot, max, min, exp } = Math;
 const CLOUD = -6.2, BOX = [-48, -224, 96, 256];
 const R = [road(.8, [[-.4, 15, .2], [.2, 9, .3], [.9, 0, .8], [2.4, -10, 1.2], [.8, -20, 1.6], [-3.4, -30, 2.2], [-4.6, -40, 2.8], [.2, -50, 3.6], [5.6, -58, 4.4], [6.4, -68, 5.2], [3, -77, 5.8], [1, -86, 6.1]])];
 export const camps = [{ x: 15, z: -21, r: 3, kinds: ['griffin'] }, { x: -17, z: -41, r: 3.4, kinds: ['griffin', 'griffin'] }, { x: 18, z: -53, r: 3.4, kinds: ['griffin', 'griffin'] }, ...north.camps];
-const RAMS = [[13, -6, 1], [-20, -21, 2], [-17, -72, 1]].map(([x, z, n]) => ({ x, z, r: 3, kinds: Array(n).fill('knell') })); // not among `camps`: the ground is laid out by those
+const RAMS = [[13, -6, 1], [-20, -21, 2], [6, -24, 2], [-10, -37, 2], [-20.5, -48, 2], [6.5, -48.5, 2], [10, -58, 3], [24, -57, 2], [3, -71, 3], [-17, -71.5, 2], [0, -79.5, 3]].map(([x, z, n]) => ({ x, z, r: 3, kinds: Array(n).fill('knell') })); // not among `camps`: the ground is laid out by those
 const EDGE = { x: .9, z: -84.2 };
 // groves of pine and tors of grey rock, both [x, z, radius]; one walks round them on every side, only those on the rim lean out over the cloud
 const GROVES = [[-13.5, -12.5, 4.2], [9.5, -33, 4.3], [-8.4, -55, 4.5], [22.5, -36, 3.8], [-20.5, -63, 4.3], [17, -73, 3.8], [-31, -18, 4.6], [33, -45, 4.6], [32, -10, 4.4], [-30, -78, 3.8]];

@@ -111,7 +111,7 @@ function* build(ctx) {
   yield* EAST.build(ctx, { roomD, shore });
 }
 export const spots = { arrive: { x: 0, z: 8 }, spawn: { x: 0, z: 8 }, trader: { x: 3, z: 2.5, who: 'rime' }, next: NEXT, chests: EAST.chests, fish: HOLES.map(h => h.fish), beacons: FIRES.map(({ x, z }) => ({ x, z })), climbs: [], bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
-export const camps = [[1.6, -23.5], [-3.5, -41], [6, -52.5], [-5, -69.5]].map(([x, z], i) => ({ x, z, r: 3.4, kinds: [i % 2 ? 'ogre*' : 'ogre'] })).concat(EAST.camps); camps.push({ x: 18.5, z: -41.5, r: 0, kinds: ['wreck'] }); // out on the ice, never by a fire
+export const camps = [[1.6, -23.5], [-3.5, -41], [6, -52.5], [-5, -69.5]].map(([x, z], i) => ({ x, z, r: 3.4, kinds: [i % 2 ? 'ogre*' : 'ogre'] })).concat(EAST.camps); for (const [x, z] of [[18.5, -41.5], [24, -17], [-24, -16], [-9, -28], [1.5, -33.5], [27.5, -30], [-24, -40], [27.5, -50.5], [-14, -60], [4, -62], [24.5, -62], [-23, -70], [8.5, -76.5]]) camps.push({ x, z, r: 0, kinds: ['wreck'] }); // out on the ice, never by a fire
 const lake = {
   id: 'lake', name: 'The Frozen Lake', box: BOX, spots, camps, roomD, dry: 1, tall: 1, lean: 1, void: 999, seed: 21, night: 1, fire: 1.6, shadow: 23, east: 1, pitch: 46, grain: .85, mist: MIST, lantern: [6, '#ffa050', .5], at, build,
   areaAt: (x, z) => EAST.areaAt(x, z) || { id: 'lake', name: 'The Frozen Lake' },
