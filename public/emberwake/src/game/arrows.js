@@ -15,7 +15,7 @@ export function createArrows(G) {
       const k = S.arrow && left(S.arrow) > 0 ? S.arrow : ''; if (k) { s.arrow = k; if (KINDS[k].plus) { s.pierce = true; s.dmg += KINDS[k].plus; } /* goes through everyone in its way */ s.pr.kind = FX[k]; if (--S.quiver[k] <= 0) { S.arrow = ''; ui.toast('No more ' + KINDS[k].name.toLowerCase() + '. The trader sells them.', 'w:' + k); } } else if (S.own.bowV) s.pr.kind = 'arrowViolet';
       s.hit = new Set(); const add = s.hit.add; s.hit.add = f => { add.call(s.hit, f); api.onHit(f, s); G.shop?.onHit(f, s.dmg, s.dir.x, s.dir.z); return s.hit; }; return s;
     },
-    onHit(f, s) { if (!s.arrow) return; const K = KINDS[s.arrow]; fx.land(s.arrow, f.p, f.h, s.dir); if (K.st) { f.status?.add(K.st, { ...K.o }); if (K.st === 'burn' && f.status) f.status.witch = 0; } if (K.leap) jump(G, f, K.leap, 2, 4.5, '#ffe45c'); audio.sfx(s.arrow === 'frost' ? 'frosthit' : 'ember', { vol: .8, pan: G.pan?.(f.p) }); },
+    onHit(f, s) { if (!s.arrow) return; const K = KINDS[s.arrow]; fx.land(s.arrow, f.p, f.h, s.dir); if (K.st) { f.status?.add(K.st, { ...K.o }); if (K.st === 'burn' && f.status) f.status.witch = 0; } if (K.leap) jump(G, f, K.leap, 2, 4.5, '#ffe45c'); audio.sfx({ frost: 'frosthit', storm: 'stormhit', ghost: 'ghosthit' }[s.arrow] || 'ember', { vol: .8, pan: G.pan?.(f.p) }); },
     // flames, ice and thorns stay on the body as long as the state does
     update(dt) {
       const here = G.targets(); for (const f of here) { const t = f.status; if (!t || !t.on) continue; const o = stuck.get(f) || {}; if (!o.f) { o.f = f; o.t = 0; stuck.set(f, o); } }

@@ -7,6 +7,7 @@ export const PLAY = {
   // she herself
   roarwarden: S('roar-warden'), roarrootback: S('roar-rootback'), roargravewarden: S('roar-grave'), roarthorn: S('roar-thorn'), roarskaldra: S('roar-skaldra'), roarorsevar: S('roar-orsevar'),
   spiderwake: S('spider-wake'), spidertell: S('spider-tell'), spiderclaw: S('spider-claw'), spiderweb: S('spider-web'), spiderrun: S('spider-run'), spiderland: S('spider-land'), spiderneedles: S('spider-needles'), spiderdeath: S('spider-death'),
+  stormshot: S('arrow-storm-shot', 1, .65), stormhit: S('arrow-storm-hit', 1, .65), ghostshot: S('arrow-ghost-shot', 1, .65), ghosthit: S('arrow-ghost-hit', 1, .65),
   dodge: S('cape-ember', 1, .5), evade: S('cape-blink', 1.1, .8), guard: S('guard'), perfect: S('parry'), leap: S('leap'), land: S('land'), hop: S('ride-hoof', 1, .8),
   // foes
   hit: S('hit-flesh'), crit: S('hit-flesh', .8, 1.3), clang: S('hit-metal'), foedie: S('foe-die'), slam: S('boss-slam'), ring: S('ram-ring'),
