@@ -10,6 +10,7 @@ export const GUARDS = {
 export function createGuardian(G, id) {
   const D = GUARDS[id], { world, sprites, fx, tells, audio, scene } = G, col = new THREE.Color(...D.tint);
   const b = { id, wild: true, title: D.title, p: new THREE.Vector3(D.x, 0, D.z), a: null, on: false, hp: 0, max: D.hp, r: D.r, h: D.h, dx: D.face[0], dz: D.face[1], poise: 100, phase: 1, st: 'rest', kind: 'boss', now: null, stun: false, inv: false, hurt };
+  const OWN = id === 'rootback' ? { bossswing: 'rbswing', slam: 'rbslam', pillar: 'rbroots' } : {}, snd = (n, o) => audio.sfx(OWN[n] || n, o); // Rootback has his own sounds
   let run = null, dtNow = 0, extra = [], wave = [], last = '', away = 0, woken = 0; const done = () => (G.S.guards ||= {})[id] > 0;
   const ringGeo = new THREE.RingGeometry(.93, 1, 72).rotateX(-Math.PI / 2);
   const anim = (n, loop = false, time = 0) => { b.a.setAnim(n, { loop, speed: time ? b.a.len(n) / time : 1 }); b.an = n; }, keep = n => { if (b.an !== n) anim(n, true); };
@@ -26,18 +27,18 @@ export function createGuardian(G, id) {
   function* swing(pre, blow, R, arc, dmg, time) {
     turn(1); time = T(time); const c = tells.cone(b.p.x, b.p.z, b.dx, b.dz, R, arc, time); anim(pre, false, time * .85); audio.sfx('bosstell', { pitch: id === 'rootback' ? .8 : 1.1 }); b.now = { type: 'sweep', left: time, total: time };
     let t = 0, hitting = false; while (t < time) { yield; t += dtNow; b.now.left = time - t; if (t < time * .55) turn(.12); c.place(b.p.x, b.p.z, b.dx, b.dz); if (!hitting && t > time - .1) { hitting = true; anim(blow); } }
-    V.copy(b.p); V.y += 1.2; fx.slash(V, { x: b.dx, z: b.dz }, D.slash); audio.sfx('bossswing'); G.shake(.25); const h = to();
+    V.copy(b.p); V.y += 1.2; fx.slash(V, { x: b.dx, z: b.dz }, D.slash); snd('bossswing'); G.shake(.25); const h = to();
     if (h.d < R + G.H.r && h.x * b.dx + h.z * b.dz > Math.cos(arc * Math.PI / 360 + .1)) if (G.strike(dmg, b) === 'perfect') { b.poise -= 28; b.now = null; if (b.poise > 0) { anim('hurt'); yield* wait(.55); } return true; } b.now = null; yield* wait(.3); return false;
   }
   // a heavy blow on the ground in front, or all around
   function* pound(pre, blow, ahead, r, dmg, time, after) {
     turn(1); time = T(time); const x = b.p.x + b.dx * ahead, z = b.p.z + b.dz * ahead; tells.circle(x, z, r, time, { red: true }); anim(pre, false, time * .85); audio.sfx('bosstell', { pitch: .7 }); b.now = { type: 'red', x, z, r };
-    yield* wait(time - .1); anim(blow); yield* wait(.1); audio.sfx('slam'); G.shake(.65); V.set(x, world.heightAt(x, z), z); fx.dust(V); fx.dust(V); circle(x, z, r, dmg); b.now = null; after?.(x, z); yield* wait(1.05);
+    yield* wait(time - .1); anim(blow); yield* wait(.1); snd('slam'); G.shake(.65); V.set(x, world.heightAt(x, z), z); fx.dust(V); fx.dust(V); circle(x, z, r, dmg); b.now = null; after?.(x, z); yield* wait(1.05);
   }
   // ---- Rootback's trees: they shiver, they fly, they wake up
   const loose = () => G.lands.of('east').loose, treants = () => G.foes.list.filter(f => f.kind === 'treant' && f.st !== 'die'), shiver = t => { for (const o of loose().list) if (o.mode === 'stand') o.shake = t; };
-  function rise(o) { if (b.st !== 'fight' || o.a) return; const x = D.x - o.p.x, z = D.z - o.p.z, l = Math.hypot(x, z) || 1, k = l > 8 ? 1.2 : 0; o.goal = 0; V.set(o.p.x + x / l * k, 0, o.p.z + z / l * k); const f = G.foes.spawn('treant', V.x, V.z, null, loose().actor(o)); f.seen = 6; f.cool = rnd(.6, 1.8); audio.sfx('notice', { pitch: .5, pan: G.pan(o.p) }); }
-  function* wakeTrees(n) { const l = loose().standing().sort((p, q) => G.H.p.distanceTo(p.p) - G.H.p.distanceTo(q.p)).filter((_, i) => i % 2 === 0).slice(0, n); for (const o of l) { o.shake = .9; o.wake = 1; o.dx = 0; o.dz = 1; fx.dust(o.p); fx.roots(o.p, 1.4); audio.sfx('pillar', { pan: G.pan(o.p) }); G.shake(.35); yield* wait(.35); } yield* wait(.5); for (const o of l) rise(o); }
+  function rise(o) { if (b.st !== 'fight' || o.a) return; const x = D.x - o.p.x, z = D.z - o.p.z, l = Math.hypot(x, z) || 1, k = l > 8 ? 1.2 : 0; o.goal = 0; V.set(o.p.x + x / l * k, 0, o.p.z + z / l * k); const f = G.foes.spawn('treant', V.x, V.z, null, loose().actor(o)); f.seen = 6; f.cool = rnd(.6, 1.8); audio.sfx('rbroots', { pan: G.pan(o.p) }); }
+  function* wakeTrees(n) { const l = loose().standing().sort((p, q) => G.H.p.distanceTo(p.p) - G.H.p.distanceTo(q.p)).filter((_, i) => i % 2 === 0).slice(0, n); for (const o of l) { o.shake = .9; o.wake = 1; o.dx = 0; o.dz = 1; fx.dust(o.p); fx.roots(o.p, 1.4); snd('pillar', { pan: G.pan(o.p) }); G.shake(.35); yield* wait(.35); } yield* wait(.5); for (const o of l) rise(o); }
   const MOVES = {
     rootback: {
       *swipe() { yield* near(3.2, 1.8); if (yield* swing('swipe_w', 'swipe', 4.6, 150, 22, .8)) return; if (to().d < 6) yield* swing('swipe_w', 'swipe', 4.6, 150, 20, .5); if (b.phase > 1 && to().d < 6) yield* pound('windup', 'slam', 2.2, 3.3, 28, .7); yield* wait(.3); },
@@ -49,25 +50,25 @@ export function createGuardian(G, id) {
           const aim = () => { const x = G.H.p.x - D.x, z = G.H.p.z - D.z, d = Math.hypot(x, z) || 1, k = Math.min(1, D.arena / d); b.now.x = D.x + x * k; b.now.z = D.z + z * k; c.place(b.now.x, b.now.z); };
           let t = 0; while (t < crouch) { aim(); turn(.2); yield; t += dtNow; } audio.sfx('roar' + id, { pitch: .9 }); V.copy(b.p); fx.dust(V); fx.roots(V, 2); G.shake(.4); const x0 = b.p.x, z0 = b.p.z; t = 0;
           while (t < fly) { const k = t / fly; if (k < .5) aim(); b.p.x = x0 + (b.now.x - x0) * Math.min(1, k * 1.15); b.p.z = z0 + (b.now.z - z0) * Math.min(1, k * 1.15); b.air = 19 * k * (1 - k); if (k > .86 && b.an !== 'slam') anim('slam'); yield; t += dtNow; }
-          b.air = 0; b.p.x = b.now.x; b.p.z = b.now.z; b.now = null; audio.sfx('slam', { pitch: .85 }); G.shake(1); V.set(b.p.x, world.heightAt(b.p.x, b.p.z), b.p.z); for (let j = 0; j < 4; j++) fx.dust(V); fx.roots(V, R); circle(b.p.x, b.p.z, R, 30); ring(b.p.x, b.p.z, 7.5, 7.5); shiver(.5); yield* wait(i < n - 1 ? .35 : 1.1);
+          b.air = 0; b.p.x = b.now.x; b.p.z = b.now.z; b.now = null; snd('slam', { pitch: .85 }); G.shake(1); V.set(b.p.x, world.heightAt(b.p.x, b.p.z), b.p.z); for (let j = 0; j < 4; j++) fx.dust(V); fx.roots(V, R); circle(b.p.x, b.p.z, R, 30); ring(b.p.x, b.p.z, 7.5, 7.5); shiver(.5); yield* wait(i < n - 1 ? .35 : 1.1);
         }
       },
       // the nearest oak comes out of the ground and flies
       *hurl(n = b.phase > 1 ? 3 : 1) {
         for (let i = 0; i < n; i++) {
           const o = loose().standing().sort((p, q) => Math.hypot(p.p.x - b.p.x, p.p.z - b.p.z) - Math.hypot(q.p.x - b.p.x, q.p.z - b.p.z))[0]; if (!o) { yield* MOVES.leap(1); return; }
-          const up = T(i ? .5 : .75), fly = T(.8), R = 2.7, from = o.p.clone(); turn(1); anim('windup', false, up); audio.sfx('pillar', { pan: G.pan(o.p) }); fx.dust(from); fx.roots(from, 1.6); o.mode = 'fly'; o.t = 0; o.dx = b.dx; o.dz = b.dz; let t = 0;
+          const up = T(i ? .5 : .75), fly = T(.8), R = 2.7, from = o.p.clone(); turn(1); anim('windup', false, up); snd('pillar', { pan: G.pan(o.p) }); fx.dust(from); fx.roots(from, 1.6); o.mode = 'fly'; o.t = 0; o.dx = b.dx; o.dz = b.dz; let t = 0;
           while (t < up) { const k = Math.min(1, t / up * 1.25), e = k * k * (3 - 2 * k); turn(.2); o.p.set(from.x + (b.p.x - from.x) * e, from.y + (b.p.y + 3.4 - from.y) * e + S(k * 3.14) * 1.4, from.z + (b.p.z - from.z) * e); o.spin = -1.5 * e; yield; t += dtNow; }
-          const h = G.H, x = h.p.x + (h.vx || 0) * .3, z = h.p.z + (h.vz || 0) * .3; tells.circle(x, z, R, fly + .15, { red: true }); b.now = { type: 'red', x, z, r: R }; yield* wait(.15); anim('slam'); audio.sfx('bossswing', { pitch: .8 }); const a = o.p.clone(), y1 = world.heightAt(x, z), l = Math.hypot(x - a.x, z - a.z) || 1; o.dx = (x - a.x) / l; o.dz = (z - a.z) / l;
+          const h = G.H, x = h.p.x + (h.vx || 0) * .3, z = h.p.z + (h.vz || 0) * .3; tells.circle(x, z, R, fly + .15, { red: true }); b.now = { type: 'red', x, z, r: R }; yield* wait(.15); anim('slam'); snd('bossswing', { pitch: .8 }); const a = o.p.clone(), y1 = world.heightAt(x, z), l = Math.hypot(x - a.x, z - a.z) || 1; o.dx = (x - a.x) / l; o.dz = (z - a.z) / l;
           t = 0; while (t < fly) { const k = t / fly; o.p.set(a.x + (x - a.x) * k, a.y + (y1 - a.y) * k + 11 * k * (1 - k), a.z + (z - a.z) * k); o.spin = -1.5 + k * 9.3; yield; t += dtNow; }
-          o.p.set(x, y1, z); o.t = 0; o.tilt = 1.45; b.now = null; audio.sfx('slam'); G.shake(.7); fx.dust(o.p); fx.dust(o.p); fx.roots(o.p, R); circle(x, z, R, 26); if (b.phase > 1 && i === n - 1 && treants().length < 3) { o.mode = 'land'; o.goal = 0; o.rate = 4; o.wake = 1; later.push({ t: .7, fn: () => rise(o) }); } else o.mode = 'lie'; anim('idle', true); yield* wait(i < n - 1 ? .15 : .8);
+          o.p.set(x, y1, z); o.t = 0; o.tilt = 1.45; b.now = null; snd('slam'); G.shake(.7); fx.dust(o.p); fx.dust(o.p); fx.roots(o.p, R); circle(x, z, R, 26); if (b.phase > 1 && i === n - 1 && treants().length < 3) { o.mode = 'land'; o.goal = 0; o.rate = 4; o.wake = 1; later.push({ t: .7, fn: () => rise(o) }); } else o.mode = 'lie'; anim('idle', true); yield* wait(i < n - 1 ? .15 : .8);
         }
       },
       *charge() {
         turn(1); const time = T(.9), L = 13, l = tells.line(b.p.x, b.p.z, b.dx, b.dz, L, 3, time, { red: true }); anim('charge_w', false, time * .9); audio.sfx('bosstell', { pitch: .9 }); b.now = { type: 'line', x: b.p.x, z: b.p.z, dx: b.dx, dz: b.dz, w: 1.5, len: L };
         let t = 0; while (t < time) { yield; t += dtNow; if (t < time * .6) { turn(.18); l.place(b.p.x, b.p.z, b.dx, b.dz); b.now.dx = b.dx; b.now.dz = b.dz; } } anim('charge', true); audio.sfx('charge');
         let gone = 0, hit = false, crash = false; while (gone < L - 1.2) { const s = 16 * dtNow, ox = b.p.x, oz = b.p.z; move(b.dx, b.dz, 16); hold(); const m = Math.hypot(b.p.x - ox, b.p.z - oz); gone += s; const h = to(); if (!hit && h.d < b.r + .7) hit = G.strike(26, b, null, true) !== 'evade'; if (s > .05 && m < s * .3) { crash = true; break; } yield; }
-        b.now = null; fx.dust(b.p); if (crash) { G.shake(.8); audio.sfx('slam'); shiver(.9); b.poise -= 36; if (!G.once.crash) { G.once.crash = 1; G.ui.toast('It ran into the trees. That hurt it.'); } if (b.poise <= 0) { run = stunned(); yield; return; } } anim('idle', true); yield* wait(crash ? 1.4 : .7);
+        b.now = null; fx.dust(b.p); if (crash) { G.shake(.8); snd('slam'); shiver(.9); b.poise -= 36; if (!G.once.crash) { G.once.crash = 1; G.ui.toast('It ran into the trees. That hurt it.'); } if (b.poise <= 0) { run = stunned(); yield; return; } } anim('idle', true); yield* wait(crash ? 1.4 : .7);
       },
       *call() { turn(1); anim('call_w', false, .6); audio.sfx('roar' + id, { pitch: .7 }); yield* wait(.6); anim('call'); for (let i = 0; i < (b.phase > 1 ? 8 : 5); i++) { const h = G.H; burst(h.p.x + (h.vx || 0) * .25, h.p.z + (h.vz || 0) * .25, 1.75, T(.85)); yield* wait(T(.36)); } anim('idle', true); yield* wait(.8); },
     },
@@ -91,7 +92,7 @@ export function createGuardian(G, id) {
   function hurt(dmg, dx, dz, o = {}) {
     if (!b.on || b.st === 'die') return false; if (b.inv) { fx.number(V.set(b.p.x, b.p.y + 4, b.p.z), 0, false); return false; }
     const crit = b.stun || o.crit; if (b.stun) dmg *= 1.6; dmg = Math.max(1, Math.round(dmg * rnd(.93, 1.07))); b.hp -= dmg; if (!b.stun) b.poise -= (o.poise || 8) * .26;
-    b.a.flash('#ffffff'); V.set(b.p.x - dx, b.p.y + 1.6, b.p.z - dz); fx.hit(V, { x: dx, z: dz }, !!crit); V.y += 2.4; fx.number(V, dmg, !!crit); audio.blow({ arm: G.S.weapon, kind: b.id, crit, skill: o.skill, big: 1 }); if (b.hp <= 0) die(); else if (b.poise <= 0 && !b.stun) run = stunned(); return true;
+    b.a.flash('#ffffff'); V.set(b.p.x - dx, b.p.y + 1.6, b.p.z - dz); fx.hit(V, { x: dx, z: dz }, !!crit); V.y += 2.4; fx.number(V, dmg, !!crit); audio.blow({ arm: G.S.weapon, kind: b.id, n: id === 'rootback' ? b.blows = (b.blows || 0) + 1 : 0, crit, skill: o.skill, big: 1 }); if (b.hp <= 0) die(); else if (b.poise <= 0 && !b.stun) run = stunned(); return true;
   }
   function die() { b.hp = 0; b.air = 0; b.st = 'die'; if (id === 'rootback') { for (const f of treants()) f.hurt(9999, f.dx, f.dz); for (const o of loose().list) if (o.mode === 'fly' || o.mode === 'land') { o.mode = 'lie'; o.t = 0; o.wake = 0; } else if (!o.a) o.wake = 0; } b.t = 0; b.now = null; b.stun = false; run = null; tells.clear(); clear(); G.foes.clearShots(); anim('die'); audio.sfx('roar' + id, { pitch: .85 }); G.slow(.18, 1.4); G.shake(1); G.guardDead(b, D); }
   function clear() { for (const w of wave) { scene.remove(w.m); w.m.material.dispose(); } wave = []; extra = []; later = []; }
@@ -105,7 +106,7 @@ export function createGuardian(G, id) {
     else {
       if (run) run.next(); if (b.st === 'die') { b.t += dt; if (b.t > 3.2) { b.on = false; b.st = 'rest'; G.setBoss(null); } }
       for (let i = later.length; i--;) if ((later[i].t -= dt) <= 0) later.splice(i, 1)[0].fn();
-      for (let i = extra.length; i--;) { const e = extra[i]; e.t -= dt; if (e.t <= 0) { extra.splice(i, 1); V.set(e.x, world.heightAt(e.x, e.z), e.z); fx.dust(V); fx.roots?.(V, e.r); audio.sfx('pillar', { pan: G.pan(V) }); G.shake(.18); circle(e.x, e.z, e.r, 15); } }
+      for (let i = extra.length; i--;) { const e = extra[i]; e.t -= dt; if (e.t <= 0) { extra.splice(i, 1); V.set(e.x, world.heightAt(e.x, e.z), e.z); fx.dust(V); fx.roots?.(V, e.r); snd('pillar', { pan: G.pan(V) }); G.shake(.18); circle(e.x, e.z, e.r, 15); } }
       for (let i = wave.length; i--;) { const w = wave[i], d = Math.hypot(h.p.x - w.x, h.p.z - w.z); w.r += w.sp * dt; w.m.scale.setScalar(w.r); w.m.material.opacity = Math.max(0, Math.min(1, (w.R - w.r) * .8)); if (!w.hit && Math.abs(d - w.r) < .42) { w.hit = true; if (b.st === 'fight') G.strike(13, b, null, true); } if (w.r > w.R) { scene.remove(w.m); w.m.material.dispose(); wave.splice(i, 1); } }
       if (b.st !== 'die') hold(); if (b.on && b.st === 'fight' && h.st !== 'dead') { away = d0 > D.leash ? away + dt : 0; if (away > 1.2) { tells.clear(); G.foes.clearShots(); G.ui.toast(`${D.title} lets you go`); rest(); } }
     }

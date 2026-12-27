@@ -5,7 +5,7 @@ export const PLAY = {
   // her weapons in the air
   sword1: S('sword', 1.05), sword2: S('sword', .96), sword3: S('sword', .82, 1.25), scythe1: S('scythe', 1.04), scythe2: S('scythe', .96), scythe3: S('scythe', .82, 1.2), maul1: S('maul'), maul2: S('maul-hit', .95), spear: S('spear'), harpoon1: S('spear', .85), dagger1: S('dagger'), bow: S('bow-shot'), harpoonshot: S('harpoon'), boltW: S('wand', 1.1, .8), boltB: S('wand', .85), boltE: S('wand-fire'),
   // she herself
-  roarwarden: S('roar-warden'), roarrootback: S('roar-rootback'), roargravewarden: S('roar-grave'), roarthorn: S('roar-thorn'), roarskaldra: S('roar-skaldra'), roarorsevar: S('roar-orsevar'),
+  roarwarden: S('roar-warden'), roarrootback: S('roar-rootback'), rbswing: S('rb-swing'), rbslam: S('rb-slam'), rbroots: S('rb-roots'), 'cry-rootback': S('rb-hurt'), roargravewarden: S('roar-grave'), roarthorn: S('roar-thorn'), roarskaldra: S('roar-skaldra'), roarorsevar: S('roar-orsevar'),
   spiderwake: S('spider-wake'), spidertell: S('spider-tell'), spiderclaw: S('spider-claw'), spiderweb: S('spider-web'), spiderrun: S('spider-run'), spiderland: S('spider-land'), spiderneedles: S('spider-needles'), spiderdeath: S('spider-death'),
   stormshot: S('arrow-storm-shot', 1, .65), stormhit: S('arrow-storm-hit', 1, .65), ghostshot: S('arrow-ghost-shot', 1, .65), ghosthit: S('arrow-ghost-hit', 1, .65),
   dodge: S('cape-ember', 1, .5), evade: S('cape-blink', 1.1, .8), guard: S('guard'), perfect: S('parry'), leap: S('leap'), land: S('land'), hop: S('ride-hoof', 1, .8),
@@ -39,6 +39,6 @@ const OF = { imp: 'imp', pups: 'imp', husk: 'bone', robe: 'cloth', archer: 'ghos
   griffin: 'griffin', orc: 'ogre', 'orc*': 'ogre', ogre: 'ogre', 'ogre*': 'ogre', gaoler: 'metal', suit: 'metal', suitbig: 'metal', grave: 'metal', gate: 'metal', bearer: 'metal', vat: 'slime', boss: 'metal', rootback: 'wood', gravewarden: 'stone', skaldra: 'ice', nythera: 'glass', orsevar: 'metal', thorn: 'wood', serpent: 'scale' };
 export const madeOf = k => OF[k] || 'flesh';
 // the voice of a creature: when it notices her and at every third blow. In between, those of `SOFT` give only a thud
-const VOICE = { bone: 'husk', cloth: 'robe', ghost: 'ghost', wolf: 'wolf', ogre: 'ogre', wood: 'wood', stone: 'stone', glass: 'bug', metal: 'armour', imp: 'imp', griffin: 'griffin' }, OWN = { knell: 'ram', rimehorn: 'ram', wreck: 'bug', wreckB: 'bug' };
+const VOICE = { bone: 'husk', cloth: 'robe', ghost: 'ghost', wolf: 'wolf', ogre: 'ogre', wood: 'wood', stone: 'stone', glass: 'bug', metal: 'armour', imp: 'imp', griffin: 'griffin' }, OWN = { rootback: 'rootback', knell: 'ram', rimehorn: 'ram', wreck: 'bug', wreckB: 'bug' };
 /** no sound of the blow itself, they scraped (user, 27 Dec) */ export const QUIET = new Set(['stone', 'wood', 'scale']);
 export const SOFT = new Set(['bone', 'cloth', 'ghost', 'wolf', 'ogre', 'imp', 'griffin']), voiceOf = k => { const v = OWN[k] || VOICE[OF[k]]; return v ? 'cry-' + v : ''; };
