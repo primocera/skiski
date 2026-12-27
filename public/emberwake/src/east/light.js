@@ -64,7 +64,7 @@ export function lit(key, { head = '', vhead = '', vert = '', normal = '', color 
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uLay;\n${GLSL}\n${head}`)
       .replace('#include <map_fragment>', (cut ? `cutaway(${cut.toFixed(2)});\n` : '') + (color || '#include <map_fragment>')).replace('#include <lights_fragment_begin>', LFB)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' + nfrag)
-      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * fireLight(vW, inverseTransformDirection(normal, viewMatrix), ${wrap.toFixed(2)});\n${extra}`).replace('#include <opaque_fragment>', 'if (vW.x > 1.5 && vW.z > -76. && vW.z < -47.) outgoingLight *= mix(1. - smoothstep(3.9, 4.5, vW.x - (vW.z + 66.) * .03), 1., uIn);\n#include <opaque_fragment>');
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * fireLight(vW, inverseTransformDirection(normal, viewMatrix), ${wrap.toFixed(2)});\n${extra}`).replace('#include <opaque_fragment>', 'if (vW.x > 1.5 && vW.x < 24.2 && vW.z > -76. && vW.z < -47.) outgoingLight *= mix(1. - smoothstep(3.9, 4.5, vW.x - (vW.z + 66.) * .03), 1., uIn);\n#include <opaque_fragment>');
   };
   return m;
 }

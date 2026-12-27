@@ -67,7 +67,7 @@ export const CHESTS = [
 ];
 
 export const ECHESTS = [
-  { items: { trout: 1, berry: 3 }, text: 'A trout and duskberries' }, { heart: 10, text: 'You feel sturdier' }, { items: { glowcarp: 1, herb: 2 }, text: 'A lantern carp, still warm' }, { flask: 1, text: 'One more flask' }, { heart: 20, embers: 150, text: 'Embers from the old tower' },
+  { items: { trout: 1, berry: 3 }, text: 'A trout and duskberries' }, { heart: 10, text: 'You feel sturdier' }, { items: { glowcarp: 1, herb: 2 }, text: 'A lantern carp, still warm' }, { flask: 1, text: 'One more flask' }, { heart: 20, embers: 150, text: 'Embers from the old tower' }, { items: { trout: 1, mushroom: 3 }, embers: 60, text: 'Somebody hid their supper here' }, { items: { glowcarp: 1, root: 2 }, embers: 90, text: 'A lantern carp, still warm' }, { heart: 10, embers: 120, text: 'You feel sturdier' },
 ];
 export const DCHESTS = [{ items: { mushroom: 3, root: 2 }, embers: 90, text: 'Somebody hid their supper here' }, { heart: 20, embers: 120, text: 'You feel sturdier' }];
 export const HCHESTS = [{ items: { berry: 3, herb: 3 }, embers: 100, text: 'A watchman\'s bag' }, { heart: 20, embers: 120, text: 'You feel sturdier' }, { flask: 1, embers: 160, text: 'One more flask' }];

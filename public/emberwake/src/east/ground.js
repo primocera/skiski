@@ -75,7 +75,7 @@ export function createWater(scene, map) {
       float sp = step(.985 - .02 * uNight, texture2D(uNoise, floor(px * 12.) / 256. + floor(uTime * 2.5) * .137).a) * step(.24, gl); totalEmissiveRadiance += sp * mix(vec3(1., .78, .42), vec3(.45, .72, 1.) * .12, uNight) * .9;
       totalEmissiveRadiance += smoothstep(.30, .5, gl) * mix(vec3(.16, .11, .04), vec3(.04, .09, .15), uNight); }`,
   });
-  for (const [x0, x1, z0, z1] of [[-36, 36, -105.6, -78], [-36, 36, -134, -113]]) {
+  for (const [x0, x1, z0, z1] of [[-36, 36, -105.6, -78], [42, 53, -96, -82], [-36, 36, -134, -113]]) {
     const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, WL, (z0 + z1) / 2); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = 1; scene.add(m);
   }
 }
