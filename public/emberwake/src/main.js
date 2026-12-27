@@ -29,6 +29,7 @@ function resize() { const w = innerWidth, h = innerHeight; if (!w || !h) return;
 addEventListener('resize', resize); resize();
 
 // iPhones allow sound only when the finger lifts, not when it lands, and again after a call or the lock screen: every tap asks.
+document.addEventListener('visibilitychange', () => audio.hush(document.hidden)); addEventListener('pagehide', () => audio.hush(true)); addEventListener('pageshow', () => audio.hush(false));
 const wake = () => { if (!game.started) return; if (navigator.audioSession && navigator.audioSession.type !== 'playback') try { navigator.audioSession.type = 'playback'; } catch { /* older phone */ } audio.unlock(); };
 for (const t of ['touchend', 'pointerup', 'click']) window.addEventListener(t, wake, { capture: true, passive: true });
 
