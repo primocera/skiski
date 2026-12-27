@@ -48,12 +48,15 @@ export const MAGIC = [
 export const SELLERS = {
   pale: { name: 'The Pale Weigher', at: 'skyland', hello: ['Stand still. I am weighing you.', 'Lighter than you look. Good.'], again: ['Everything has a weight.', 'Put it on the scale.'], sold: ['Now we are even.', 'It weighs the same as you.'], goods: [{ title: 'Weighed and found', list: [
     { id: 'voidcape', cape: 1, cl: 's', name: 'Void cape', text: 'With the dagger, a dodge puts you further on at once', price: 900, the: 'the void cape' },
+    { id: 'void', ench: 1, cl: 'vi', name: 'Void', text: 'Every fifth hit strikes twice', price: 700, the: 'the void' },
     { id: 'king', spell: 1, cl: 'y', name: "King's Law", text: 'Hold: up to 8 weapons gather. Let go: they fly', price: 1500, the: "the King's Law" },
     { id: 'counter', cl: 'vi', name: 'Counter spell', text: 'Any parry sends a shot back', price: 600, the: 'the counter spell' },
     { id: 'veil', spell: 1, cl: 's', name: 'Moon veil', text: 'Takes the next blow for you', price: 700, the: 'the moon veil' },
     { id: 'pGhost', toy: 2, cl: '', name: 'Ghost potion', text: 'Unseen for 5 seconds. Bosses still see you', price: 100, pack: 2, the: 'the ghost potion' } ] }] },
   debt: { name: 'The Debt Keeper', at: 'ash', hello: ['Everybody owes me. You only do not know it yet.', 'Do not touch the chest. It bites.'], again: ['Ah. A paying one.', 'The chest remembers you.'], sold: ['Paid. How rare.', 'Your name is off the list.'], goods: [{ title: 'Out of the chest', list: [
     { id: 'embercape', cape: 1, cl: 'y', name: 'Ember cape', text: 'With the sword, a dodge leaves a trail of fire', price: 900, the: 'the ember cape' },
+    { id: 'blood', ench: 1, cl: 'm', name: 'Blood', text: 'Every fourth hit heals you a little', price: 700, the: 'the blood' },
+    { id: 'venom', ench: 1, cl: 'g', name: 'Venom', text: 'Every fifth hit holds him fast', price: 600, the: 'the venom' },
     { id: 'pRage', toy: 2, cl: 'm', name: 'Rage potion', text: 'You hit harder for 20 seconds', price: 80, pack: 2, the: 'the rage potion' },
     { id: 'pStone', toy: 2, cl: 's', name: 'Stone potion', text: 'Half the damage for 15 seconds', price: 80, pack: 2, the: 'the stone potion' } ] }] },
   rime: { name: 'The Rime Broker', at: 'lake', hello: ['You are warm. That will pass.', 'I trade in cold things. They keep.'], again: ['Mind the ice.', 'Still warm, I see.'], sold: ['Keep it cold.', 'It will not melt.'], goods: [{ title: 'Kept on ice', list: [

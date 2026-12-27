@@ -14,7 +14,10 @@ Object.assign(WEAPONS, ARMS);
 export const ENCHANTS = {
   witch: { name: 'Witchfire', hex: '#ff4ad0', every: 4, mat: ['#a81080', '#d81ea8', '#ff4ad0', '#ff86e2', '#ffc4f2', '#ffffff'] },
   rime: { name: 'Rime', hex: '#8fdcff', every: 4, mat: ['#1c78b4', '#3aa8e4', '#74d0ff', '#a8e6ff', '#dcf6ff', '#ffffff'] },
-  spark: { name: 'Storm spark', hex: '#ffe45c', every: 5, mat: ['#b88a10', '#e4b81c', '#ffe040', '#fff07c', '#fffac0', '#ffffff'] } };
+  spark: { name: 'Storm spark', hex: '#ffe45c', every: 5, mat: ['#b88a10', '#e4b81c', '#ffe040', '#fff07c', '#fffac0', '#ffffff'] },
+  blood: { name: 'Blood', hex: '#ff2a20', every: 4, mat: ['#5c0410', '#9c0a16', '#e0201c', '#ff5440', '#ff9a80', '#ffe4d8'] },
+  venom: { name: 'Venom', hex: '#7cff40', every: 5, mat: ['#176a14', '#2ea024', '#5ce03a', '#94fa60', '#ccffa0', '#f6ffe4'] },
+  void: { name: 'Void', hex: '#9a50ff', every: 5, mat: ['#0c0418', '#200a48', '#4a1aa0', '#8a44f4', '#c49aff', '#ffffff'] } };
 const GLOW = { sword: ['ember'], spear: ['ember'], bow: ['ember'], swordV: ['ember', 'aura'], bowV: ['ember', 'aura'], dagger: ['edge', 'ruby', 'aura'], wandW: ['gem'], wandE: ['gem'], scythe: ['moon'], maul: ['gem'] };
 // lightning from one to the next ones who stand near
 export function jump(G, from, dmg, n, range, hex) { const near = G.targets().filter(f => f !== from && !(f.air > .5) && Math.hypot(f.p.x - from.p.x, f.p.z - from.p.z) < range + f.r).sort((a, b) => a.p.distanceTo(from.p) - b.p.distanceTo(from.p)).slice(0, n); let a = from; for (const f of near) { G.fx.zap({ x: a.p.x, y: a.p.y + a.h * .55, z: a.p.z }, { x: f.p.x, y: f.p.y + f.h * .55, z: f.p.z }, hex); const x = f.p.x - a.p.x, z = f.p.z - a.p.z, l = Math.hypot(x, z) || 1; f.hurt(dmg, x / l, z / l, { knock: .6, poise: 8 }); a = f; } if (near.length) G.audio.sfx('clang', { pitch: 1.9, vol: .5, pan: G.pan?.(from.p) }); return near.length; }
@@ -25,6 +28,9 @@ export function createEnchants(G) {
     onHit(f, dx, dz) { const id = api.of(S.weapon), E = ENCHANTS[id]; if (!E || f.st === 'die') return; if (clock - last < .05) return; last = clock; edge.blow(); /* one blow counts once, however many it hits */ if (++n < E.every) return; n = 0; const s = f.status;
       if (id === 'witch') { if (s && !(s.burn > 0 && s.hit.burn > 2.1)) { s.add('burn', { dmg: 12, time: 3 }); s.witch = 1; } fx.land('witch', f.p, f.h); }
       else if (id === 'rime') { s?.add('slow', { time: 2 }); fx.land('frost', f.p, f.h); }
+      else if (id === 'blood') { const n = Math.min(S.maxHp * .04, S.maxHp - H.hp); fx.land('blood', f.p, f.h); if (n > 0) { H.hp += n; fx.drops(V.set(f.p.x, f.p.y + f.h * .5, f.p.z), { x: H.p.x, y: H.p.y + 1, z: H.p.z }, 6); } }
+      else if (id === 'venom') { s?.add('thorn', { dmg: 10, time: 1.8 }); fx.land('thorn', f.p, f.h); }
+      else if (id === 'void') { fx.land('void', f.p, f.h); f.hurt(16, dx, dz, { knock: .4, poise: 14, skill: true }); }
       else { fx.land('storm', f.p, f.h); jump(G, f, 10, 2, 4, E.hex); } audio.sfx('ember', { pitch: 1.5, vol: .5, pan: G.pan?.(f.p) }); },
     // the weapon wears the colour of what is on it. look: the sheet that shows the weapon
     paint(look, eyes) { if (looks !== sprites.looks) { looks = sprites.looks; shown = {}; } const w = S.weapon, k = look(w), id = api.of(w), key = id + (eyes ? '+' + eyes.c[1] : ''); if (shown[k] === key || !GLOW[k]) return; shown[k] = key; sprites.tint(k, { ...(id ? Object.fromEntries(GLOW[k].map(m => [m, { e: 1, c: ENCHANTS[id].mat }])) : {}), ...(eyes ? { eye: eyes, iris: eyes } : {}) }); },
