@@ -24,7 +24,7 @@ export function createFoes(G) {
     const stop = f.d.shield && ['idle', 'notice', 'chase', 'back', 'feat'].includes(f.st) && !(f.status.freeze > 0) && !o.skill && dx * f.dx + dz * f.dz < -.25; if (stop) { dmg *= .1; shell = true; crit = false; }
     if (f.st === 'stagger') { dmg *= 1.6; crit = true; }
     dmg = Math.max(1, Math.round(dmg * rnd(.92, 1.08))); f.hp -= dmg; f.poise -= (o.poise || 8) * (shell ? .3 : 1); f.seen = 6; f.show = 3; alert(f);
-    f.a.flash(shell ? '#ffd9a0' : '#ffffff'); V.copy(f.p); V.y += f.h * .55; fx.hit(V, { x: dx, z: dz }, !!crit); V.y += f.h * .6; fx.number(V, dmg, !!crit); audio.blow({ arm: G.S.weapon, kind: f.kind, shell, crit, skill: o.skill, pan: G.pan(f.p) });
+    f.a.flash(shell ? '#ffd9a0' : '#ffffff'); V.copy(f.p); V.y += f.h * .55; fx.hit(V, { x: dx, z: dz }, !!crit); V.y += f.h * .6; fx.number(V, dmg, !!crit); audio.blow({ arm: G.S.weapon, kind: f.kind, n: shell ? 0 : f.blows = (f.blows || 0) + 1, shell, crit, skill: o.skill, pan: G.pan(f.p) });
     const k = (o.knock || 1) * (f.d.r > .7 ? .3 : 1) * (f.status.freeze > 0 ? 0 : 1) * (shell ? .3 : 1); f.kx += dx * k * 4; f.kz += dz * k * 4;
     if (f.hp <= 0) return die(f, dx, dz), true;
     if (f.status.freeze > 0) return true; if (stop) return false; if (f.d.shield && f.st === 'feat') return stagger(f, .9), true; // a blow past the shield cuts the war cry short
@@ -56,7 +56,7 @@ export function createFoes(G) {
     switch (f.st) {
       case 'idle': {
         anim(f, d.wake ? 'sleep' : 'idle', true); face = false;
-        if (f.seen > 0 || (sees && dist < d.see)) { if (sees) { f.seen = 6; go(f, 'notice'); if (d.wake) { anim(f, 'wake', false, f.a.len('wake') / d.wake); f.drawn = false; f.a.flash(d.light, .6); } else anim(f, 'idle', true); f.dx = nx; f.dz = nz; audio.sfx('notice', { pan: G.pan(f.p) }); G.noticed(f); } else f.seen -= dt; break; }
+        if (f.seen > 0 || (sees && dist < d.see)) { if (sees) { f.seen = 6; go(f, 'notice'); if (d.wake) { anim(f, 'wake', false, f.a.len('wake') / d.wake); f.drawn = false; f.a.flash(d.light, .6); } else anim(f, 'idle', true); f.dx = nx; f.dz = nz; audio.sfx('notice', { pan: G.pan(f.p) }); audio.cry(f.kind, G.pan(f.p)); G.noticed(f); } else f.seen -= dt; break; }
         if (d.wake) break; if (f.t > 3) { f.t = 0; const a = rnd(6.28); f.wx = f.home.x + Math.cos(a) * 1.6; f.wz = f.home.z + Math.sin(a) * 1.6; }
         if (f.wx !== undefined) { const wx = f.wx - f.p.x, wz = f.wz - f.p.z, wd = Math.hypot(wx, wz); if (wd > .25 && f.t < 1.8) { vx = wx / wd * 1.1; vz = wz / wd * 1.1; f.dx = wx / wd; f.dz = wz / wd; anim(f, 'run', true, .5); } }
         break; }
