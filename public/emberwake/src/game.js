@@ -213,7 +213,7 @@ export function createGame(X) {
     }
     if (catchM?.visible) { const k = Math.min(1, F.t / .5); catchM.position.set(F.x + (H.p.x - F.x) * k, F.y + (H.p.y + 2.75 - F.y) * k + Math.sin(k * Math.PI) * 1.2, F.z + (H.p.z + .1 - F.z) * k); }
   }
-  function startFish(d = spots.dock) { mount(false); F.at = d; H.p.x = d.x; H.p.z = d.z; H.dx = d.dx; H.dz = d.dz; H.p.y = world.heightAt(d.x, d.z); go('fish'); setAnim('fish', true); Object.assign(F, { on: true, ph: 'ready', p: 0, t: 0, got: null }); ui.fish(F); audio.sfx('ui'); }
+  function startFish(d = spots.dock) { mount(false); F.at = d; H.p.x = d.x; H.p.z = d.z; H.dx = d.dx; H.dz = d.dz; H.p.y = world.heightAt(d.x, d.z); go('fish'); setAnim('fish', true); Object.assign(F, { on: true, ph: 'ready', p: 0, t: 0, got: null }); ui.fish(F); audio.sfx('draw'); }
   const plash = () => { V.set(F.x, F.y, F.z); if (F.at?.fog) fog.puff(V, .8); else fx.splash(V); };
   function cancelFish() { if (!F.on || fog.busy) return; if (F.at?.fog) { F.on = false; drawFish(); ui.fish(null); fog.leave(); return; } F.on = false; drawFish(); ui.fish(null); if (H.st === 'fish') { go('free'); H.an = ''; } }
   const bites = () => { const deep = F.power > .82 ? 2 : F.power > .45 ? 1 : 0, r = Math.random(); return !S.f.fished ? (deep ? 'trout' : 'minnow') : deep === 2 ? (r < .5 ? 'glowcarp' : 'trout') : deep === 1 ? (r < .75 ? 'trout' : 'minnow') : 'minnow'; };
