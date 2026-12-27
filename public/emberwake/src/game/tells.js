@@ -16,8 +16,8 @@ export function createTells(scene, world) {
       uniforms: { uK: { value: 0 }, uR: { value: o.r || 0 }, uIn: { value: 0 }, uArc: { value: o.arc ? o.arc * Math.PI / 360 : 3.2 }, uL: { value: o.len || 0 }, uW: { value: (o.width || 0) / 2 }, uA: { value: 0 }, uT: { value: type }, uC: { value: o.red ? RED : o.mine ? HERO : AMBER } } }));
     m.renderOrder = 3; m.frustumCulled = false; scene.add(m);
     const t = { m, o, R, time: o.time, t: 0, off: 0, dead: false, place(x, z, dx = 0, dz = 1) {
-      const a = Math.atan2(dx, dz), c = Math.cos(a), s = Math.sin(a), y0 = world.heightAt(x, z); m.position.set(x, y0, z); m.rotation.y = a;
-      const b = grid.attributes.position; for (let i = 0; i < p.count; i++) { const lx = b.getX(i) * 2.04 * R, lz = b.getZ(i) * 2.04 * R; p.setXYZ(i, lx, Math.max(-.6, Math.min(.6, world.heightAt(x + lx * c + lz * s, z - lx * s + lz * c) - y0)) + .07, lz); } p.needsUpdate = true; return t; },
+      const a = Math.atan2(dx, dz), c = Math.cos(a), s = Math.sin(a), y0 = world.heightAt(x, z), up = Math.max(.6, type * R * .16); m.position.set(x, y0, z); m.rotation.y = a;
+      const b = grid.attributes.position; for (let i = 0; i < p.count; i++) { const lx = b.getX(i) * 2.04 * R, lz = b.getZ(i) * 2.04 * R; p.setXYZ(i, lx, Math.max(-up, Math.min(up, world.heightAt(x + lx * c + lz * s, z - lx * s + lz * c) - y0)) + .07, lz); } p.needsUpdate = true; return t; },
       end() { t.dead = true; } };
     all.push(t); return t;
   }

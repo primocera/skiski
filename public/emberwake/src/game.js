@@ -61,7 +61,7 @@ export function createGame(X) {
   const banks = { foes: {}, picks: { deeps: [], hills: [], fog: [], sea: [], high: [], lake: [], peaks: [], waste: [], grove: [], ash: [] } }; let cross = null, extras = { '': [], east: [], hills: [], fog: [] };
   let parked = null; // foes and things on the ground wait elsewhere while he is up
   const behind = createBehind(scene, camera, lands); post.under(behind);
-  const NORTHERN = { '': 'pups', sea: 'rimehorn', wood: ['rimehorn', 'mage'], high: ['griffin', 'orc'], get lake() { return ['ogre', S.own?.harpoon ? 'wreckB' : 'wreck']; }, peaks: 'rimehorn', locke: 'lockefolk', back: 'thorn', skyland: ['robe', 'gate', 'gargoyle', 'dogB'] };
+  const NORTHERN = { '': 'pups', sea: 'rimehorn', wood: ['rimehorn', 'mage'], high: ['griffin', 'orc', 'knell'], get lake() { return ['ogre', S.own?.harpoon ? 'wreckB' : 'wreck']; }, peaks: 'rimehorn', locke: 'lockefolk', back: 'thorn', skyland: ['robe', 'gate', 'gargoyle', 'dogB'] };
   const wanted = G.wanted = createWanted({ S, G, H, ui, sprites, audio, save });
   const town = G.town = createTown({ sprites, ui, H, G, TALK, mount: on => mount(on) }); // the people of Locke Town
   // puts the creature of LIVES into the empty camps of a land, before they are filled for the first time

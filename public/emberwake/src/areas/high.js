@@ -10,6 +10,7 @@ const { sin, cos, abs, hypot, max, min, exp } = Math;
 const CLOUD = -6.2, BOX = [-48, -224, 96, 256];
 const R = [road(.8, [[-.4, 15, .2], [.2, 9, .3], [.9, 0, .8], [2.4, -10, 1.2], [.8, -20, 1.6], [-3.4, -30, 2.2], [-4.6, -40, 2.8], [.2, -50, 3.6], [5.6, -58, 4.4], [6.4, -68, 5.2], [3, -77, 5.8], [1, -86, 6.1]])];
 export const camps = [{ x: 15, z: -21, r: 3, kinds: ['griffin'] }, { x: -17, z: -41, r: 3.4, kinds: ['griffin', 'griffin'] }, { x: 18, z: -53, r: 3.4, kinds: ['griffin', 'griffin'] }, ...north.camps];
+const RAMS = [[13, -6, 1], [-20, -21, 2], [-17, -72, 1]].map(([x, z, n]) => ({ x, z, r: 3, kinds: Array(n).fill('knell') })); // not among `camps`: the ground is laid out by those
 const EDGE = { x: .9, z: -84.2 };
 // groves of pine and tors of grey rock, both [x, z, radius]; one walks round them on every side, only those on the rim lean out over the cloud
 const GROVES = [[-13.5, -12.5, 4.2], [9.5, -33, 4.3], [-8.4, -55, 4.5], [22.5, -36, 3.8], [-20.5, -63, 4.3], [17, -73, 3.8], [-31, -18, 4.6], [33, -45, 4.6], [32, -10, 4.4], [-30, -78, 3.8]];
@@ -92,7 +93,7 @@ function* build(ctx) {
     const v = .74 + fbm(X * .1, Z * .1) * .55, dry = smooth(.5, .72, noise(X * .13 + 30, Z * .13)); grass.push({ x: X, y: y(X, Z) - .03, z: Z, w: r(), a: r() * 6.28, h: (.34 + cl * .98) * (1 - .35 * sn), c: [[104, 150, 196], [146, 152, 212], [116, 104, 226]].map(([a, b, c]) => min(255, lerp(lerp(a, b, dry), c, sn) * v)).concat(255) }); }
 }
 export const spots = { arrive: { x: .2, z: 8.6 }, spawn: { x: .2, z: 8.6 }, next: north.next, chests: [], beacons: [], fish: [FISH], climbs: [], bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
-const high = { id: 'high', name: 'The Highlands', areaAt: (x, z) => z < -88 ? north.NAME : { id: 'high', name: 'The Highlands' }, box: BOX, spots, camps, roomD, dry: 1, tall: 1, void: 999, seed: 8, night: 1, fire: 1.6, shadow: 23, east: 1, pitch: 46, grain: .85, lean: 1, dim: z => lerp(1, .62, smooth(-76, -96, z)), at, build, mist: MIST, lantern: [6, '#ffa050', .42],
+const high = { id: 'high', name: 'The Highlands', areaAt: (x, z) => z < -88 ? north.NAME : { id: 'high', name: 'The Highlands' }, box: BOX, spots, camps: [...camps, ...RAMS], roomD, dry: 1, tall: 1, void: 999, seed: 8, night: 1, fire: 1.6, shadow: 23, east: 1, pitch: 46, grain: .85, lean: 1, dim: z => lerp(1, .62, smooth(-76, -96, z)), at, build, mist: MIST, lantern: [6, '#ffa050', .42],
   sun: ['#b4cdf6', 3.9, [-8, 10, -6]], sky: ['#5a80ab', '#3a4a50', 1.95], fog: ['#0f1e30', 900, 1200, '#16222f'], cover: ['#48624a', .5, 0], wind: [.16, .20, .55, 0], leaves: ['#3c705c', '#457c5e', '#34655d'], flowers: [], uniforms: { uAir: { value: 60 }, uFlash: { value: 0 }, uDeck: { value: -9 } },
   treeTop: `if (vK > .5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.50, .60, .74), smoothstep(.42, .85, vS) * .7 * ${SNOW});`,
   // the wind is seen on the ground as well: the same waves that bend the blades run over it as a paler sheen
