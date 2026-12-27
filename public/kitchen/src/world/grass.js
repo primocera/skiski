@@ -47,16 +47,16 @@ function bladeMaterial(flower) {
   const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   mat.customProgramCacheKey = () => 'blade' + flower;
   mat.onBeforeCompile = s => {
-    baseUniforms(s); s.uniforms.uPlayer = U.uPlayer; s.uniforms.uWind = U.uWind; s.uniforms.uRect = U.uRect;
+    baseUniforms(s); s.uniforms.uPlayer = U.uPlayer; s.uniforms.uWind = U.uWind; s.uniforms.uRect = U.uRect; s.uniforms.uPlot = U.uPlot;
     s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */`#include <common>
       attribute vec4 iPos, iRot, iCol; ${flower ? 'attribute vec3 aCol;' : ''}
-      uniform float uTime, uWind, uNight; uniform vec3 uPlayer; uniform vec4 uRect; varying vec3 vCol; varying float vTip; ${CLOUD_GLSL}`)
+      uniform float uTime, uWind, uNight; uniform vec3 uPlayer; uniform vec4 uRect, uPlot; varying vec3 vCol; varying float vTip; ${CLOUD_GLSL}`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(vec3(iCol.a * 2. - 1., 1.6, iRot.w));')
       .replace('#include <begin_vertex>', /* glsl */`
       float dc = distance(iPos.xz, cameraPosition.xz);
       float thr = ${flower ? '1.' : `mix(1., ${KEEP}, smoothstep(${NEAR}., ${(REACH * FAR).toFixed(1)}, dc))`} * (1. - smoothstep(${(REACH * 0.8).toFixed(1)}, ${REACH}., dc)) * 1.09;
       float s = smoothstep(0., .09, thr - iPos.w) * smoothstep(1.6, 3.6, distance(iPos.xyz, cameraPosition));
-      s *= step(.5, step(uRect.x, iPos.x) * step(uRect.y, iPos.z) * step(iPos.x, uRect.z) * step(iPos.z, uRect.w)) > .5 ? 0. : 1.;
+      s *= step(.5, step(uRect.x, iPos.x) * step(uRect.y, iPos.z) * step(iPos.x, uRect.z) * step(iPos.z, uRect.w)) > .5 ? 0. : 1.; s *= 1. - step(uPlot.x, iPos.x) * step(uPlot.y, iPos.z) * step(iPos.x, uPlot.z) * step(iPos.z, uPlot.w);
       vec3 q = position; q.xz *= ${flower ? '1.' : `1. + ${WIDE} * smoothstep(${NEAR}., ${(REACH * 0.68).toFixed(1)}, dc)`};
       vec3 transformed = vec3(q.x * iRot.x - q.z * iRot.y, q.y, q.x * iRot.y + q.z * iRot.x) * iRot.z * s;
       float hh = position.y * position.y;

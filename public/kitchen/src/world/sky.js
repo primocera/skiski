@@ -88,7 +88,7 @@ export function createSky(scene, renderer) {
   sun.shadow.mapSize.set(sm, sm); Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 1, far: 170 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; sun.shadow.radius = 3;
   const hemi = new THREE.HemisphereLight('#fff', '#888', 1); scene.add(sun, sun.target, hemi); scene.fog = new THREE.Fog('#9cf', 40, 240);
   const dir = new THREE.Vector3(), snap = 2 * ext / sm * 8, size = new THREE.Vector2();
-  return { ...u, sun, update(player, camera) {
+  return { ...u, sun, mount, flies, update(player, camera) {
     const n = U.uNight.value, ds = U.uDusk.value, a = (env.clock - 0.25) * 6.283185;
     u.uSun.value.set(Math.cos(a) * 0.85, Math.sin(a) * 0.95, -0.42).normalize();
     col(u.uZen.value, K.zen, ds * 0.8, n); col(u.uMid.value, K.mid, ds, n); col(u.uHaze.value, K.haze, ds, n); col(u.uCl.value, K.cl, ds, n); col(scene.fog.color, K.fog, ds, n);

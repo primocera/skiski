@@ -6,7 +6,7 @@ import { RECIPES, cutSlices, toolGeo, partGeo, dishGeo } from './food.js';
 import { COUNTER_Y } from './items.js';
 import { FY } from './layout.js';
 
-export function createCook({ scene, fx, audio, ui, room }) {
+export function createCook({ scene, fx, audio, ui, room, place }) {
   const root = new THREE.Group(); root.visible = false; scene.add(root); const mat = kitMat({ side: THREE.DoubleSide }), mesh = g => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; root.add(m); return m; };
   const lineMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthTest: false }), w = new THREE.Vector3();
   const liquid = new THREE.ShaderMaterial({ uniforms: { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uK: { value: 0 }, uSpin: { value: 0 }, uEve: U.uEve, uTime: U.uTime },
@@ -25,7 +25,7 @@ export function createCook({ scene, fx, audio, ui, room }) {
   C.label = label;
 
   C.start = (kind, dish, st, dir, opt, done) => {
-    clear(); root.visible = true; root.position.set(st.x, FY + COUNTER_Y, st.z); root.rotation.y = Math.atan2(dir.x, dir.z); root.updateMatrixWorld(true); room.lampAt(st.x, 1.4, st.z, mat.userData.u.uLampDyn.value); mat.userData.u.uLampDyn.value.multiplyScalar(1.1); const R = RECIPES[dish.r];
+    clear(); root.visible = true; root.position.set(st.x, (st.base ?? FY) + COUNTER_Y, st.z); root.rotation.y = Math.atan2(dir.x, dir.z); root.updateMatrixWorld(true); (st.van ? place() : room).lampAt(st.x, (st.base ?? 0) + 1.4, st.z, mat.userData.u.uLampDyn.value); mat.userData.u.uLampDyn.value.multiplyScalar(st.van ? 0.45 : 1.1); const R = RECIPES[dish.r];
     g = C.active = { kind, dish, done, opt, t: 0, end: 0, score: 0, kick: 0 };
     if (kind === 'chop') {
       const cut = cutSlices(R.cut, 6); g.y = 0.045 + cut.r * 0.93; g.cut = cut; g.s = cut.slices.map(q => { const m = mesh(q.geo); m.position.set(q.x, g.y, 0); return { m, x: q.x, off: 0, tilt: 0, w: q.w }; }); g.lines = [];

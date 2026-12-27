@@ -47,7 +47,7 @@ function herd(scene, geo, mat, n, shadow) {
   const m = new THREE.InstancedMesh(g, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = shadow; scene.add(m); return { m, a };
 }
 export function createWildlife(scene) {
-  const rnd = mulberry(77), o = new THREE.Object3D(), blocked = [...LAYOUT.cottages, LAYOUT.windmill, LAYOUT.pond, { x: 0, z: -1, r: 7.2 }, { x: 0, z: 6, r: 6.4 }];
+  const rnd = mulberry(77), o = new THREE.Object3D(), blocked = [...LAYOUT.cottages, LAYOUT.windmill, LAYOUT.pond, { x: 0, z: -1, r: 7.2 }, { x: 0, z: 6, r: 6.4 }, { x: 10, z: 3.4, r: 6.6 }];
   const solid = critterMat(), wings = critterMat(THREE.DoubleSide), list = [];
   const push = c => { for (const b of blocked) { const dx = c.x - b.x, dz = c.z - b.z, d = Math.hypot(dx, dz) || 1, r = b.r + 1.2; if (d < r) { c.x = b.x + dx / d * r; c.z = b.z + dz / d * r; } } const R = Math.hypot(c.x, c.z); if (R > WORLD_R - 4) { c.x *= (WORLD_R - 4) / R; c.z *= (WORLD_R - 4) / R; } };
   const mk = (x, z, r, deer) => { const c = { hx: x, hz: z, x: x + (rnd() - .5) * r, z: z + (rnd() - .5) * r, yaw: rnd() * 6.28, goal: 0, t: rnd() * 3, hop: 0, len: 0, sp: 0, ph: rnd() * 6, neck: 0, nk: 0, s: .85 + rnd() * .35, scared: 0, deer, y: 0 }; push(c); list.push(c); return c; };

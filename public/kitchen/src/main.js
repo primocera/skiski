@@ -17,7 +17,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, 0.1
 makeThumbs(renderer);
 let game; const on = new Proxy({}, { get: (_, k) => (...a) => game && game.on[k]?.(...a) });
 const ui = createUI(document.getElementById('ui'), on), audio = createAudio(), world = createWorld(scene, renderer), fx = createFx(scene), post = createPost(renderer, scene, camera);
-game = createGame({ scene, camera, world, fx, audio, ui }); game.setPic(pic); Object.assign(window, { __game: game, __ui: ui, __post: post, __scene: scene, __cam: camera, __renderer: renderer });
+game = createGame({ scene, camera, renderer, world, fx, audio, ui }); game.setPic(pic); Object.assign(window, { __game: game, __audio: audio, __ui: ui, __post: post, __scene: scene, __cam: camera, __renderer: renderer });
 
 // Resolution follows the frame rate. Low power mode caps phones at 30 fps, so 33 ms a frame is normal there and must not lower the sharpness.
 const dpr = devicePixelRatio || 1, maxPr = Math.min(dpr, MOBILE ? 2 : 1.5), minPr = Math.min(dpr, MOBILE ? 1.5 : 0.75); let pr = maxPr, locked = false, ceil = maxPr;

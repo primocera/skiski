@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import { U, clamp, damp, angleDelta, QUALITY } from '../shared.js';
 import { RigBuilder, spawnRig, creatureMat, Animator, sph as sph0, lathe as lathe0, cone, torus, taper, limb, part } from './rig.js';
-const q = QUALITY ? 0.85 : 0.62, sph = (r, w = 16, h = 12) => sph0(r, Math.max(6, Math.round(w * q)), Math.max(5, Math.round(h * q))), lathe = (p, s = 18) => lathe0(p, Math.max(8, Math.round(s * q)));
+const q = QUALITY ? 0.85 : 0.62; export const sph = (r, w = 16, h = 12) => sph0(r, Math.max(6, Math.round(w * q)), Math.max(5, Math.round(h * q))), lathe = (p, s = 18) => lathe0(p, Math.max(8, Math.round(s * q)));
 
-const SKIN = 0xffc391;
-function humanoid(st) {
+export const SKIN = 0xffc391;
+export function humanoid(st) {
   const b = new RigBuilder();
   b.bone('root', null, 0, 0, 0).bone('hips', 'root', 0, .47, 0).bone('chest', 'hips', 0, .16, 0).bone('head', 'chest', 0, .27, 0)
     .bone('eyes', 'head', 0, .3, .3);
@@ -41,13 +41,13 @@ function humanoid(st) {
   b.add('head', taper([[-.045, .19, .325], [0, .176, .334], [.045, .19, .325]], () => .0095, 6, 5), 0x8a3a2c);
   return b;
 }
-const tuft = (b, pts, r, color, o) => b.add('head', taper(pts, t => r * Math.pow(1 - t, .7) * (t < .15 ? .6 + t * 2.7 : 1), 7, 7), color, o);
+export const tuft = (b, pts, r, color, o) => b.add('head', taper(pts, t => r * Math.pow(1 - t, .7) * (t < .15 ? .6 + t * 2.7 : 1), 7, 7), color, o);
 
 // ---------- wardrobe ----------
 const cap = (b, c) => b.add('head', sph(.375, 20, 14), c, { p: [0, .37, -.045], s: [1.03, .95, .95], col: (k, x, y, z) => k.multiplyScalar(.88 + .24 * Math.abs(Math.sin(Math.atan2(x, z) * 8))) });
 const fringe = (b, c, xs = [-.2, -.06, .1, .22]) => { for (const x of xs) tuft(b, [[x * .8, .62, .27], [x, .55, .35 - Math.abs(x) * .3], [x * 1.35, .44, .35 - Math.abs(x) * .4]], .075, c); };
 const side = (b, c) => { for (const x of [-1, 1]) tuft(b, [[x * .3, .42, .08], [x * .38, .26, .08], [x * .35, .1, .12]], .07, c); };
-const HAIR = {
+export const HAIR = {
   short(b, c) { cap(b, c); fringe(b, c); side(b, c); for (const x of [-1, 0, 1]) tuft(b, [[x * .12, .3, -.3], [x * .16, .12, -.36], [x * .14, .02, -.42]], .1, c); },
   bob(b, c) { cap(b, c); fringe(b, c, [-.24, -.12, 0, .12, .24]); for (const x of [-1, 1]) { tuft(b, [[x * .3, .5, .1], [x * .41, .25, .1], [x * .3, .02, .16]], .12, c); tuft(b, [[x * .3, .4, -.15], [x * .4, .15, -.12], [x * .28, -.02, -.05]], .13, c); } tuft(b, [[0, .3, -.3], [0, .1, -.38], [0, -.02, -.3]], .2, c); },
   buns(b, c) { cap(b, c); fringe(b, c); side(b, c); for (const x of [-1, 1]) b.add('head', sph(.14, 14, 10), c, { p: [x * .27, .72, -.08] }).add('head', torus(.1, .03, 6, 14), 0xff8fb0, { p: [x * .24, .64, -.07], r: [0, 0, -x * .5] }); },
@@ -56,7 +56,7 @@ const HAIR = {
   curls(b, c) { cap(b, c); for (let i = 0; i < 22; i++) { const a = i * 2.4, y = 1 - i / 22 * 1.1, r = Math.sqrt(Math.max(0, 1 - y * y)), z = Math.sin(a) * r; if (z > .55 && y < .45) continue; b.add('head', sph(.125, 9, 7), c, { p: [Math.cos(a) * r * .36, .42 + y * .33, z * .35 - .05] }); } },
   beard(b, c) { cap(b, c); for (const x of [-1, 1]) { tuft(b, [[x * .3, .42, .08], [x * .38, .26, .08], [x * .35, .1, .12]], .08, c); tuft(b, [[x * .2, .2, .24], [x * .17, .03, .3], [x * .05, -.14, .3]], .11, c); tuft(b, [[x * .015, .22, .345], [x * .12, .2, .345], [x * .23, .13, .3]], .045, c); } tuft(b, [[0, .16, .27], [0, -.02, .34], [.02, -.2, .3]], .14, c); },
 };
-const HAT = {
+export const HAT = {
   chef(b) { b.add('head', lathe([[.33, .5], [.335, .53], [.33, .7], [.3, .71]], 22), 0xffffff, { p: [0, .03, -.04], r: [-.08, 0, 0] }); for (let i = 0; i < 7; i++) b.add('head', sph(.19, 12, 9), 0xffffff, { p: [Math.cos(i * .898) * .19, .84, Math.sin(i * .898) * .19 - .08], s: [1, .85, 1], grad: [0xdfe6f2, .84, .7] }); b.add('head', sph(.24, 14, 10), 0xffffff, { p: [0, .92, -.08], s: [1, .7, 1] }).add('head', torus(.334, .02, 6, 24), 0x2f9a8c, { p: [0, .585, -.045], r: [-.08, 0, 0] }); },
   straw(b) { b.add('head', lathe([[0, .3], [.2, .29], [.3, .16], [.33, .02], [.6, -.03], [.61, -.015], [.33, .045]].reverse(), 26), 0xf0c860, { p: [0, .56, -.05], r: [-.12, 0, 0], vary: .14 }).add('head', torus(.325, .03, 6, 24), 0xdc4f3c, { p: [0, .62, -.057], r: [-.12, 0, 0] }); },
   witch(b, c = 0x4a3aa8) { b.add('head', lathe([[0, .72], [.06, .6], [.17, .34], [.31, .08], [.34, .02], [.62, -.03], [.63, -.015], [.33, .045]].reverse(), 24), c, { p: [0, .56, -.05], r: [-.15, 0, .06] }).add('head', torus(.325, .035, 6, 24), 0xffd76a, { p: [0, .63, -.06], r: [-.15, 0, .06], emit: .2 }).add('head', sph(.06, 8, 6), 0xffe9a0, { p: [-.045, 1.28, -.17], emit: .7 }); },
@@ -67,8 +67,8 @@ const HAT = {
   cap(b, c = 0x3f7fd0) { b.add('head', sph(.385, 18, 12), c, { p: [0, .42, -.05], s: [1.02, .92, .97], col: (k, x, y) => { if (y < .46) k.set(0x2b4f8c); } }).add('head', lathe([[0, 0], [.2, 0], [.21, .02], [0, .03]], 14), c, { p: [0, .54, .34], r: [.25, 0, 0], s: [1.2, 1, .9] }); },
   none() {},
 };
-const skirt = (b, c, c2, len = .3) => b.add('hips', lathe([[.3, -len], [.315, -len + .02], [.27, -.08], [.2, .12]], 22), c, { s: [1, 1, .9], grad: [c2, 0, -len] });
-const LOOK = {
+export const skirt = (b, c, c2, len = .3) => b.add('hips', lathe([[.3, -len], [.315, -len + .02], [.27, -.08], [.2, .12]], 22), c, { s: [1, 1, .9], grad: [c2, 0, -len] });
+export const LOOK = {
   chef: { hair: 'short', hc: 0x6d3b20, hat: 'chef', top: 0xffffff, topDark: 0xdbe3ee, sleeve: 0xffffff, pants: 0x3a4a78, extra(b) { b.add('hips', lathe([[.235, -.3], [.25, -.28], [.24, -.05], [.2, .12]], 20), 0x2f9a8c, { p: [0, 0, .02], s: [1, 1, .86], grad: [0x23786d, 0, -.3] }).add('chest', sph(.15, 14, 10), 0x2f9a8c, { p: [0, .06, .115], s: [1.05, 1.05, .6] }).add('chest', torus(.145, .05, 8, 20), 0xdc4f3c, { p: [0, .24, .01], s: [1.1, 1, 1] }).add('chest', sph(.035, 8, 6), 0xf2b63c, { p: [0, .09, .205], s: [1.5, 1, .4], emit: .2 }); } },
   rowan: { hair: 'beard', hc: 0xe9e6de, iris: 0x3f8f6a, top: 0x3a5f5a, topDark: 0x27443f, sleeve: 0x3f7a70, pants: 0x4b3b32, extra(b) { b.add('hips', lathe([[.33, -.42], [.345, -.4], [.3, -.25], [.24, -.05], [.21, .12]], 22), 0x2f6b62, { s: [1, 1, .92], grad: [0x1f4a46, 0, -.4] }).add('head', torus(.372, .022, 6, 26), 0xe7b64c, { p: [0, .52, -.02], r: [.12, 0, 0], s: [1, 1, .97], emit: .1 }); } },
   tilda: { hair: 'plait', hc: 0xd9702e, hat: 'scarf', iris: 0x7a4fc0, top: 0xf0e4cc, sleeve: 0xf0e4cc, pants: 0x6a4a78, extra: b => skirt(b, 0x7e5a92, 0x5c3f70) },
@@ -84,8 +84,9 @@ const LOOK = {
 };
 export const GUESTS = [ // who drops by, from which day, and what they love
   ['tilda', 'Tilda', 1, 'salad'], ['bram', 'Bram', 1, 'eggs'], ['poppy', 'Poppy', 1, 'eggs'], ['pim', 'Pim', 2, 'fizz'], ['rowan', 'Rowan', 3, 'soup'], ['nessa', 'Nessa', 3, 'salad'], ['otto', 'Otto', 4, 'toast'], ['mei', 'Mei', 5, 'trout'], ['juniper', 'Juniper', 5, 'fizz'], ['sol', 'Sol', 6, 'pancakes'], ['quill', 'Madame Quill', 7, 'pie'],
+  ['ghost', 'Ghost', 2, 'pancakes', 'eve'], ['tallow', 'Tallow', 4, 'soup', 'eve'], // evenings only, see places/folk.js
 ];
-const baked = {};
+export const baked = {};
 function bakeLook(id) {
   if (baked[id]) return baked[id]; const L = LOOK[id], b = humanoid({ hair: L.hc, iris: L.iris ?? 0x2aa7d8, top: L.top, topDark: L.topDark ?? new THREE.Color(L.top).multiplyScalar(.72).getHex(), pants: L.pants, belt: 0x5b3522, trim: 0xe7b64c, sleeve: L.sleeve, glove: L.sleeve, hand: L.skin ?? SKIN, boots: 0x6b4129, skin: L.skin });
   HAIR[L.hair](b, L.hc); HAT[L.hat || 'none'](b); L.extra?.(b); return baked[id] = b.bake();
@@ -96,7 +97,7 @@ export function createPerson(id) {
   const base = mat.onBeforeCompile; mat.onBeforeCompile = s => { base(s); s.uniforms.uLampC = lamp; s.uniforms.uEveC = U.uEve; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLampC; uniform float uEveC;'); };
   const group = new THREE.Group(), rig = spawnRig(bakeLook(id), mat, 2, 1), an = new Animator(rig, {}), S = LOOK[id].s ?? 1; group.add(rig.top); group.scale.setScalar(S);
   const hold = new THREE.Group(); group.add(hold); hold.position.set(0, .86, .36);
-  let t = Math.random() * 9, run = 0, phase = 0, sit = 0, carry = 0, eat = 0, work = 0, happy = 0, wave = 0, blink = 2, look = 0, fork = 0;
+  let t = Math.random() * 9, run = 0, phase = 0, sit = 0, carry = 0, eat = 0, work = 0, happy = 0, wave = 0, blink = 0.6 + Math.random() * 3, look = 0, fork = 0;
   const P = { id, group, hold, mat, lamp, scale: S, state: { moving: false, speed: 0, sit: false, carry: false, eat: false, work: '', wave: false, sad: false, look: 0 }, cheer() { happy = 1; },
     update(dt) {
       const s = P.state; t += dt; run = damp(run, s.moving ? clamp(s.speed / 3) : 0, 12, dt); phase += dt * (4.2 + s.speed * 2.3) * (run > .02 ? 1 : 0); sit = damp(sit, s.sit ? 1 : 0, 9, dt); carry = damp(carry, s.carry ? 1 : 0, 14, dt); eat = damp(eat, s.eat ? 1 : 0, 6, dt); work = damp(work, s.work ? 1 : 0, 10, dt); wave = damp(wave, s.wave ? 1 : 0, 7, dt); happy = Math.max(0, happy - dt * .8); look = damp(look, s.look, 6, dt); fork += dt * 5.2;

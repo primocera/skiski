@@ -1,2 +1,4 @@
 Fredoka and Nunito: SIL Open Font License 1.1 (https://openfontlicense.org)
 three.js r170: MIT
+
+sound/*.mp3: made with ElevenLabs (paid plan, commercial use in the game allowed; not to be sold as separate sounds).

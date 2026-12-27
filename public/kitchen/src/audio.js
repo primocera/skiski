@@ -1,7 +1,10 @@
-// All sound is synthesised here: kitchen one-shots, sizzling and bubbling loops, and a small generative score that follows day and evening.
+// Kitchen sounds are short recordings from sound/ (until they are loaded, or if they cannot be, the made-up ones below play); small signals and the score that follows day and evening are synthesised.
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a), hz = m => 440 * 2 ** ((m - 69) / 12);
 
+const FILES = ['chop1', 'chop2', 'chop3', 'pan', 'flip', 'plate', 'bell', 'coin', 'pick', 'water', 'sizzle', 'boil', 'pour'], TAKES = { chop: ['chop1', 'chop2', 'chop3'] };
+
 export function createAudio() {
+  const REC = {}; // recordings by name, filled after the first tap
   let ctx = null, master, sfxBus, wet, musicBus, duck, amb, noiseBuf, soundOn = true, musicOn = true, live = 0;
   const L = {}, lastAt = {}; // L: score layers day night combat boss
   const GAP = { step: 0.13, coin: 0.05, munch: 0.2, splash: 0.12, deny: 0.2, place: 0.05, order: 0.1 };
@@ -18,6 +21,7 @@ export function createAudio() {
     const conv = ctx.createConvolver(); conv.buffer = ir; conv.connect(gain(0.35, master));
     wet = gain(soundOn ? 1 : 0, conv);
     for (const k of ['day', 'night', 'combat', 'boss']) { L[k] = gain(0, musicBus); L[k].send = gain(0, conv); L[k].send.amount = k === 'night' ? 0.35 : 0.15; L[k].connect(L[k].send); L[k].send.gain.value = musicOn ? L[k].send.amount : 0; }
+    for (const n of FILES) fetch(new URL(`../sound/${n}.mp3`, import.meta.url)).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => new Promise((y, x) => ctx.decodeAudioData(b, y, x))).then(b => { REC[n] = b; }).catch(() => {});
     return true;
   }
   function gain(v, to) { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }
@@ -69,8 +73,11 @@ export function createAudio() {
     fanfare: (o, t) => { arp(o, t, [62, 66, 69, 74, 78, 81, 86], 0.08, 1.1, 0.13); for (const n of [50, 62, 66, 69, 74]) tone(o, t + 0.5, hz(n), 1.6, 0.07, { type: 'sawtooth', lp: 1900, a: 0.06 }); },
     ui: (o, t, p) => tone(o, t, 720 * p, 0.05, 0.12, { f1: 980, type: 'triangle' }),
     open: (o, t, p) => { noise(o, t, 0.1, 0.12, 1800, { f1: 4000, q: 0.8, a: 0.02 }); tone(o, t, 440 * p, 0.09, 0.12, { type: 'triangle' }); tone(o, t + 0.06, 660 * p, 0.13, 0.12, { type: 'triangle' }); },
+    pick: (o, t, p) => FX.grab(o, t, p), water: (o, t, p) => FX.splash(o, t, p),
     deny: (o, t) => { tone(o, t, 210, 0.09, 0.2, { type: 'triangle' }); tone(o, t + 0.1, 165, 0.14, 0.2, { type: 'triangle' }); },
   };
+  let takeN = 0;
+  const rec = name => { const l = TAKES[name]; return REC[l ? l[takeN++ % l.length] : name]; };
   const BIG = { fanfare: 0.35, star: 0.6 }, DRY = { step: 1, ui: 1, deny: 1, chop: 1, thunk: 1, munch: 1 };
   function sfx(name, { vol = 1, pitch = 1, pan = 0 } = {}) {
     const fn = FX[name]; if (!fn || !ctx || !soundOn || ctx.state !== 'running' || vol < 0.02) return;
@@ -79,7 +86,7 @@ export function createAudio() {
     const o = gain(Math.min(vol, 1.5)); let n = o;
     if (pan && ctx.createStereoPanner) { n = ctx.createStereoPanner(); n.pan.value = Math.max(-1, Math.min(1, pan)) * 0.8; o.connect(n); }
     n.connect(sfxBus); if (!DRY[name]) n.connect(wet);
-    fn(o, t + 0.002, pitch * rnd(0.95, 1.05)); setTimeout(() => { o.disconnect(); n.disconnect(); }, 4000);
+    const p = pitch * rnd(0.95, 1.05), b = LOOPS[name] ? null : rec(name); if (b) { const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = p; s.connect(o); s.start(t + 0.002); live++; s.onended = () => { live--; }; } else fn(o, t + 0.002, p); setTimeout(() => { o.disconnect(); n.disconnect(); }, 4000);
     if (BIG[name]) { const g = duck.gain; g.cancelScheduledValues(t); g.setTargetAtTime(BIG[name], t, 0.02); g.setTargetAtTime(1, t + 0.35, 0.5); }
   }
 
@@ -139,11 +146,11 @@ export function createAudio() {
     while (next < t + 0.22) { tick(next, step++, sx); next += sx; }
   }
   // kitchen loops: filtered noise whose level follows what is cooking
-  const LOOPS = { sizzle: [4600, 0.5, 'bandpass', 0.16], boil: [420, 1.6, 'bandpass', 0.5], pour: [1500, 1.1, 'bandpass', 0.3], fire: [260, 0.7, 'lowpass', 0.16] }, run2 = {};
+  const LOOPS = { sizzle: [4600, 0.5, 'bandpass', 0.16], boil: [420, 1.6, 'bandpass', 0.5], pour: [1500, 1.1, 'bandpass', 0.3], fire: [260, 0.7, 'lowpass', 0.16] }, PERIOD = { sizzle: 1.15, boil: 3, pour: 1.1 }, run2 = {};
   function loops(levels) {
     if (!ctx || ctx.state !== 'running') return;
-    for (const k in LOOPS) { const v = soundOn ? levels[k] || 0 : 0; let n = run2[k]; if (!n) { if (v < 0.01) continue; const [f, q, type, amt] = LOOPS[k], s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), w = ctx.createOscillator(), wg = ctx.createGain(); s.buffer = noiseBuf; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; w.frequency.value = k === 'boil' ? 9 : 5; wg.gain.value = f * 0.3; w.connect(wg).connect(b.frequency); const g = gain(0, sfxBus); s.connect(b).connect(g); s.start(); w.start(); n = run2[k] = { g, amt }; }
-      n.g.gain.setTargetAtTime(v * n.amt, ctx.currentTime, 0.09); }
+    for (const k in LOOPS) { const v = soundOn ? levels[k] || 0 : 0; let n = run2[k]; if (!n && v >= 0.01 && REC[k]) { const s = ctx.createBufferSource(), g = gain(0, sfxBus); s.buffer = REC[k]; s.loop = true; s.loopStart = 0.15; s.loopEnd = 0.15 + PERIOD[k]; s.connect(g); s.start(0, 0.15); n = run2[k] = { g, amt: 0.8, rec: true }; } if (!n) { if (v < 0.01) continue; const [f, q, type, amt] = LOOPS[k], s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), w = ctx.createOscillator(), wg = ctx.createGain(); s.buffer = noiseBuf; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; w.frequency.value = k === 'boil' ? 9 : 5; wg.gain.value = f * 0.3; w.connect(wg).connect(b.frequency); const g = gain(0, sfxBus); s.connect(b).connect(g); s.start(); w.start(); n = run2[k] = { g, amt }; }
+      n.g.gain.setTargetAtTime((n.rec ? Math.min(v, 1) : v) * n.amt, ctx.currentTime, 0.09); }
   }
   const ramp = (g, v) => g.gain.setTargetAtTime(v, ctx.currentTime, 0.08);
 
@@ -154,7 +161,7 @@ export function createAudio() {
       ctx.resume()?.catch(() => {});
       const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0);
     },
-    sfx, music, loops, names: Object.keys(FX),
+    sfx, music, loops, names: Object.keys(FX), recorded: () => Object.keys(REC), looping: () => Object.keys(run2).filter(k => run2[k].rec),
     setSound(b) { soundOn = !!b; if (ctx) { ramp(sfxBus, b ? 0.9 : 0); ramp(amb, b ? 0.5 : 0); ramp(wet, b ? 1 : 0); } },
     setMusic(b) { musicOn = !!b; if (ctx) { ramp(musicBus, b ? 0.5 : 0); for (const k in L) ramp(L[k].send, b ? L[k].send.amount : 0); } },
   };

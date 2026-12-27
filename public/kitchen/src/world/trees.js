@@ -74,12 +74,13 @@ export function placeTrees(colliders) { // positions first: the ground, grass an
     if (Math.hypot(x, z - 2) < 15 || (Math.abs(x) < 9 && z > 0 && z < 34)) return false; // the camera needs the front garden open
     return dist2d(x, z, L.pond.x, L.pond.z) > 18 && dist2d(x, z, L.windmill.x, L.windmill.z) > 11 && dist2d(x, z, L.boarfield.x, L.boarfield.z) > 14;
   };
-  put(-10.5, -9.5, 'big', 1.05, { red: true }); put(10.8, -9, 'wide', 1.0, { red: false, day: '#79a63a' }); put(-13.5, 2.5, 'fruit', 0.95, { day: '#a5c93a', night: '#2a9fd6', red: false }); put(13, 4, 'apple', 0.95, { day: '#74b03a', red: false });
+  put(-10.5, -9.5, 'big', 1.05, { red: true }); put(10.8, -9, 'wide', 1.0, { red: false, day: '#79a63a' }); put(-13.5, 2.5, 'fruit', 0.95, { day: '#a5c93a', night: '#2a9fd6', red: false }); put(18.6, 0.5, 'apple', 0.95, { day: '#74b03a', red: false });
   put(1.5, -16, 'big', 1.15, { red: false }); put(-19, -15, 'wide', 1.1, { red: false }); put(17, -17, 'big', 1.1, { red: true }); put(15, 17, 'fruit', 0.9, { day: '#a5c93a', red: false }); put(-16, 16, 'big', 0.9, { red: false });
   put(-7.8, -7.6, 'bush', 0.9, { red: true }); put(7.6, -7.8, 'bush', 1, { red: false }); put(-8.6, 6.8, 'bush', 0.8, { red: false }); put(8.8, 8.2, 'bush', 0.75, { red: true });
   for (let i = 0, n = 0; i < 900 && n < 34; i++) { const a = r() * 6.283, d = 70 * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d; if (clear(x, z, 4.6)) { put(x, z, r() < 0.5 ? 'big' : 'wide', 0.8 + r() * 0.5); n++; } }
   for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + r() * 0.07, d = 80 + r() * 36; put(Math.cos(a) * d, Math.sin(a) * d, 'far', 1.05 + r() * 0.7); }
   for (let i = 0, n = 0; i < 300 && n < 20; i++) { const a = r() * 6.283, d = 66 * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d; if (clear(x, z, 3.2)) { put(x, z, 'bush', 0.8 + r() * 0.7); n++; } }
+  for (let i = list.length; i--;) { const { x, z } = list[i]; if (x > 4 && x < 26 && z > -3 && z < 34 && !(x > 18 && z < 6)) list.splice(i, 1); } // the plot, and the view onto it
   for (const t of list) {
     if (t.kind === 'far') continue; const bush = t.kind === 'bush';
     colliders.push({ x: t.x, z: t.z, r: (bush ? 0.8 : 0.62) * t.s }); shadeSpot(t.x, t.z, (bush ? 2 : 5) * t.s, 0.55);

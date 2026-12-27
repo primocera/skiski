@@ -74,6 +74,7 @@ export const U = {
   uEclipse:{ value: 0 },  // 1 while the Eclipse ultimate is up
   uWind:   { value: 1 },
   uRect:   { value: new THREE.Vector4(-4.3, -5.3, 4.3, 3.3) }, // no grass under the house
+  uPlot:   { value: new THREE.Vector4(4.7, -2.3, 13.5, 9.3) }, // nor in the vegetable garden, set by garden.js
   uEve:    { value: 0 },  // 0 day, 1 lamps fully lit
   uOut:    { value: 0 },  // 1 while the camera looks from the garden
   uPlayer: { value: new THREE.Vector3(0, 0, 0) }, // grass bends away from this

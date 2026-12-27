@@ -47,8 +47,7 @@ function wallCell(k, x, hole, style, last) { // one metre of wall centred at x, 
   }
   if (!hole || hole[2] - hole[1] / 2 > 0.8) { for (let i = 0; i < 4; i++) k.rbox(0.236, 0.66, 0.035, pc, { x: -0.375 + i * 0.25, y: 0.39, z: 0.016, r: 0.012, gloss: 0.3 }); k.rbox(1, 0.055, 0.07, rc, { y: 0.745, z: 0.03, r: 0.015, gloss: 0.4 }); }
   k.box(1, 0.1, 0.06, rc, { y: 0.05, z: 0.03 }).box(1, 0.11, 0.07, rc, { y: H - 0.055, z: 0.03 });
-  k.rbox(1, 0.42, 0.1, STONE, { y: 0.12, z: -TH - 0.02, r: 0.03 }).box(1, 0.13, 0.06, WOOD, { y: H - 0.07, z: -TH - 0.02 }).box(1, 0.09, 0.05, WOOD, { y: 0.4, z: -TH - 0.02 });
-  if (!hole && !last) k.box(0.1, 1.95, 0.05, WOOD, { y: 1.45, z: -TH - 0.02 });
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) k.ball(0.15, ['#b3ada0', '#a59d90', '#c2bbad'][(i * 2 + j + Math.round(x * 2 + 40)) % 3], { x: -0.4 + i * 0.2 + j * 0.09, y: 0.07 + j * 0.17, z: -TH - 0.0, sy: 0.72, sz: 0.55, sx: 0.85, seg: 9, grad: 0.3 }); // field stones along the foot of a smooth plaster wall
   k.box(1, 0.02, TH, rc, { y: CURB - 0.012, z: -TH / 2 }); // seen as the top edge once the wall is sliced
   k.pop();
 }
@@ -56,7 +55,8 @@ function buildWall(L, s, holes, style) {
   const k = new Kit3(), horiz = s === 0 || s === 3, n0 = horiz ? -L.W / 2 : Z0, n1 = horiz ? L.W / 2 : L.zf, h = L.W / 2;
   const T = s === 0 ? [0, Z0, 0] : s === 3 ? [0, L.zf, Math.PI] : s === 1 ? [-h, 0, Math.PI / 2] : [h, 0, -Math.PI / 2], sg = s === 0 || s === 2 ? 1 : -1; k.push(T[0], FY, T[1], T[2]);
   for (let i = n0; i < n1; i++) { if (s === 3 && (i === -1 || i === 0)) continue; wallCell(k, sg * (i + 0.5), holes[s + ',' + i], style); }
-  for (const e of [n0, n1]) { const x = sg * e + (sg * e > sg * (n0 + n1) / 2 ? 1 : -1) * TH / 2; k.rbox(TH + 0.08, WALL_H + 0.02, TH + 0.08, WOOD, { x, y: WALL_H / 2, z: -TH / 2, r: 0.03 }).box(TH + 0.02, 0.02, TH + 0.02, WOOD, { x, y: CURB - 0.01, z: -TH / 2 }); }
+  for (const e of [n0, n1]) { const x = sg * e + (sg * e > sg * (n0 + n1) / 2 ? 1 : -1) * TH / 2; k.cyl(0.17, 0.19, WALL_H + 0.02, PLASTER, { x, y: WALL_H / 2, z: -TH / 2, seg: 22, grad: 0.1 }).cyl(0.16, 0.16, 0.02, '#e2cfa8', { x, y: CURB - 0.01, z: -TH / 2, seg: 22 }); }
+  if (s === 2) cottage(k, L, holes);
   if (s === 3) { // the entrance
     const H = WALL_H, [, rc] = PANEL[style];
     for (const a of [-1, 1]) { k.push(a * 0.9, 0, 0); quads(k, -0.1, 0, 0.1, H, 0, -1); quads(k, -0.1, 0, 0.1, H, -TH, 0, true); k.pop(); k.rbox(0.14, 2.12, TH + 0.1, WOOD, { x: a * 0.8, y: 1.06, z: -TH / 2, r: 0.03 }).box(0.2, 0.02, TH, rc, { x: a * 0.9, y: CURB - 0.012, z: -TH / 2 });
@@ -66,16 +66,46 @@ function buildWall(L, s, holes, style) {
   }
   k.pop(); return k.arrays();
 }
+// The garden side: a Dutch door with its upper half open, a round-topped window and a climbing rose. They sit where the player has hung no window.
+const archPts = (w, h, n = 16) => { const r = w / 2, p = [[-r, 0], [r, 0]]; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI; p.push([Math.cos(a) * r, h - r + Math.sin(a) * r]); } return p; };
+const archGeo = (w, h) => new THREE.ShapeGeometry(new THREE.Shape(archPts(w, h).map(p => new THREE.Vector2(...p))));
+const archFrame = (k, w, h, t, c, z = 0) => { const p = archPts(w, h); k.tube([...p, p[0]].map(q => [q[0], q[1], z]), t, c, { seg: 6, tub: 54 }); };
+const ROSE = ['#ff8fb0', '#ffb3c8', '#fff1f0', '#f2648c'], LEAF = ['#4f9a3c', '#6fb648', '#3f8743'];
+function rose(k, pts, n, spread) { // pts: the stem; blossoms and leaves around it
+  k.tube(pts, 0.03, '#6b4a30', { seg: 5 }); const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), v = new THREE.Vector3(); for (let i = 0; i < n; i++) { c.getPoint(i / n, v); const a = i * 2.4, d = spread * (0.35 + 0.65 * ((i * 7) % 10) / 9), x = v.x + Math.cos(a) * d, y = v.y + Math.sin(a) * d * 0.8, z = v.z + 0.05 + 0.03 * Math.sin(i * 3); k.leaf(0.17, 0.11, LEAF[i % 3], { x, y, z, ry: a, rx: 0.7, bend: 0.3 }); if (i % 3 === 0) k.ball(0.062, ROSE[(i / 3 | 0) % 4], { x: x + 0.03, y: y + 0.02, z: z + 0.05, seg: 9 }).ball(0.036, '#ffd9e4', { x: x + 0.035, y: y + 0.03, z: z + 0.095, seg: 7 }); }
+}
+function cottage(k, L, holes) {
+  const free = i => i >= Z0 && i < L.zf && !holes['2,' + i], out = x => { k.push(x, 0, -TH - 0.02, Math.PI); }; let door = [0, 1, -1, 2, -2, -3, -4, 3, 4].find(free), win = [-3, -4, -2, 1, 2, 3].find(i => free(i) && free(i + 1) && (door === undefined || door < i - 0 || door > i + 1));
+  if (door !== undefined) { out(door + 0.5); k.add(archGeo(1.0, 2.12), '#fff3dc', { z: 0.02, grad: 0 }).add(archGeo(0.84, 2.02), '#5a3a28', { y: 0.02, z: 0.035, grad: 0 }); archFrame(k, 1.0, 2.14, 0.045, '#fff3dc', 0.05); k.rbox(0.82, 0.98, 0.07, '#e8734f', { y: 0.53, z: 0.07, r: 0.02, gloss: 0.4 }).rbox(0.58, 0.62, 0.03, '#f08a64', { y: 0.53, z: 0.11, r: 0.02, gloss: 0.4 }).rbox(0.92, 0.07, 0.2, '#c98a4e', { y: 1.05, z: 0.12, r: 0.02 }).ball(0.035, '#f2c14e', { x: 0.3, y: 0.86, z: 0.13, gloss: 1.5 }).rbox(1.2, 0.12, 0.46, STONE, { y: 0.02, z: 0.26 });
+    k.add(archGeo(0.78, 0.9), '#ffce86', { y: 1.08, z: 0.045, grad: 0.4, glow: 0.7 }); k.push(-0.4, 1.09, 0.08, -1.9); k.add(new THREE.ExtrudeGeometry(new THREE.Shape([[0, 0], [0.76, 0], [0.76, 0.5], [0.66, 0.74], [0.5, 0.86], [0.38, 0.9], [0.2, 0.84], [0.06, 0.66], [0, 0.5]].map(p => new THREE.Vector2(...p))), { depth: 0.05, bevelEnabled: false }), '#e8734f', { gloss: 0.4 }); k.pop(); // the upper half stands open
+    k.lathe([[0, 0], [0.1, 0], [0.13, 0.16], [0.11, 0.17]], '#3f9fb0', { x: -0.2, y: 1.09, z: 0.14, gloss: 0.6 }); for (let i = 0; i < 5; i++) k.ball(0.055, i % 2 ? '#fff4ea' : '#ffd05a', { x: -0.2 + Math.sin(i * 1.26) * 0.07, y: 1.32, z: 0.14 + Math.cos(i * 1.26) * 0.06, seg: 8 }); k.pop(); }
+  if (win !== undefined) { out(win + 1); k.push(0, 0.72, 0); k.add(archGeo(1.34, 1.5), '#d9964e', { z: 0.02, grad: 0.35, glow: 0.7 }); archFrame(k, 1.36, 1.52, 0.06, '#fff3dc', 0.05); k.box(0.045, 0.95, 0.05, '#fff3dc', { y: 0.46, z: 0.05 }).box(1.32, 0.045, 0.05, '#fff3dc', { y: 0.86, z: 0.05 }); for (const a of [-0.62, 0, 0.62]) k.box(0.035, 0.6, 0.045, '#fff3dc', { x: Math.sin(a) * 0.32, y: 0.86 + Math.cos(a) * 0.32, z: 0.05, rz: -a }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.cyl(0.07, 0.09, 0.78, '#fff6ea', { x: s * (0.56 - i * 0.11), y: 0.46, z: 0.03, sz: 0.3, seg: 8 }); k.lathe([[0, 0], [0.09, 0.01], [0.12, 0.08], [0.06, 0.16], [0, 0.17]], '#e8596a', { x: 0.16, y: 0.02, z: 0.07, sz: 0.6, gloss: 0.7 });
+    k.rbox(1.6, 0.2, 0.26, '#3f9a8c', { y: -0.12, z: 0.16, r: 0.04 }); for (let i = 0; i < 11; i++) { const x = -0.7 + i * 0.14; k.ball(0.085, LEAF[i % 3], { x, y: 0.0, z: 0.17 + (i % 2) * 0.05, seg: 8 }).ball(0.055, ['#ff7aa8', '#fff4ea', '#ffd05a', '#b98cf0'][i % 4], { x: x + 0.03, y: 0.07 + (i % 3) * 0.025, z: 0.21 + (i % 2) * 0.04, seg: 8 }); if (i % 2) k.leaf(0.24, 0.07, LEAF[(i + 1) % 3], { x, y: -0.02, z: 0.28, rx: 1.3 }); } k.pop(); k.pop(); }
+  const rx = L.zf - 0.3; out(rx); rose(k, [[0, 0, 0.08], [-0.08, 0.8, 0.09], [0.06, 1.6, 0.09], [0, 2.48, 0.1]], 60, 0.24); k.pop(); // up the corner
+}
+/** Height of the rounded roof, 0 at the ridge line, 1 at the eaves. */
+const roofY = u => 1 - Math.pow(u, 1.75);
 function buildRoof(L) {
-  const k = new Kit3(), W = L.W + 1, D = L.D + 1.1, zc = Z0 + L.D / 2, rise = D * 0.36, len = Math.hypot(D / 2, rise), a = Math.atan2(rise, D / 2), rows = Math.round(len / 0.46), cols = Math.round(W / 0.5), T = ['#c8553d', '#d4654a', '#b94a35', '#dc7556'];
-  k.push(0, FY + WALL_H, zc);
-  for (const s of [0, Math.PI]) { k.push(0, 0, 0, s); k.push(0, rise, 0, 0, a); k.box(W, 0.06, len, WOOD, { z: len / 2, y: -0.02 }); for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) k.rbox(W / cols * 0.98, 0.07, 0.56, T[(r * 7 + c * 5 + (r * c) % 3) % 4], { x: -W / 2 + (c + 0.5) * W / cols, y: 0.055 + (r % 2) * 0.012, z: (r + 0.55) * len / rows, rx: -0.07, r: 0.025, gloss: 0.25 }); k.pop(); k.pop(); }
-  k.rbox(W + 0.1, 0.16, 0.26, '#a3402e', { y: rise + 0.08, r: 0.05 });
-  for (const s of [-1, 1]) { const g = new THREE.BufferGeometry(), x = 0, h = L.D / 2 + TH; g.setAttribute('position', new THREE.Float32BufferAttribute([x, 0, h, x, 0, -h, x, h * 0.72, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([s, 0, 0, s, 0, 0, s, 0, 0], 3)); if (s < 0) { const P = g.attributes.position; P.setXYZ(0, x, 0, -h); P.setXYZ(1, x, 0, h); } k.add(g, PLASTER, { x: s * (L.W / 2 + TH) }); const X = s * (L.W / 2 + TH + 0.02); k.box(0.08, h * 0.72, 0.13, WOOD, { x: X, y: h * 0.36 }).box(0.08, 0.13, L.D, WOOD, { x: X, y: 0.06 }).cyl(0.36, 0.36, 0.05, '#ffd98c', { x: X, y: h * 0.27, rz: 1.5708, seg: 20, glow: 1.1 }).tor(0.36, 0.05, WOOD, { x: X, y: h * 0.27, ry: 1.5708, seg: 20 }); }
-  // dormer with a glowing window, and the kitchen chimney
-  k.push(0, rise * 0.34, D * 0.29); k.rbox(1.5, 1.05, 1.3, PLASTER, { y: 0.35, z: -0.2, r: 0.03 }).box(0.8, 0.7, 0.06, '#ffd98c', { y: 0.4, z: 0.46, glow: 1.3 }).box(0.05, 0.7, 0.09, WOOD, { y: 0.4, z: 0.46 }).box(0.8, 0.05, 0.09, WOOD, { y: 0.4, z: 0.46 }); for (const s of [-1, 1]) k.rbox(1.12, 0.1, 1.9, '#c8553d', { x: s * 0.46, y: 1.12, z: -0.25, rz: -s * 0.68, r: 0.03 }).box(0.09, 0.8, 0.1, WOOD, { x: s * 0.44, y: 0.4, z: 0.46 }); k.box(0.95, 0.09, 0.1, WOOD, { y: 0.03, z: 0.47 }); k.add(new THREE.CylinderGeometry(0.0001, 0.62, 0.5, 4, 1), PLASTER, { y: 1.05, z: 0.08, ry: 0.785, sz: 0.5 }); k.pop();
+  const k = new Kit3(), W = L.W + 1, D = L.D + 1.1, zc = Z0 + L.D / 2, rise = D * 0.36, cols = Math.round(W / 0.5), T = ['#c8553d', '#d4654a', '#b94a35', '#dc7556'];
+  k.push(0, FY + WALL_H, zc); const R0 = D / 2, crv = Array.from({ length: 61 }, (_, i) => [rise * roofY(i / 60), R0 * i / 60]), sum = [0]; for (let i = 1; i < 61; i++) sum.push(sum[i - 1] + Math.hypot(crv[i][0] - crv[i - 1][0], crv[i][1] - crv[i - 1][1])); const at = q => { let i = 1; while (i < 60 && sum[i] < q * sum[60]) i++; const f = (q * sum[60] - sum[i - 1]) / (sum[i] - sum[i - 1]), y = crv[i - 1][0] + (crv[i][0] - crv[i - 1][0]) * f, z = crv[i - 1][1] + (crv[i][1] - crv[i - 1][1]) * f; return [y, z, Math.atan2(crv[i - 1][0] - crv[i][0], crv[i][1] - crv[i - 1][1])]; }, n = Math.round(sum[60] / 0.44);
+  for (const s of [0, Math.PI]) { k.push(0, 0, 0, s); for (let r = 0; r < n; r++) { const [y, z, e] = at((r + 0.5) / n); k.box(W, 0.06, sum[60] / n + 0.08, WOOD, { y: y - 0.03, z, rx: e }); for (let c = 0; c < cols; c++) { const x = -W / 2 + (c + 0.5 + (r % 2 ? 0.25 : -0.25) * (c && c < cols - 1 ? 1 : 0)) * W / cols, col = T[(r * 7 + c * 5 + (r * c) % 3) % 4]; k.push(x, y + 0.045, z, 0, e - 0.09); k.rbox(W / cols * 0.98, 0.07, 0.4, col, { z: -0.06, r: 0.025, gloss: 0.25 }).cyl(W / cols * 0.49, W / cols * 0.49, 0.07, col, { z: 0.14, seg: 14, gloss: 0.25, sz: 0.62 }); k.pop(); } } k.pop(); } // rounded tiles, like scales
+  for (let i = 0; i < W * 2.4; i++) k.ball(0.17, T[i % 4], { x: -W / 2 + 0.1 + i / 2.4, y: rise + 0.03, sy: 0.8, sx: 1.35, seg: 12, gloss: 0.25 });
+  const prof = f => { const p = []; for (let i = -24; i <= 24; i++) p.push(f(i / 24)); return p; }, gable = prof(u => new THREE.Vector2(u * (L.D / 2 + TH), Math.max(0, rise * roofY(Math.abs(u) * (L.D / 2 + TH) / R0) - 0.06)));
+  for (const s of [-1, 1]) { const X = s * (L.W / 2 + TH), g = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(L.D / 2 + TH, 0), ...[...gable].reverse(), new THREE.Vector2(-L.D / 2 - TH, 0)])); k.push(X, 0, 0, s * Math.PI / 2); k.add(g, PLASTER, { grad: 0.06 }); k.tube(prof(u => [u * R0, rise * roofY(Math.abs(u)) - 0.03, 0.42]), 0.085, '#fff3dc', { seg: 7, tub: 70 });
+    // an arched window under the ridge, with a little balcony of flowers
+    k.push(0, rise * 0.22, 0.03); k.add(archGeo(1.1, 1.36), '#d9964e', { grad: 0.35, glow: 0.8 }); archFrame(k, 1.12, 1.38, 0.06, '#fff3dc', 0.03); k.box(0.045, 1.34, 0.05, '#fff3dc', { y: 0.68, z: 0.03 }); for (const q of [-1, 1]) k.tube([[q * 0.03, 0.72, 0.03], [q * 0.28, 0.94, 0.03], [q * 0.53, 0.82, 0.03]], 0.02, '#fff3dc', { seg: 5 }); k.rbox(1.5, 0.16, 0.3, '#3f9a8c', { y: -0.1, z: 0.14, r: 0.04 }); for (let i = 0; i < 9; i++) k.ball(0.09, LEAF[i % 3], { x: -0.62 + i * 0.155, y: 0.02, z: 0.17, seg: 8 }).ball(0.058, ROSE[i % 4], { x: -0.6 + i * 0.15, y: 0.1 + (i % 2) * 0.03, z: 0.22, seg: 8 }); k.pop();
+    { const e = -s * (L.D / 2 - 0.12), q = (u, y) => [e * u, y, 0.1]; rose(k, [q(0.985, -0.1), q(0.9, 0.42), q(0.72, 0.95), q(0.5, 1.35), q(0.3, 1.95)], 64, 0.26); } k.pop(); }
+  // a sleepy eyebrow window in the roof, and the kitchen chimney
+  { const y0 = rise * roofY(0.62) - 0.05, z0 = R0 * 0.62; k.push(0, y0, z0 - 0.1); k.add(new THREE.ExtrudeGeometry(new THREE.Shape(archPts(1.3, 0.98).map(p => new THREE.Vector2(...p))), { depth: 1.5, bevelEnabled: false }), PLASTER, { z: -1.2, y: -0.1 }).add(archGeo(0.92, 0.72), '#d9964e', { y: 0.02, z: 0.32, glow: 1.1 }); archFrame(k, 0.94, 0.74, 0.045, '#fff3dc', 0.33); k.box(0.04, 0.7, 0.04, '#fff3dc', { y: 0.36, z: 0.34 }); for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) { const a = (i + 0.5) / 9 * Math.PI; k.rbox(0.3, 0.07, 0.48, T[(i * 3 + j * 5) % 4], { x: Math.cos(a) * 0.74, y: 0.23 + Math.sin(a) * 0.72, z: 0.24 - j * 0.42, rz: a - Math.PI / 2, r: 0.025, gloss: 0.25 }); } k.pop(); }
   k.rbox(0.72, 1.7, 0.72, STONE, { x: -L.W * 0.29, y: rise * 0.9, z: -D * 0.2, r: 0.05 }).rbox(0.9, 0.16, 0.9, '#8f897e', { x: -L.W * 0.29, y: rise * 0.9 + 0.88, z: -D * 0.2, r: 0.04 });
   k.pop(); return k.arrays();
+}
+
+/** The roof's shadow comes from a plain bent sheet: nobody sees the difference, and the shadow pass saves thousands of shingles. */
+function roofShade(L) {
+  const k = new Kit3(), W = L.W + 1, D = L.D + 1.1, zc = Z0 + L.D / 2, rise = D * 0.36, R0 = D / 2, N = 12; k.push(0, FY + WALL_H, zc);
+  for (const s of [0, Math.PI]) { k.push(0, 0, 0, s); for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N, ya = rise * roofY(a), yb = rise * roofY(b), dz = R0 / N, dy = yb - ya; k.box(W, 0.1, Math.hypot(dz, dy) + 0.03, WOOD, { y: (ya + yb) / 2, z: (a + b) / 2 * R0, rx: Math.atan2(-dy, dz) }); } k.pop(); }
+  k.box(0.8, 1.7, 0.8, STONE, { x: -L.W * 0.29, y: rise * 0.9, z: -D * 0.2 }); k.pop(); return k.build();
 }
 
 function signTexture() {
@@ -86,7 +116,7 @@ function signTexture() {
 export function createRoom(scene, layout) {
   const root = new THREE.Group(); scene.add(root); const main = new THREE.Mesh(new THREE.BufferGeometry(), kitMat({ side: THREE.DoubleSide })); main.castShadow = main.receiveShadow = true; root.add(main);
   const walls = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.BufferGeometry(), kitMat({ side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; m.cut = 9; root.add(m); return m; });
-  const roof = new THREE.Mesh(new THREE.BufferGeometry(), kitMat({ side: THREE.DoubleSide })); roof.castShadow = roof.receiveShadow = true; root.add(roof); let roofFor = '';
+  const roof = new THREE.Mesh(new THREE.BufferGeometry(), kitMat({ side: THREE.DoubleSide })); roof.receiveShadow = true; root.add(roof); const shade = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide })); root.add(shade); let roofFor = '';
   const paneMat = new THREE.MeshBasicMaterial({ color: '#ffb250', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }), panes = new THREE.Group(); root.add(panes); // evening light in the windows, seen from the garden
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.54), new THREE.MeshStandardMaterial({ map: signTexture(), roughness: 0.6 })); root.add(sign); sign.material.emissive.set('#ffffff'); sign.material.emissiveMap = sign.material.map;
   const R = { main, walls, roof, root, lamps: [], hidden: [], tris: 0 };
@@ -113,7 +143,7 @@ export function createRoom(scene, layout) {
     main.geometry.dispose(); main.geometry = bake(parts, lamps, ao);
     walls.forEach((m, s) => { m.geometry.dispose(); m.geometry = bake([{ a: buildWall(L, s, holes, L.d.wall), shade: 0 }, ...wp[s].map(q => ({ ...q, shade: 0 }))], lamps); });
     for (const m of [...panes.children]) { panes.remove(m); m.geometry.dispose(); } for (const t of L.d.items) { const q = ITEMS[t.id].hole; if (!q || R.hidden.includes(t)) continue; const c = L.center(t), m = new THREE.Mesh(q[3] ? new THREE.CircleGeometry(q[0] / 2, 24) : new THREE.PlaneGeometry(q[0], q[1]), paneMat); m.position.set(c.x - Math.sin(c.ry) * 0.06, FY + q[2], c.z - Math.cos(c.ry) * 0.06); m.rotation.y = c.ry; panes.add(m); }
-    const rk = L.W + ',' + L.D; if (rk !== roofFor) { roofFor = rk; roof.geometry.dispose(); roof.geometry = bake([{ a: buildRoof(L), shade: 0 }], []); }
+    const rk = L.W + ',' + L.D; if (rk !== roofFor) { roofFor = rk; roof.geometry.dispose(); roof.geometry = bake([{ a: buildRoof(L), shade: 0 }], []); shade.geometry.dispose(); shade.geometry = roofShade(L); }
     sign.position.set(0, FY + 3.02, L.zf + TH + 0.52); const f = FLOORS[L.d.floor], w = PAPERS[L.d.wall]; STYLE.uFK.value = f[1]; STYLE.uFA.value.set(f[2]); STYLE.uFB.value.set(f[3]); STYLE.uWK.value = w[1]; STYLE.uWA.value.set(w[2]); STYLE.uWB.value.set(w[3]);
     U.uRect.value.set(-h - 0.4, Z0 - 0.4, h + 0.4, L.z1 + 0.45); R.tris = [main, roof, ...walls].reduce((a, m) => a + m.geometry.attributes.position.count / 3, 0);
   };
@@ -123,9 +153,9 @@ export function createRoom(scene, layout) {
     const h = layout.W / 2;
     walls.forEach((m, s) => { const over = s === 0 ? Z0 - cam.z : s === 3 ? cam.z - layout.zf : s === 1 ? -h - cam.x : cam.x - h, want = out > 0.5 || over < 0.4 ? WALL_H + FY + 0.45 : CURB + FY; m.cut = damp(m.cut, want, slow ? 4 : 9, dt); const u = m.material.userData.u.uCut; u.value = m.cut > WALL_H + FY + 0.3 ? 9 : m.cut; m.castShadow = m.cut > 1.6; });
     paneMat.opacity = 0.62 * U.uEve.value * smooth(0.5, 1, out); panes.visible = paneMat.opacity > 0.01;
-    roof.material.userData.u.uFade.value = smooth(0.35, 0.95, out); roof.visible = out > 0.36; roof.castShadow = out > 0.7; sign.visible = walls[3].cut > 2.6; sign.material.emissiveIntensity = 0.55 * U.uEve.value;
+    roof.material.userData.u.uFade.value = smooth(0.35, 0.95, out); roof.visible = out > 0.36; shade.visible = shade.castShadow = out > 0.7; sign.visible = walls[3].cut > 2.6; sign.material.emissiveIntensity = 0.55 * U.uEve.value;
   };
-  R.lampAt = (x, y, z, c) => { c.setRGB(0, 0, 0); for (const q of R.lamps) { const dx = q.x - x, dy = q.y - y, dz = q.z - z, dd = dx * dx + dy * dy + dz * dz; if (dd > q.r * q.r) continue; const f = 1 - dd / (q.r * q.r), w = 0.62 * q.i * f * f / (0.7 + dd * 0.42); c.r += q.c.r * w; c.g += q.c.g * w; c.b += q.c.b * w; } return c; };
+  R.root = root; R.lampAt = (x, y, z, c) => { c.setRGB(0, 0, 0); for (const q of R.lamps) { const dx = q.x - x, dy = q.y - y, dz = q.z - z, dd = dx * dx + dy * dy + dz * dz; if (dd > q.r * q.r) continue; const f = 1 - dd / (q.r * q.r), w = 0.62 * q.i * f * f / (0.7 + dd * 0.42); c.r += q.c.r * w; c.g += q.c.g * w; c.b += q.c.b * w; } return c; };
   R.floorY = (x, z) => { const h = layout.W / 2 + 0.1, dx = Math.abs(x) - h, dz = Math.max(z - layout.z1 - 0.35, Z0 - z), d = Math.max(dx, dz), g = heightAt(x, z); return d <= 0 ? FY : d < 0.35 ? FY + (g - FY) * d / 0.35 : g; };
   return R;
 }
