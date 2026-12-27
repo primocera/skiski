@@ -1,12 +1,12 @@
 // The World Serpent, end of the Sky Ruins, on the round island of areas/skyring.js. Same interface as the others in greats.js: rests, wakes, lets go, falls, pays once.
-// (1) a mountain range behind the island opens its eyes and coils round it. (2) bite and storm breath; its scales are too thick, only a head pinned by a harpoon can be hurt, in the eye. (3) the island breaks: leaping from piece to piece under the lightning.
+// (1) a mountain range behind the island opens its eyes and coils round it. (2) bite and storm breath; every blow counts, more when its head is down, most in the eye when a harpoon pins it. (3) the island breaks: leaping from piece to piece under the lightning.
 // (4) up its back, three storm crystals. (5) the bell of the ruins stuns it, last blow. Every attack is red on the ground first; nothing of it can be parried.
 import * as THREE from 'three';
 import { makeStatus } from './foes2.js'; import { RING, REST, SIZE } from '../areas/skyring.js';
 const { sin: S, cos: C, min, max, hypot, atan2, asin, abs, PI } = Math, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a = 0, b = 1) => max(a, min(b, v)), soft = u => u * u * (3 - 2 * u), lerp = (a, b, t) => a + (b - a) * t, v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const SERPENT = { title: 'World Serpent', sub: 'The mountains wake', land: 'skyland', x: RING.x, z: RING.z, wake: 9, leash: RING.r + 10, hp: 3000, embers: 400, again: 'Ring the bell', rest: 'The storm lets go', win: 'You feel sturdier', dmg: { bite: 38, breath: 30, bolt: 28, shock: 20 },
   // share of its life at which each part of the fight ends; how long it warns, how long the head lies there, in the three parts that are fought on the island
-  ends: [.55, .30, 0], warn: { bite: [1.3, 1.15, 1], breath: [1.45, 1.3, 1.1], bolt: 1.5, ring: .85 }, lies: [2.4, 2.3, 1], pin: 6.5, stun: 7.5, wind: 14, bell: 11 };
+  ends: [.55, .30, 0], warn: { bite: [1.3, 1.15, 1], breath: [1.45, 1.3, 1.1], bolt: 1.5, ring: .85 }, lies: [4.2, 3.8, 1], pin: 6.5, stun: 7.5, wind: 14, bell: 11 };
 export function createWorldSerpent(G) {
   const D = SERPENT, X = D.dmg, { fx, audio, tells, ui } = G; const CX = RING.x, CZ = RING.z, Y = RING.y, R = RING.r, V = v3(), TONE = ['#9fc4ff', '#e8f2ff', '#5a78c8'].map(c => fx.c3(c)), HOT = ['#ff4a30', '#ff8a50', '#ff3020'].map(c => fx.c3(c)), GOLD = ['#ffd070', '#fff0c0', '#ff9a30'].map(c => fx.c3(c));
   const b = { id: 'serpent', wild: true, title: D.title, p: v3(CX, 0, CZ), a: null, on: false, hp: D.hp, max: D.hp, r: 1.5, h: 3, dx: 0, dz: 1, poise: 100, phase: 1, part: 0, st: 'rest', kind: 'boss', now: null, stun: false, inv: false, air: 0, ownStatus: true, frame: 1, low: 17, wide: 10, open: false, lie: false, next: '', move: '', hurt, spot };
@@ -43,10 +43,10 @@ export function createWorldSerpent(G) {
       const k = t / time; h.lerp(Q.set(CX + st[0] * (R + 4 + 2.5 * k), Y + 6.4 + 2 * k, CZ + st[1] * (R + 4 + 2.5 * k)), ease(5)); look.lerp(Q.set(ox + dx * len, Y, oz + dz * len), ease(9)); if (Math.random() < .5) bit(h.x + dx * 5 + rnd(-1, 1), h.y - 2, h.z + dz * 5, 0, -2, 0, .5, .4); yield; t += dt; }
     b.now = null; const e = len - 6.4, x1 = ox + dx * e, z1 = oz + dz * e; look.set(ox + dx * 60, Y + 1.8, oz + dz * 60); audio.sfx('bossswing', { pitch: .5 }); yield* to(x1, Y + 1.9, z1, .2, u => u * u); { const x = hx() - ox, z = hz() - oz, on = x * dx + z * dz, off = abs(x * dz - z * dx); if (on > -2 && on < len + .3 && off < W0 / 2 && up()) G.strike(X.bite, b, null, true); }
     head.set(x1 + dx * 5, 0, z1 + dz * 5); tail.set(ox, 0, oz); lying = 1; V.set(x1 + dx * 3, Y + .1, z1 + dz * 3); fx.crash(V, 4); audio.sfx('slam', { pitch: .6 }); G.shake(1); ring.knock(ring.piece(V.x, V.z, -1.5), -5); fired = null;
-    if (last) { b.lie = true; let l = D.lies[b.part]; while (l > 0 && !fired) { P.tilt = S(T * 30) * .02; yield; l -= dt; } b.lie = false; if (fired) { yield* pinned(fired); return true; } } else yield* wait(.22);
+    if (last) { b.lie = true; let l = D.lies[b.part]; while (l > 0 && !fired && !over()) { P.tilt = S(T * 30) * .02; yield; l -= dt; } b.lie = false; if (fired) { yield* pinned(fired); return true; } } else yield* wait(.22);
     lying = null; yield* to(CX + st[0] * (R + 3), Y + 6.5, CZ + st[1] * (R + 3), last ? .8 : .45); return false;
   }
-  // the harpoon is in: the only time it can be hurt
+  // the harpoon is in: now it is hurt the most
   function* pinned(q) {
     const p = ring.harp(q), a = v3(q.x, 1.7, q.z).add(ring.off[q.i]), s = hx() > h.x ? 1 : -1, e = v3(); let t = 0; audio.sfx('clang', { pitch: .6 }); audio.sfx('bossswing', { pitch: 1.2 }); G.shake(.5); ring.line.visible = true; const aim = () => { e.set((h.x + p.x) / 2 - CX + (h.x - p.x) * .1, 2.6, (h.z + p.z) / 2 - CZ + (h.z - p.z) * .1); };
     while (t < .14) { aim(); shoot(q, a, e, t / .14); yield; t += dt; } shoot(q, a, e, 1); cry(.8); audio.sfx('hit', { pitch: .5 }); G.slow(.35, .45); ui.toast('Strike the eye!'); q.cool = D.wind;
@@ -118,8 +118,8 @@ export function createWorldSerpent(G) {
     lying = null; ring.swing = .4; audio.sfx('tollbell'); cry(.45); look.set(CX, Y + 30, CZ - 10); yield* to(CX, Y + 15, CZ - R - 5, 1.5); audio.sfx('roar', { pitch: .4 }); look.set(CX, Y + 50, CZ - 60); let t = 0; while (t < 2.6) { t += dt; P.sink = t * t * 7.5; P.tilt = t * .5; ring.dark = max(0, 1 - t / 2.2); G.shake(max(.1, .6 - t * .2)); if (Math.random() < .6) bit(h.x + rnd(-6, 6), Y + rnd(-6, 8), CZ - R - rnd(2, 9), 0, rnd(2, 6), 0, 1, .6, GOLD); yield; } audio.sfx('quake', { vol: .9 }); ring.pose = null; film = null; G.cut(); b.p.set(CX, 0, CZ); G.guardDead(b, D); yield* wait(2.4); b.on = false; rest(); G.save(true); }
 
   function hurt(dmg, dx, dz, o = {}) {
-    if (!b.on || b.st !== 'fight') return false; if (!b.open) { if (!o.dot) { fx.number(V.set(b.p.x, b.p.y + 4, b.p.z), 0, false); if (!told) { told = true; ui.toast('Its scales are too thick. Pin the head with a harpoon'); } } return false; }
-    if (!o.dot) dmg *= 1.6; dmg = max(1, Math.round(dmg * (o.dot ? 1 : rnd(.93, 1.07)))); b.hp = max(b.part < 2 ? floorHp() : 0, b.hp - dmg); const e = eyeAt(b.side || 1); V.set(e.x, e.y, e.z + .4); if (o.dot) fx.number(V, dmg, false); else { fx.hit(V, { x: dx, z: dz }, true); fx.number(V.setY(e.y + 1.2), dmg, true); audio.sfx('crit', { pitch: .75 }); G.shake(.2); }
+    if (!b.on || b.st !== 'fight') return false; if (b.inv) return false; if (!b.open) { dmg *= lying ? 1 : .55; if (!o.dot && !told) { told = true; ui.toast('Fire a harpoon when its head is down. The eye hurts it most'); } }
+    else if (!o.dot) dmg *= 1.6; dmg = max(1, Math.round(dmg * (o.dot ? 1 : rnd(.93, 1.07)))); b.hp = max(b.part < 2 ? floorHp() : b.open ? 0 : 1, b.hp - dmg); const e = eyeAt(b.side || 1); V.set(e.x, e.y, e.z + .4); if (o.dot) fx.number(V, dmg, false); else { fx.hit(V, { x: dx, z: dz }, true); fx.number(V.setY(e.y + 1.2), dmg, true); audio.sfx('crit', { pitch: .75 }); G.shake(.2); }
     if (b.hp <= 0) { b.hp = 0; b.st = 'die'; calm(); b.status.clear(); G.foes.clearShots(); run = fall(); } return true;
   }
   function spot() { if (b.st !== 'fight' || b.inv) return null; if (b.part === 2 && !rung && bellT <= 0) { const p = ring.bellAt(); if (hypot(hx() - p.x, hz() - p.z) < 3) return { text: 'Ring the bell', fn: toll }; }
