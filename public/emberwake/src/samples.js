@@ -19,9 +19,10 @@ export const PLAY = {
   spell: S('cape-blink', 1.1, .7), wisps: S('wand', 1, .8), roots: S('hit-wood', .8), veil: S('cape-blink', .85), enchant: S('cape-blink', .9), mana: S('cape-blink', .8), shield: S('hit-ice', .8, .7), sell: S('sell-witch'),
   // voices
   tallow0: S('tallow-1'), tallow1: S('tallow-2'), tallow2: S('tallow-3'), // the line the shop shows
-  herhit: S(['hero-hit1', 'hero-hit2']), herhurt: S('hero-hurt'), herfall: S('hero-fall'), hermana: S('hero-mana') };
+  herhurt: S('hero-hurt'), herfall: S('hero-fall'), hermana: S('hero-mana') };
 for (const k of ['flesh', 'imp', 'bone', 'cloth', 'wood', 'stone', 'ice', 'glass', 'metal', 'wolf', 'ghost', 'griffin', 'ogre', 'slime']) PLAY['of-' + k] = S('hit-' + k);
 for (const k of ['grass', 'stone', 'snow', 'wood']) PLAY['step-' + k] = S('step-' + k);
+/** made-up sounds of the fight: silent until they have a recording (user, 27 Dec) */ export const OUT = new Set('bosstell bossswing charge cinder roar bossdown pillar tell stagger wisp notice circle swipe frost draw herhit'.split(' '));
 /** loud things let the music step back, voices keep their own pitch, and these keep a pause between two */
 export const EXACT = /^(her|tallow|giantwho|snakespeak)/, PAUSE = { hermana: 3, hop: .3, herhurt: .9, crit: .05, kinghit: .06 };
 // only loaded in the lands where they are heard
