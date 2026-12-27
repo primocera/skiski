@@ -65,7 +65,7 @@ export function createBoss(G) {
   function hurt(dmg, dx, dz, o = {}) {
     if (!b.on || b.st === 'die') return false; if (b.inv) { fx.number(V.set(b.p.x, b.p.y + 4, b.p.z), 0, false); return false; }
     const crit = b.stun || o.crit; if (b.stun) dmg *= 1.6; dmg = Math.max(1, Math.round(dmg * (.93 + Math.random() * .14))); b.hp -= dmg; if (!b.stun) b.poise -= (o.poise || 8) * .22;
-    b.a.flash('#ffffff'); V.set(b.p.x - dx * 1, b.p.y + 1.7, b.p.z - dz * 1); fx.hit(V, { x: dx, z: dz }, !!crit); V.y += 2.6; fx.number(V, dmg, !!crit); audio.sfx(crit ? 'crit' : 'hit', { pitch: .8 });
+    b.a.flash('#ffffff'); V.set(b.p.x - dx * 1, b.p.y + 1.7, b.p.z - dz * 1); fx.hit(V, { x: dx, z: dz }, !!crit); V.y += 2.6; fx.number(V, dmg, !!crit); audio.blow({ arm: G.S.weapon, kind: 'boss', crit, skill: o.skill, big: 1 });
     if (b.hp <= 0) die(); else if (b.poise <= 0 && !b.stun) run = stunned(); return true;
   }
   function die() { b.hp = 0; b.st = 'die'; b.t = 0; b.now = null; run = null; tells.clear(); clearWaves(); G.foes.clearShots(); G.foes.removeSummons(); anim('die'); audio.sfx('roar', { pitch: .7 }); G.slow(.18, 1.6); G.shake(1.2); G.post.flash('#ffe0b0', .8); G.bossDead(hard); }

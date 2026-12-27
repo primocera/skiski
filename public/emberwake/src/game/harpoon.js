@@ -16,7 +16,7 @@ export function createHarpoon(G) {
     swing(s, k) { make(); const t = H.near?.f, dir = new THREE.Vector3(H.dx, 0, H.dz), pos = hand(new THREE.Vector3()).addScaledVector(dir, .6), me = fly = { pos, dir, back: false, remove() { me.back = true; } };
       const sh = { pr: me, dir, sp: FAST, t: 0, life: (s.reach - .9) / FAST, mine: true, dmg: s.dmg * k, y: t ? t.p.y + Math.min(1.5, t.h * .45) : H.p.y + .95, r: .4, o: { knock: s.knock, poise: s.poise, crit: H.riposte > 0 } };
       sh.hit = new Set(); const add = sh.hit.add; sh.hit.add = f => { add.call(sh.hit, f); fx.land('frost', f.p, f.h * .6); G.stop(s.stop); G.shake(.2); H.riposte = 0; H.en = Math.min(100, H.en + (H.buffs.focus ? 7 : 3.5)); if (small(f)) pull = { f, t: 0 }; setTimeout0(() => { if (f.st !== 'die') G.shop.onHit(f, sh.dmg, dir.x, dir.z); }); return sh.hit; };
-      foes.shot(sh); audio.sfx('spear', { pitch: .8 }); audio.sfx('cast', { pitch: 1.2, vol: .6 }); },
+      foes.shot(sh); audio.sfx('harpoonshot'); },
     // the wreck gives it up
     fell(f) { if (f.kind !== 'wreck' || S.own.harpoon) return; S.harpoonAt = [+f.p.x.toFixed(2), +f.p.z.toFixed(2)]; sprites.want?.('harpoon'); G.save?.(); },
     spots(add) { const p = S.harpoonAt; if (p && !S.own.harpoon && G.region === 'lake') add({ x: p[0], z: p[1] }, 2.4, 'Take the harpoon', api.take, .5); },

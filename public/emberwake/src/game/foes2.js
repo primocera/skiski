@@ -24,7 +24,7 @@ FOES2.mage = { name: 'Hooded mage', hp: 130, speed: 2.9, dmg: 22, see: 12, reach
 FOES2.wreck = { name: 'Wreckback', hp: 620, speed: 2.1, dmg: 32, see: 5, reach: 3.6, r: 1.3, h: 5, poise: 150, tell: 1.25, act: .24, rec: 1.7, shape: 'cone', range: 4, arc: 130, ridge: { len: 4, width: 1.8, dmg: 22 }, heavy: true, turn: 3, wake: 1.7, light: '#ffb84a', hides: true, cracks: 2.4, crab: true, skin: S => S.own?.harpoon ? 'wreckB' : 'wreck', drop: ['root', 'herb', 'mushroom'], embers: 40 };
 
 // Knell, the ram of the Highlands. `ring`: the sound of its horns when it paws. `daze`: how long it stands stunned when a stone, a tree or a ledge stops its charge
-FOES2.knell = { name: 'Knell', hp: 190, speed: 3.2, dmg: 24, see: 8, reach: 4.6, r: .7, h: 1.9, poise: 75, tell: 1.05, act: .62, rec: 1.4, shape: 'dash', range: 10, width: 1.8, ring: 'tell', daze: 2.4, drop: ['root', 'herb', 'mushroom'], embers: 18 };
+FOES2.knell = { name: 'Knell', hp: 190, speed: 3.2, dmg: 24, see: 8, reach: 4.6, r: .7, h: 1.9, poise: 75, tell: 1.05, act: .62, rec: 1.4, shape: 'dash', range: 10, width: 1.8, ring: 'ring', daze: 2.4, drop: ['root', 'herb', 'mushroom'], embers: 18 };
 
 // the storm plain. `move`: his second blow, now and then: a strike of lightning out of the staff on the place where she stood. `bolt`: how fast the ball flies, `ball`: how it looks, `hand`: ahead, aside, up
 FOES2.shaman = { name: 'Horned shaman', hp: 190, speed: 2.7, dmg: 24, see: 12, reach: 8, r: .65, h: 3.9, poise: 60, tell: 1, act: .3, rec: 1.45, shot: true, magic: true, light: '#30e8a0', bolt: 10, ball: 'lantern', hand: [1.1, .7, 3], move: { chance: .4, shape: 'storm', range: 2.1, dmg: 26, tell: 1.25, act: .3, rec: 1.7 }, drop: ['root', 'herb', 'mushroom'], embers: 20 };

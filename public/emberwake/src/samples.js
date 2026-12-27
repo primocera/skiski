@@ -1,0 +1,31 @@
+// The recorded sounds in sounds/ (made with ElevenLabs, cut by ember-audio/embercut.py): which file plays for which name, what a creature sounds like when struck, and loading.
+// A name that is not here is made up in audio.js.
+const S = (files, pitch = 1, vol = 1) => ({ f: [].concat(files), p: pitch, v: vol });
+export const PLAY = {
+  // her weapons in the air
+  sword1: S('sword', 1.05), sword2: S('sword', .96), sword3: S('sword', .82, 1.25), scythe1: S('scythe', 1.04), scythe2: S('scythe', .96), scythe3: S('scythe', .82, 1.2), maul1: S('maul'), maul2: S('maul-hit', .95), spear: S('spear'), harpoon1: S('spear', .85), dagger1: S('dagger'), bow: S('bow-shot'), harpoonshot: S('harpoon'), boltW: S('wand', 1.1, .8), boltB: S('wand', .85), boltE: S('wand-fire'),
+  // she herself
+  dodge: S('dash'), evade: S('cape-blink', 1.1, .8), guard: S('guard'), perfect: S('parry'), leap: S('leap'), land: S('land'), hop: S('ride-hoof', 1, .8),
+  // foes
+  hit: S('hit-flesh'), crit: S('hit-flesh', .8, 1.3), clang: S('hit-metal'), foedie: S('foe-die'), slam: S('boss-slam'), ring: S('ram-ring'),
+  // things
+  ember: S('ember-pick', 1, .8), pickup: S('item-pick'), chest: S('chest'), beacon: S('beacon'), rest: S('rest-fire'), gate: S('gate'), cast: S('cast'), bite: S('bite'), catch: S('catch'), ui: S('ui-tap'), door: S('door'), frosthit: S('frost-hit', 1, .8),
+  throw: S('throw'), pumpkin: S('pumpkin'), smash: S('hit-glass'), wasps: S('wasps'), straw: S('straw'), drink: S('drink'), blink: S('cape-blink'),
+  // the giant and the World Serpent
+  groan: S('giant-groan'), giantbreath: S('giant-breath'), giantwake: S('giant-wake'), giantroar: S('giant-roar'), giantwho: S('giant-who'),
+  snakewake: S('snake-wake'), snakespeak: S(['snake-speak1', 'snake-speak2']), snakecry: S('snake-cry'), snakehiss: S('snake-warn'), snakerush: S('snake-sweep'), snakebite: S('snake-bite'), snakebreath: S('snake-breath'), snakehurt: S('snake-hurt'), snakedie: S('snake-die'), harpoonfire: S('ballista'), 'of-scale': S('hit-stone', .8),
+  // voices
+  tallow0: S('tallow-1'), tallow1: S('tallow-2'), tallow2: S('tallow-3'), // the line the shop shows
+  herhit: S(['hero-hit1', 'hero-hit2']), herheavy: S('hero-heavy'), herhurt: S('hero-hurt'), herfall: S('hero-fall') };
+for (const k of ['flesh', 'imp', 'bone', 'cloth', 'wood', 'stone', 'ice', 'glass', 'metal', 'wolf', 'ghost', 'griffin', 'ogre', 'slime']) PLAY['of-' + k] = S('hit-' + k);
+for (const k of ['grass', 'stone', 'snow', 'wood']) PLAY['step-' + k] = S('step-' + k);
+/** loud things let the music step back, voices keep their own pitch, and these keep a pause between two */
+export const EXACT = /^(her|tallow|giantwho|snakespeak)/, PAUSE = { hop: .3, herhurt: .9, crit: .05, kinghit: .06 };
+// only loaded in the lands where they are heard
+const FAR = [[/^giant/, ['hills', 'fog', 'back', 'giant']], [/^(snake|ballista)/, ['skyland', 'serpent']], [/^tallow/, ['grove']], [/^(hit-griffin|ram)/, ['high', 'peaks']]];
+export const FILES = [...new Set(Object.values(PLAY).flatMap(s => s.f))], wanted = land => FILES.filter(f => { const r = FAR.find(([q]) => q.test(f)); return !r || r[1].includes(land); });
+export const STEP = (land, area) => ['lake', 'peaks'].includes(land) ? 'snow' : land === 'sea' ? 'wood' : ['skyland', 'locke', 'deeps'].includes(land) || area === 'court' ? 'stone' : 'grass';
+const OF = { imp: 'imp', pups: 'imp', husk: 'bone', robe: 'cloth', archer: 'ghost', mage: 'cloth', moon: 'cloth', rot: 'slime', widow: 'cloth', caller: 'cloth', binder: 'cloth', dancer: 'cloth', astronomer: 'cloth', shaman: 'cloth', briar: 'cloth', candlew: 'cloth', raven: 'cloth', bride: 'ghost', masked: 'cloth', long: 'cloth', burner: 'cloth',
+  treant: 'wood', stump: 'wood', stag: 'wood', hand: 'wood', wreck: 'wood', wreckB: 'wood', brute: 'ogre', worm: 'slime', stone: 'stone', stonebig: 'stone', gargoyle: 'stone', firegolem: 'stone', roller: 'stone', rimehorn: 'ice', mantis: 'glass', knell: 'flesh', wolf: 'wolf', wolfbig: 'wolf', ghost: 'ghost', ghostbig: 'ghost',
+  griffin: 'griffin', orc: 'ogre', 'orc*': 'ogre', ogre: 'ogre', 'ogre*': 'ogre', gaoler: 'metal', suit: 'metal', suitbig: 'metal', grave: 'metal', gate: 'metal', bearer: 'metal', vat: 'slime', boss: 'metal', rootback: 'wood', gravewarden: 'stone', skaldra: 'ice', nythera: 'glass', orsevar: 'metal', thorn: 'wood', serpent: 'scale' };
+export const madeOf = k => OF[k] || 'flesh';

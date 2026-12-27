@@ -83,7 +83,7 @@ export function createGreat(G, id, place = {}) {
   function hurt(dmg, dx, dz, o = {}) {
     if (!b.on || b.st !== 'fight') return false; if (b.inv) { if (!o.dot) fx.number(V.set(b.p.x, b.p.y + 4, b.p.z), 0, false); return false; }
     const crit = b.stun || o.crit; if (b.stun && !o.dot) dmg *= 1.6; dmg = Math.max(1, Math.round(dmg * (o.dot ? 1 : rnd(.93, 1.07)))); b.hp -= dmg; V.set(b.p.x - dx, b.p.y + 1.6, b.p.z - dz);
-    if (o.dot) { V.y += 2.4; fx.number(V, dmg, false); } else { if (!b.stun) b.poise -= (o.poise || 8) * .24; b.a.flash('#ffffff'); fx.hit(V, { x: dx, z: dz }, !!crit); V.y += 2.4; fx.number(V, dmg, !!crit); audio.sfx(crit ? 'crit' : 'hit', { pitch: .8 }); }
+    if (o.dot) { V.y += 2.4; fx.number(V, dmg, false); } else { if (!b.stun) b.poise -= (o.poise || 8) * .24; b.a.flash('#ffffff'); fx.hit(V, { x: dx, z: dz }, !!crit); V.y += 2.4; fx.number(V, dmg, !!crit); audio.blow({ arm: G.S.weapon, kind: b.id, crit, skill: o.skill, big: 1 }); }
     if (b.hp <= 0) die(); else if (b.poise <= 0 && !b.stun) run = stunned(); return true;
   }
   function clear() { for (const w of wave) { scene.remove(w.m); w.m.material.dispose(); } wave = []; extra = []; webs = []; while (floors.length) gone(0); }

@@ -91,7 +91,7 @@ export function createGuardian(G, id) {
   function hurt(dmg, dx, dz, o = {}) {
     if (!b.on || b.st === 'die') return false; if (b.inv) { fx.number(V.set(b.p.x, b.p.y + 4, b.p.z), 0, false); return false; }
     const crit = b.stun || o.crit; if (b.stun) dmg *= 1.6; dmg = Math.max(1, Math.round(dmg * rnd(.93, 1.07))); b.hp -= dmg; if (!b.stun) b.poise -= (o.poise || 8) * .26;
-    b.a.flash('#ffffff'); V.set(b.p.x - dx, b.p.y + 1.6, b.p.z - dz); fx.hit(V, { x: dx, z: dz }, !!crit); V.y += 2.4; fx.number(V, dmg, !!crit); audio.sfx(crit ? 'crit' : 'hit', { pitch: .8 }); if (b.hp <= 0) die(); else if (b.poise <= 0 && !b.stun) run = stunned(); return true;
+    b.a.flash('#ffffff'); V.set(b.p.x - dx, b.p.y + 1.6, b.p.z - dz); fx.hit(V, { x: dx, z: dz }, !!crit); V.y += 2.4; fx.number(V, dmg, !!crit); audio.blow({ arm: G.S.weapon, kind: b.id, crit, skill: o.skill, big: 1 }); if (b.hp <= 0) die(); else if (b.poise <= 0 && !b.stun) run = stunned(); return true;
   }
   function die() { b.hp = 0; b.air = 0; b.st = 'die'; if (id === 'rootback') { for (const f of treants()) f.hurt(9999, f.dx, f.dz); for (const o of loose().list) if (o.mode === 'fly' || o.mode === 'land') { o.mode = 'lie'; o.t = 0; o.wake = 0; } else if (!o.a) o.wake = 0; } b.t = 0; b.now = null; b.stun = false; run = null; tells.clear(); clear(); G.foes.clearShots(); anim('die'); audio.sfx('roar', { pitch: D.cry[1] * .85 }); G.slow(.18, 1.4); G.shake(1); G.guardDead(b, D); }
   function clear() { for (const w of wave) { scene.remove(w.m); w.m.material.dispose(); } wave = []; extra = []; later = []; }

@@ -1,4 +1,4 @@
 Pixelify Sans and Alegreya Sans: SIL Open Font License 1.1 (https://openfontlicense.org)
 three.js r170: MIT
 
-music/*.mp3: made with ElevenLabs Music (paid plan; use in the game allowed, not to be released as separate tracks).
+music/*.mp3 and sounds/*.mp3: made with ElevenLabs (paid plan; use in the game allowed, not to be released or sold as separate tracks or sounds).

@@ -24,7 +24,7 @@ export function createFoes(G) {
     const stop = f.d.shield && ['idle', 'notice', 'chase', 'back', 'feat'].includes(f.st) && !(f.status.freeze > 0) && !o.skill && dx * f.dx + dz * f.dz < -.25; if (stop) { dmg *= .1; shell = true; crit = false; }
     if (f.st === 'stagger') { dmg *= 1.6; crit = true; }
     dmg = Math.max(1, Math.round(dmg * rnd(.92, 1.08))); f.hp -= dmg; f.poise -= (o.poise || 8) * (shell ? .3 : 1); f.seen = 6; f.show = 3; alert(f);
-    f.a.flash(shell ? '#ffd9a0' : '#ffffff'); V.copy(f.p); V.y += f.h * .55; fx.hit(V, { x: dx, z: dz }, !!crit); V.y += f.h * .6; fx.number(V, dmg, !!crit); audio.sfx(shell ? 'clang' : crit ? 'crit' : 'hit', { pan: G.pan(f.p) });
+    f.a.flash(shell ? '#ffd9a0' : '#ffffff'); V.copy(f.p); V.y += f.h * .55; fx.hit(V, { x: dx, z: dz }, !!crit); V.y += f.h * .6; fx.number(V, dmg, !!crit); audio.blow({ arm: G.S.weapon, kind: f.kind, shell, crit, skill: o.skill, pan: G.pan(f.p) });
     const k = (o.knock || 1) * (f.d.r > .7 ? .3 : 1) * (f.status.freeze > 0 ? 0 : 1) * (shell ? .3 : 1); f.kx += dx * k * 4; f.kz += dz * k * 4;
     if (f.hp <= 0) return die(f, dx, dz), true;
     if (f.status.freeze > 0) return true; if (stop) return false; if (f.d.shield && f.st === 'feat') return stagger(f, .9), true; // a blow past the shield cuts the war cry short
@@ -36,7 +36,7 @@ export function createFoes(G) {
   // fire and thorns go on hurting, but never throw anyone out of what they do
   function sting(f, dmg) { dmg = Math.max(1, Math.round(dmg)); f.hp -= dmg; f.seen = 6; f.show = 3; V.copy(f.p); V.y += f.h * 1.1; fx.number(V, dmg, false); if (f.hp <= 0) die(f, 0, 0); return true; }
   function frozen(f) { f.tell?.end(); f.tell = null; f.combo = 0; f.cool = Math.max(f.cool, .5); go(f, 'chase'); audio.sfx('clang', { pitch: 1.5, pan: G.pan(f.p) }); }
-  function die(f, dx, dz) { f.status.clear(); f.a.rate = 1; f.tell?.end(); go(f, 'die'); anim(f, 'die'); f.kx += dx * 6; f.kz += dz * 6; audio.sfx('foedie', { pan: G.pan(f.p) }); G.S.kills[f.kind] = (G.S.kills[f.kind] || 0) + 1; if (f.camp && --f.camp.alive <= 0) f.camp.clearedAt = G.T; G.drop(f.p, f.d.drop, f.d.embers); G.haggle?.fell(f); G.harpoon?.fell(f); G.hunts?.fell(f); }
+  function die(f, dx, dz) { f.status.clear(); f.a.rate = 1; f.tell?.end(); go(f, 'die'); anim(f, 'die'); f.kx += dx * 6; f.kz += dz * 6; audio.fell(f.kind, G.pan(f.p)); G.S.kills[f.kind] = (G.S.kills[f.kind] || 0) + 1; if (f.camp && --f.camp.alive <= 0) f.camp.clearedAt = G.T; G.drop(f.p, f.d.drop, f.d.embers); G.haggle?.fell(f); G.harpoon?.fell(f); G.hunts?.fell(f); }
   function alert(f) { for (const o of list) if (o.camp === f.camp && f.camp && o.st === 'idle' && o.p.distanceTo(f.p) < 7) { o.seen = 6; } }
 
   function shoot(f) { const h = G.H, dy = f.cast ? f.h * .7 : 1, n = f.d.fan || 1; for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) * .3, dir = new THREE.Vector3(f.dx * Math.cos(a) + f.dz * Math.sin(a), 0, f.dz * Math.cos(a) - f.dx * Math.sin(a)), o = f.cast ? f.r + .2 : .5, H = f.d.hand, from = H ? new THREE.Vector3(f.p.x + f.dx * H[0] + f.dz * H[1], f.p.y + H[2], f.p.z + f.dz * H[0] - f.dx * H[1]) : new THREE.Vector3(f.p.x + dir.x * o, f.p.y + dy, f.p.z + dir.z * o); if (H) { dir.set(h.p.x - from.x, 0, h.p.z - from.z); if (dir.lengthSq() < .5 || dir.x * f.dx + dir.z * f.dz < 0) dir.set(f.dx, 0, f.dz); dir.normalize(); } const pr = fx.projectile(f.d.ball || 'wisp', from, dir); shots.push({ pr, dir, sp: f.d.bolt || 9.5, t: 0, dmg: f.d.dmg, src: f, y: h.p.y + 1 }); } audio.sfx('wisp', { pan: G.pan(f.p) }); }
