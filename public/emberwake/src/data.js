@@ -33,6 +33,9 @@ export const BOSS = { name: 'The Cinder Warden', hp: 1900, r: 1.35, h: 4.2, pois
 
 export const ITEMS = {
   minnow: { name: 'Minnow', kind: 'fish' }, trout: { name: 'Mere trout', kind: 'fish' }, glowcarp: { name: 'Lantern carp', kind: 'fish' },
+  // out of the fog; as: what it counts as in the pan and at Hobb's
+  gminnow: { name: 'Ghost minnow', kind: 'fish', as: 'minnow' }, gtrout: { name: 'Ghost trout', kind: 'fish', as: 'trout' }, gglowcarp: { name: 'Ghost carp', kind: 'fish', as: 'glowcarp' },
+  gminnowshiny: { name: 'Shiny minnow', kind: 'fish', as: 'minnow' }, gtroutshiny: { name: 'Shiny trout', kind: 'fish', as: 'trout' }, gglowcarpshiny: { name: 'Shiny carp', kind: 'fish', as: 'glowcarp' }, gglowcarpshade: { name: 'Shadow fish', kind: 'fish', as: 'glowcarp' },
   herb: { name: 'Bitterleaf', kind: 'green' }, root: { name: 'Bog root', kind: 'root' }, mushroom: { name: 'Brown cap', kind: 'cap' }, berry: { name: 'Duskberry', kind: 'berry' },
 };
 export const BUFFS = { might: 'Hits harder', ward: 'Takes less damage', swift: 'Moves faster', focus: 'Fills focus', stone: 'Skin of stone', ghost: 'Nobody sees her' };
@@ -50,6 +53,7 @@ export const DISHES = {
 };
 export const MUSH = { name: 'Burnt mush', heal: 6 };
 export function cook(how, ids) {
+  ids = ids.map(i => ITEMS[i]?.as || i);
   for (const [id, d] of Object.entries(DISHES)) {
     if (d.how !== how) continue; const pot = [...ids];
     if (d.need.every(n => { const i = pot.findIndex(x => x === n || ITEMS[x].kind === n); if (i < 0) return false; pot.splice(i, 1); return true; })) return id;

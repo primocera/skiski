@@ -1,5 +1,5 @@
 // HUD, touch controls, talk, cooking, map and menu. DOM only.
-import { CONTINENT, panel as worldPanel } from './worldmap.js';
+import { isFogFish, fogFishIcon } from './sprites/koi-icon.js'; import { CONTINENT, panel as worldPanel } from './worldmap.js';
 import { ITEMS, DISHES, MUSH, BUFFS, WEAPONS } from './data.js';
 import { wareIcon } from './sprites/wares.js'; import { LOOT_ART, lootIcon } from './sprites/loot.js';
 import { dealerFace } from './sprites/dealer.js';
@@ -16,7 +16,7 @@ const COL = { x: '#f4e6c8', y: '#c08a4a', o: '#ffb347' };
 function pix(id) { const m = PIX[id] || PIX.spark, c = el('canvas'); c.width = m[0].length; c.height = m.length; const g = c.getContext('2d'); m.forEach((r, y) => [...r].forEach((k, x) => { if (COL[k]) { g.fillStyle = COL[k]; g.fillRect(x, y, 1, 1); } })); return c; }
 
 export function createUI(root, on, { mobile, sprites }) {
-  const src = {}; const raw = id => src[id] ||= (id === 'flask' ? wareIcon(id) : LOOT_ART.includes(id) ? lootIcon(id) : id.startsWith('w:') ? wareIcon(id.slice(2)) || pix('spark') : PIX[id] ? pix(id) : sprites.icon(id) || wareIcon(id) || pix('spark')); // w: the goods of Nix
+  const src = {}; const raw = id => src[id] ||= (isFogFish(id) ? fogFishIcon(id) : id === 'flask' ? wareIcon(id) : LOOT_ART.includes(id) ? lootIcon(id) : id.startsWith('w:') ? wareIcon(id.slice(2)) || pix('spark') : PIX[id] ? pix(id) : sprites.icon(id) || wareIcon(id) || pix('spark')); // w: the goods of Nix
   const icon = (id, c = 'ic') => { const s = raw(id), k = el('canvas', c); k.width = s.width; k.height = s.height; k.getContext('2d').drawImage(s, 0, 0); return k; };
   root.className = mobile ? 'touch' : 'desk';
   root.innerHTML = `<div class="hud"><div class="zone"></div><div class="vig"></div><div class="bars"></div><div class="words"></div><div class="mark"><i></i><b></b></div>
