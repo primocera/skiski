@@ -92,7 +92,7 @@ export function createShop(G) {
   const left = g => !g.pack ? null : g.bow ? G.arrows?.left(g.id) || 0 : toys.left(g.id); // how many of a thing that is bought by the pack she still has
   // first the hello, then the hunt he asks for, if there is one here; after that the goods
   const meet = (who, name, met, hello, go) => { const hunt = G.hunts?.say(who) || [], l = [...(S.f[met] ? [] : hello), ...hunt]; if (!l.length) return go(); ui.talk(who, name, l, () => { S.f[met] = 1; if (hunt.length) G.hunts.take(); setTimeout(go, 0); }); };
-  const api = { get worn() { return worn(); }, GOODS, MAGIC, SELLERS, FOUND, toys, look, need, use, enchants: ench, spells, swing: (s, k) => s.magic === 'rope' ? rope.swing(s, k) : ench.swing(s, k),
+  const api = { /* the blink and the crows are heard only with the weapon of the set */ get dodgeSound() { const w = worn(); return (w === 'void' || w === 'crow') && capes.match(w) ? 'cape' + w : 'dodge'; }, GOODS, MAGIC, SELLERS, FOUND, toys, look, need, use, enchants: ench, spells, swing: (s, k) => s.magic === 'rope' ? rope.swing(s, k) : ench.swing(s, k),
     // everything she can choose: weapons, what is on the one in her hand, and two spells
     // whom she rides
     rides: () => ({ title: 'To ride', parts: () => [{ title: 'Tap one to take it along', list: G.ride.list() }], done: save }),
