@@ -40,4 +40,5 @@ const OF = { imp: 'imp', pups: 'imp', husk: 'bone', robe: 'cloth', archer: 'ghos
 export const madeOf = k => OF[k] || 'flesh';
 // the voice of a creature: when it notices her and at every third blow. In between, those of `SOFT` give only a thud
 const VOICE = { bone: 'husk', cloth: 'robe', ghost: 'ghost', wolf: 'wolf', ogre: 'ogre', wood: 'wood', stone: 'stone', glass: 'bug', metal: 'armour', imp: 'imp', griffin: 'griffin' }, OWN = { knell: 'ram', rimehorn: 'ram', wreck: 'bug', wreckB: 'bug' };
+/** no sound of the blow itself, they scraped (user, 27 Dec) */ export const QUIET = new Set(['stone', 'wood', 'scale']);
 export const SOFT = new Set(['bone', 'cloth', 'ghost', 'wolf', 'ogre', 'imp', 'griffin']), voiceOf = k => { const v = OWN[k] || VOICE[OF[k]]; return v ? 'cry-' + v : ''; };

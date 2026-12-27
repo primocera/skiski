@@ -1,5 +1,5 @@
 // Music (music/, see RECORDED) and most sounds (sounds/, see samples.js) are recorded; the rest, and whatever is not loaded yet, is made here. The score is one written theme ("the lamplighter") dressed four ways: lake, night, fight, boss, and once more at dawn.
-import { PLAY, EXACT, PAUSE, OUT, STEP, wanted, madeOf, voiceOf, SOFT } from './samples.js';
+import { PLAY, EXACT, PAUSE, OUT, STEP, wanted, madeOf, voiceOf, SOFT, QUIET } from './samples.js';
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a), hz = m => 440 * 2 ** ((m - 69) / 12);
 const RECORDED = { '': 'start', east: 'start', hills: 'start', fog: 'start', wood: 'start', high: 'start', giant: 'giant', ...Object.fromEntries(['grove', 'back', 'sea', 'lake', 'peaks', 'waste', 'ash', 'swords', 'skyland', 'locke', 'serpent'].map(n => [n, n])) }, LOOP = { start: [.2, 66.7], giant: [12.7, 52.7], grove: [.2, 56.7], back: [5, 58.5], sea: [5, 57], lake: [5, 55], peaks: [5, 57], waste: [5, 56.5], ash: [5, 57.5], swords: [5, 53.5], skyland: [5, 59], locke: [5, 56], boss: [5.51, 53.33], serpent: [7.16, 53.52] }; // land -> music/<name>.mp3, which part repeats
 export function createAudio() {
@@ -50,7 +50,7 @@ export function createAudio() {
   const take = n => { const s = PLAY[n]; if (!s) return null; const i = turn[n] = ((turn[n] ?? -1) + 1) % s.f.length, b = REC[s.f[i]]; return b ? { b, s } : null; };
   function sample(o, t, r, n, p) { const s = ctx.createBufferSource(); s.buffer = r.b; s.playbackRate.value = Math.max(.45, Math.min(2.2, r.s.p * (EXACT.test(n) ? 1 : p))); const g = gain(r.s.v, o); s.connect(g); s.start(t); live++; s.onended = () => { live--; g.disconnect(); }; return r.b.duration / s.playbackRate.value; }
   /** a blow of hers that lands. x: { arm, kind, shell, crit, big, pan } */
-  function blow(x) { const m = madeOf(x.kind), n = x.shell ? 'clang' : SOFT.has(m) ? 'hit' : 'of-' + m, o = { pan: x.pan || 0, pitch: (x.crit ? .84 : 1) * (x.big ? .88 : 1), vol: x.crit ? 1.35 : 1 }; sfx(PLAY[n] ? n : 'hit', o); if (x.n && x.n % 3 === 0) cry(x.kind, x.pan); if (x.arm === 'maul') sfx('slam', { pan: x.pan, vol: .35, pitch: 1.3 }); }
+  function blow(x) { const m = madeOf(x.kind), n = x.shell ? 'clang' : SOFT.has(m) ? 'hit' : 'of-' + m, o = { pan: x.pan || 0, pitch: (x.crit ? .84 : 1) * (x.big ? .88 : 1), vol: x.crit ? 1.35 : 1 }; if (x.shell || !QUIET.has(m)) sfx(PLAY[n] ? n : 'hit', o); if (x.n && x.n % 3 === 0) cry(x.kind, x.pan); if (x.arm === 'maul') sfx('slam', { pan: x.pan, vol: .35, pitch: 1.3 }); }
   function cry(kind, pan = 0) { const v = voiceOf(kind); if (v) sfx(v, { pan }); }
   function fell(kind, pan = 0) { sfx('foedie', { pan }); sfx('of-' + madeOf(kind), { pan, pitch: .72, vol: .8 }); }
   /** her voice when she strikes: now and then, never at every blow */
