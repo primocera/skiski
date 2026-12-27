@@ -28,7 +28,7 @@ for (const k of ['flesh', 'imp', 'bone', 'cloth', 'wood', 'stone', 'ice', 'glass
 for (const k of ['grass', 'stone', 'ice', 'wood']) PLAY['step-' + k] = S('step-' + k);
 /** made-up sounds of the fight: silent until they have a recording (user, 27 Dec) */ export const OUT = new Set('bosstell bossswing charge cinder roar bossdown pillar tell stagger wisp notice circle swipe frost draw'.split(' '));
 /** loud things let the music step back, voices keep their own pitch, and these keep a pause between two */
-for (const k of ['husk', 'robe', 'ghost', 'wolf', 'ogre', 'wood', 'stone', 'ram', 'bug', 'armour']) PLAY['cry-' + k] = S('cry-' + k); PLAY['cry-imp'] = PLAY['of-imp'] = S('cry-imp'); PLAY['cry-griffin'] = S('hit-griffin');
+for (const k of ['husk', 'robe', 'ghost', 'wolf', 'ogre', 'wood', 'stone', 'ram', 'bug', 'armour']) PLAY['cry-' + k] = S('cry-' + k); PLAY['cry-imp'] = S('hit-imp'); PLAY['cry-griffin'] = S('hit-griffin');
 export const EXACT = /^(her|tallow|giantwho|snakespeak)/, PAUSE = { hermana: 3, hop: .3, herhurt: .9, crit: .05, kinghit: .06 };
 // only loaded in the lands where they are heard
 const FAR = [[/^spider/, ['grove']], [/^roar-orsevar/, ['ash']], [/^fog-/, ['skyland']], [/^step-ice/, ['lake', 'peaks']], [/^giant/, ['hills', 'fog', 'back', 'giant']], [/^(snake|ballista)/, ['skyland', 'serpent']], [/^tallow/, ['grove']], [/^(hit-griffin|ram)/, ['high', 'peaks']]];
