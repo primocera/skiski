@@ -8,6 +8,7 @@ export const PLAY = {
   dodge: S('dash'), evade: S('cape-blink', 1.1, .8), guard: S('guard'), perfect: S('parry'), leap: S('leap'), land: S('land'), hop: S('ride-hoof', 1, .8),
   // foes
   hit: S('hit-flesh'), crit: S('hit-flesh', .8, 1.3), clang: S('hit-metal'), foedie: S('foe-die'), slam: S('boss-slam'), ring: S('ram-ring'),
+  tell: S('foe-tell'), swipe: S('foe-swing'), stagger: S('stagger'), wisp: S('wisp'), cinder: S('cinder'), bosstell: S('boss-tell'), bossswing: S('boss-swing'), roar: S('boss-roar'), bossdown: S('boss-down'), charge: S('charge'), pillar: S('pillar'),
   // things
   ember: S('ember-pick', 1, .8), pickup: S('item-pick'), chest: S('chest'), beacon: S('beacon'), rest: S('rest-fire'), gate: S('gate'), cast: S('cast'), bite: S('bite'), catch: S('catch'), ui: S('ui-tap'), door: S('door'), frosthit: S('frost-hit', 1, .8),
   throw: S('throw'), pumpkin: S('pumpkin'), smash: S('hit-glass'), wasps: S('wasps'), straw: S('straw'), drink: S('drink'), blink: S('cape-blink'),
