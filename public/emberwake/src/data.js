@@ -98,7 +98,7 @@ export const STORY = [
 ];
 const UNDER = ['The hill road fell into the river. But the old drains run under the town, and one stair comes out up there.', 'A gate shuts it, two wheels lift it. Look for a drain in the ruins, or the hatch in the bell yard.'];
 export const TALK = {
-  hobb: ['You are the lamplighter? Good. The whole valley went dark in one night.', 'Three beacons need lighting. Start with ours, but nobody wakes a beacon hungry.', 'Imps came with the dark. When the ground glows amber you can parry. When it glows red, step aside.'],
+  hobb: ['You are the lamplighter? Good. The whole valley went dark in one night.', 'Three beacons need lighting. Start with ours, but nobody wakes a beacon hungry.', 'Imps came with the dark. When the ground glows amber you can parry. When it glows red, step aside.', 'And mind the dogs, I look after all three. The black one is Bello.'],
   imps: ['They are still about, past the far bank.'],
   fish: ['Peace at last! The fish bite well from the dock. Hold, let go, then wait.'],
   cook: ['Now roast that at the fire on the island. Try things. I once boiled a boot.'],

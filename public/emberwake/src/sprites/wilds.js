@@ -127,7 +127,7 @@ export { shaman } from './shaman.js';
 export { stonebig, stone1 as stone } from './gloomgolem.js';
 export { wolfbig, wolf } from './gloomwolf.js';
 export { ghostbig, ghost } from './gloomghost.js';
-export { cairn, cairnB, cairnC, dog, dogB } from './tallow.js';
+export { cairn, cairnB, cairnC, dog, dogB } from './tallow.js'; export { pups } from './ghostdog.js';
 export { lockefolk, runner as tock } from './lockefolk.js';
 export { vat } from './vat.js';
 export { masked, maskman } from './masked.js';
