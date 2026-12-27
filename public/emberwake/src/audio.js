@@ -1,7 +1,7 @@
 // Music (music/, see RECORDED) and most sounds (sounds/, see samples.js) are recorded; the rest, and whatever is not loaded yet, is made here. The score is one written theme ("the lamplighter") dressed four ways: lake, night, fight, boss, and once more at dawn.
 import { PLAY, EXACT, PAUSE, OUT, STEP, wanted, madeOf } from './samples.js';
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a), hz = m => 440 * 2 ** ((m - 69) / 12);
-const RECORDED = { '': 'start', east: 'start', hills: 'start', fog: 'start', wood: 'start', high: 'start', giant: 'giant', ...Object.fromEntries(['grove', 'back', 'sea', 'lake', 'peaks', 'waste', 'ash', 'swords', 'skyland', 'locke', 'serpent'].map(n => [n, n])) }, LOOP = { start: [.2, 66.7], giant: [12.7, 52.7], grove: [.2, 56.7], back: [5, 58.5], sea: [5, 57], lake: [5, 55], peaks: [5, 57], waste: [5, 56.5], ash: [5, 57.5], swords: [5, 53.5], skyland: [5, 59], locke: [5, 56], serpent: [7.16, 53.52] }; // land -> music/<name>.mp3, which part repeats
+const RECORDED = { '': 'start', east: 'start', hills: 'start', fog: 'start', wood: 'start', high: 'start', giant: 'giant', ...Object.fromEntries(['grove', 'back', 'sea', 'lake', 'peaks', 'waste', 'ash', 'swords', 'skyland', 'locke', 'serpent'].map(n => [n, n])) }, LOOP = { start: [.2, 66.7], giant: [12.7, 52.7], grove: [.2, 56.7], back: [5, 58.5], sea: [5, 57], lake: [5, 55], peaks: [5, 57], waste: [5, 56.5], ash: [5, 57.5], swords: [5, 53.5], skyland: [5, 59], locke: [5, 56], boss: [5.51, 53.33], serpent: [7.16, 53.52] }; // land -> music/<name>.mp3, which part repeats
 export function createAudio() {
   let ctx = null, master, bus, wet, mus, duck, amb, buf, soundOn = true, musicOn = true, live = 0; const L = {}, last = {};
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
@@ -80,9 +80,9 @@ export function createAudio() {
   // one recorded piece at a time (decoded music is large): it loads when its land is entered and goes when she leaves for a land without it
   let piece = null; const failed = {};
   function recorded(s, t) {
-    const n = RECORDED[s.land]; if (piece && piece.n !== n) { const p = piece; piece = null; p.gone = true; if (p.src) { p.g.gain.setTargetAtTime(0, t, .7); p.src.stop(t + 4); p.src.onended = () => p.g.disconnect(); } }
+    const n = s.boss && s.land !== 'serpent' ? 'boss' : RECORDED[s.land]; if (piece && piece.n !== n) { const p = piece; piece = null; p.gone = true; if (p.src) { p.g.gain.setTargetAtTime(0, t, .7); p.src.stop(t + 4); p.src.onended = () => p.g.disconnect(); } }
     if (!n || t < (failed[n] || 0)) return false;
-    const v = s.quiet || s.boss && n !== 'serpent' ? 0 : 1; /* the World Serpent has her own piece, other bosses the made-up one */
+    const v = s.quiet ? 0 : 1; /* the World Serpent has her own piece, the other bosses share one */
     if (!piece) { if (!musicOn) return true; const p = piece = { n, v: 0 }; fetch(new URL(`../music/${n}.mp3`, import.meta.url)).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => p.gone ? null : new Promise((y, x) => ctx.decodeAudioData(b, y, x))).then(b => { if (!b || p.gone) return; p.g = gain(0, mus); p.src = ctx.createBufferSource(); p.src.buffer = b; p.src.loop = true; [p.src.loopStart, p.src.loopEnd] = LOOP[n]; p.src.connect(p.g); p.src.start(); }).catch(() => { if (piece === p) piece = null; failed[n] = ctx.currentTime + 30; }); }
     if (piece.src && v !== piece.v) { piece.v = v; piece.g.gain.setTargetAtTime(v, t, v ? 1.2 : .6); } return !!v;
   }

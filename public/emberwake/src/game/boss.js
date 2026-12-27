@@ -48,19 +48,19 @@ export function createBoss(G) {
   }
   function* nova() {
     const gx = C.x - b.p.x, gz = C.z - b.p.z; if (Math.hypot(gx, gz) > 2) { let t = 0; while (Math.hypot(C.x - b.p.x, C.z - b.p.z) > 1 && t < 2.2) { const x = C.x - b.p.x, z = C.z - b.p.z, d = Math.hypot(x, z); b.dx = x / d; b.dz = z / d; anim2('run'); move(b.dx, b.dz, 6); t += dtNow; yield; } }
-    turn(1); anim('tell2', false, .8); audio.sfx('roar'); yield* wait(T(1.2)); for (let i = 0; i < (hard ? 4 : 3); i++) { anim('atk2'); audio.sfx('slam', { vol: .7 }); G.shake(.4); wavefront(b.p.x, b.p.z, 13, 8); yield* wait(.95); } yield* wait(1.3);
+    turn(1); anim('tell2', false, .8); audio.sfx('roarwarden'); yield* wait(T(1.2)); for (let i = 0; i < (hard ? 4 : 3); i++) { anim('atk2'); audio.sfx('slam', { vol: .7 }); G.shake(.4); wavefront(b.p.x, b.p.z, 13, 8); yield* wait(.95); } yield* wait(1.3);
   }
   function wavefront(x, z, R, sp) { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .55, .16), transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.position.set(x, world.heightAt(x, z) + .22, z); m.renderOrder = 4; scene.add(m); wave.push({ m, x, z, R, sp, r: .8, hit: false }); }
   function hitCircle(x, z, r, dmg) { if (Math.hypot(G.H.p.x - x, G.H.p.z - z) < r + .1) G.strike(dmg, b, null, true); }
 
   function* phaseUp(n) {
-    b.phase = n; b.inv = true; b.now = null; tells.clear(); extra = []; G.foes.clearShots(); anim('tell2', false, .7); audio.sfx('roar'); G.shake(1); G.post.flash('#ff7a30', .5); G.ui.banner(n === 2 ? 'The kiln wakes' : 'White heat', ''); const t = to(); if (t.d < 6) { G.H.kx = t.x * 16; G.H.kz = t.z * 16; }
+    b.phase = n; b.inv = true; b.now = null; tells.clear(); extra = []; G.foes.clearShots(); anim('tell2', false, .7); audio.sfx('roarwarden'); G.shake(1); G.post.flash('#ff7a30', .5); G.ui.banner(n === 2 ? 'The kiln wakes' : 'White heat', ''); const t = to(); if (t.d < 6) { G.H.kx = t.x * 16; G.H.kz = t.z * 16; }
     yield* wait(1.5); if (n === 3 || hard) { for (const s of [-1, 1]) G.foes.spawn('imp', C.x + s * 7, C.z - 4, null).seen = 99; } anim('idle', true); yield* wait(.5); b.inv = false;
   }
   function* stunned() { b.stun = true; b.now = null; tells.clear(); anim('stagger', true); audio.sfx('bossdown'); G.ui.toast('It staggers. Strike now!'); G.slow(.35, .5); yield* wait(4); b.stun = false; b.poise = BOSS.poise; anim('idle', true); yield* wait(.4); yield* loopOnly(); }
   function* loopOnly() { while (true) { const want = b.hp / b.max < .33 ? 3 : b.hp / b.max < .67 ? 2 : 1; if (want > b.phase) yield* phaseUp(b.phase + 1); yield* act(); } }
   function* act() { const d = to().d, bag = b.phase === 1 ? [sweep, sweep, slam, d > 6 ? charge : slam] : b.phase === 2 ? [sweep, slam, charge, volley, pillars] : [sweep, slam, charge, volley, pillars, nova]; let m; do m = bag[Math.random() * bag.length | 0]; while (m.name === last && Math.random() < .8); last = m.name; yield* m(); b.now = null; anim('idle', true); let t = 0; const rest = b.phase === 1 ? .7 : .45; while (t < rest) { turn(.1); t += dtNow; yield; } }
-  function* open() { anim('tell2', false, .6); audio.sfx('roar'); G.shake(.8); b.inv = true; yield* wait(1.7); b.inv = false; b.st = 'fight'; yield* loopOnly(); }
+  function* open() { anim('tell2', false, .6); audio.sfx('roarwarden'); G.shake(.8); b.inv = true; yield* wait(1.7); b.inv = false; b.st = 'fight'; yield* loopOnly(); }
 
   function hurt(dmg, dx, dz, o = {}) {
     if (!b.on || b.st === 'die') return false; if (b.inv) { fx.number(V.set(b.p.x, b.p.y + 4, b.p.z), 0, false); return false; }
@@ -68,7 +68,7 @@ export function createBoss(G) {
     b.a.flash('#ffffff'); V.set(b.p.x - dx * 1, b.p.y + 1.7, b.p.z - dz * 1); fx.hit(V, { x: dx, z: dz }, !!crit); V.y += 2.6; fx.number(V, dmg, !!crit); audio.blow({ arm: G.S.weapon, kind: 'boss', crit, skill: o.skill, big: 1 });
     if (b.hp <= 0) die(); else if (b.poise <= 0 && !b.stun) run = stunned(); return true;
   }
-  function die() { b.hp = 0; b.st = 'die'; b.t = 0; b.now = null; run = null; tells.clear(); clearWaves(); G.foes.clearShots(); G.foes.removeSummons(); anim('die'); audio.sfx('roar', { pitch: .7 }); G.slow(.18, 1.6); G.shake(1.2); G.post.flash('#ffe0b0', .8); G.bossDead(hard); }
+  function die() { b.hp = 0; b.st = 'die'; b.t = 0; b.now = null; run = null; tells.clear(); clearWaves(); G.foes.clearShots(); G.foes.removeSummons(); anim('die'); audio.sfx('roarwarden', { pitch: .85 }); G.slow(.18, 1.6); G.shake(1.2); G.post.flash('#ffe0b0', .8); G.bossDead(hard); }
   function clearWaves() { for (const w of wave) scene.remove(w.m); wave = []; extra = []; }
   function start(h) { stop(); hard = !!h; b.hard = hard; b.a = sprites.make('boss'); b.p.set(C.x, world.heightAt(C.x, C.z), C.z - 3); b.dx = 0; b.dz = 1; b.max = Math.round(BOSS.hp * (hard ? 1.35 : 1)); b.hp = b.max; b.poise = BOSS.poise; b.phase = 1; b.stun = false; b.on = true; b.st = 'intro'; run = open(); }
   function stop() { if (b.a) b.a.remove(); b.a = null; b.on = false; b.st = 'off'; run = null; clearWaves(); G.foes?.removeSummons(); }

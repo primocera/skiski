@@ -5,6 +5,8 @@ export const PLAY = {
   // her weapons in the air
   sword1: S('sword', 1.05), sword2: S('sword', .96), sword3: S('sword', .82, 1.25), scythe1: S('scythe', 1.04), scythe2: S('scythe', .96), scythe3: S('scythe', .82, 1.2), maul1: S('maul'), maul2: S('maul-hit', .95), spear: S('spear'), harpoon1: S('spear', .85), dagger1: S('dagger'), bow: S('bow-shot'), harpoonshot: S('harpoon'), boltW: S('wand', 1.1, .8), boltB: S('wand', .85), boltE: S('wand-fire'),
   // she herself
+  roarwarden: S('roar-warden'), roarrootback: S('roar-rootback'), roargravewarden: S('roar-grave'), roarthorn: S('roar-thorn'), roarskaldra: S('roar-skaldra'), roarorsevar: S('roar-orsevar'),
+  spiderwake: S('spider-wake'), spidertell: S('spider-tell'), spiderclaw: S('spider-claw'), spiderweb: S('spider-web'), spiderrun: S('spider-run'), spiderland: S('spider-land'), spiderneedles: S('spider-needles'), spiderdeath: S('spider-death'),
   dodge: S('cape-ember', 1, .5), evade: S('cape-blink', 1.1, .8), guard: S('guard'), perfect: S('parry'), leap: S('leap'), land: S('land'), hop: S('ride-hoof', 1, .8),
   // foes
   hit: S('hit-flesh'), crit: S('hit-flesh', .8, 1.3), clang: S('hit-metal'), foedie: S('foe-die'), slam: S('boss-slam'), ring: S('ram-ring'),
@@ -27,7 +29,7 @@ for (const k of ['grass', 'stone', 'ice', 'wood']) PLAY['step-' + k] = S('step-'
 /** loud things let the music step back, voices keep their own pitch, and these keep a pause between two */
 export const EXACT = /^(her|tallow|giantwho|snakespeak)/, PAUSE = { hermana: 3, hop: .3, herhurt: .9, crit: .05, kinghit: .06 };
 // only loaded in the lands where they are heard
-const FAR = [[/^fog-/, ['skyland']], [/^step-ice/, ['lake', 'peaks']], [/^giant/, ['hills', 'fog', 'back', 'giant']], [/^(snake|ballista)/, ['skyland', 'serpent']], [/^tallow/, ['grove']], [/^(hit-griffin|ram)/, ['high', 'peaks']]];
+const FAR = [[/^spider/, ['grove']], [/^roar-orsevar/, ['ash']], [/^fog-/, ['skyland']], [/^step-ice/, ['lake', 'peaks']], [/^giant/, ['hills', 'fog', 'back', 'giant']], [/^(snake|ballista)/, ['skyland', 'serpent']], [/^tallow/, ['grove']], [/^(hit-griffin|ram)/, ['high', 'peaks']]];
 export const FILES = [...new Set(Object.values(PLAY).flatMap(s => s.f))], wanted = land => FILES.filter(f => { const r = FAR.find(([q]) => q.test(f)); return !r || r[1].includes(land); });
 export const STEP = (land, area) => ['lake', 'peaks'].includes(land) ? 'ice' : land === 'sea' ? 'wood' : ['skyland', 'locke', 'deeps'].includes(land) || area === 'court' ? 'stone' : 'grass';
 const OF = { imp: 'imp', pups: 'imp', husk: 'bone', robe: 'cloth', archer: 'ghost', mage: 'cloth', moon: 'cloth', rot: 'slime', widow: 'cloth', caller: 'cloth', binder: 'cloth', dancer: 'cloth', astronomer: 'cloth', shaman: 'cloth', briar: 'cloth', candlew: 'cloth', raven: 'cloth', bride: 'ghost', masked: 'cloth', long: 'cloth', burner: 'cloth',

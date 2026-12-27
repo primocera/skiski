@@ -33,7 +33,7 @@ export function createSkaldra(G, place = {}) {
   const circle = (x, z, r, dmg) => Math.hypot(G.H.p.x - x, G.H.p.z - z) < r + .1 && G.strike(dmg, b, null, true);
   function ring(x, z, R, sp) { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.position.set(x, world.heightAt(x, z) + .22, z); m.renderOrder = 4; scene.add(m); wave.push({ m, x, z, R, sp, r: .8, hit: false }); }
   function strikeAt(x, z, time) { const r = 1.7; tells.circle(x, z, r, time, { red: true }); extra.push({ x, z, r, t: time }); }
-  const cry = p => { audio.sfx('roar', { pitch: p }); G.shake(.7); };
+  const cry = p => { audio.sfx('roarskaldra', { pitch: .6 + p * .4 }); G.shake(.7); };
   // where her mouth is in the world, read from the picture that is on the screen
   function mouth(out) { const e = G.camera.matrixWorld.elements, m = MOUTH[b.a.side], k = b.a.scale / 28.2; R3.set(e[0], e[1], e[2]); U3.set(e[4], e[5], e[6]); return out.copy(b.p).addScaledVector(R3, m[0] * k * b.a.mirror).addScaledVector(U3, m[1] * k); }
 
@@ -102,7 +102,7 @@ export function createSkaldra(G, place = {}) {
     if (b.hp <= 0) die(); else if (b.poise <= 0 && !b.stun) run = stunned(); return true;
   }
   function clear() { for (const w of wave) { scene.remove(w.m); w.m.material.dispose(); } wave = []; extra = []; sky = []; ray = null; }
-  function die() { b.hp = 0; b.st = 'die'; b.t = 0; b.now = null; b.stun = false; run = null; b.status.clear(); tells.clear(); clear(); G.ice.clear(); G.foes.clearShots(); anim('die', false, 1.5); audio.sfx('roar', { pitch: .55 }); G.slow(.18, 1.4); G.shake(1); G.guardDead(b, D); }
+  function die() { b.hp = 0; b.st = 'die'; b.t = 0; b.now = null; b.stun = false; run = null; b.status.clear(); tells.clear(); clear(); G.ice.clear(); G.foes.clearShots(); anim('die', false, 1.5); audio.sfx('roarskaldra', { pitch: .75 }); G.slow(.18, 1.4); G.shake(1); G.guardDead(b, D); }
   const hold = () => { world.collide(b.p, b.r * .8); const x = b.p.x - D.x, z = b.p.z - D.z, d = Math.hypot(x, z); if (d > D.arena) { b.p.x = D.x + x / d * D.arena; b.p.z = D.z + z / d * D.arena; } };
   function rest() { run = null; clear(); b.status.clear(); b.air = 0; b.on = false; b.now = null; b.stun = b.inv = false; b.st = 'rest'; b.p.set(D.x, 0, D.z); b.dx = D.face[0]; b.dz = D.face[1]; if (b.a) { if (done()) anim('die', false, .01); else { anim('stun', true); b.a.rate = .5; } } if (G.boss === b) G.setBoss(null); world.lair?.(!done(), true); }
   function start() { if (b.on || !b.a || b.a.waiting) return; G.H.mount && G.on.mount?.(); clear(); b.status.clear(); b.max = b.hp = D.hp; b.poise = 100; b.phase = 1; count = 0; b.on = true; world.lair?.(false); b.st = 'intro'; away = 0; G.setBoss(b); run = open(); }

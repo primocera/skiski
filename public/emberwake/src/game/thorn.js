@@ -14,7 +14,7 @@ export function createThorn(G, spot) {
   function* wait(t) { while (t > 0) { yield; t -= dtNow; } }
   function* breathe(t) { while (t > 0) { yield; t -= dtNow * b.status.k; turn(.1); } }
   function* near(dist, max) { let t = 0; while (to().d > dist && t < max) { t += dtNow; turn(.12); keep('walk'); const s = D.speed * (1 + b.phase * .12) * b.status.k * dtNow; b.a.rate = b.status.k; b.p.x += b.dx * s; b.p.z += b.dz * s; yield; } b.a.rate = 1; }
-  const cry = p => { audio.sfx('roar', { pitch: p }); }, bit = (x, y, z, vx, vy, vz, life = .5, size = .4) => fx.bit({ x, y, z, vx, vy, vz, life: rnd(.7, 1.1) * life, size: rnd(.6, 1.2) * size, c: tone[Math.random() * 3 | 0], cells: [4, 4, 15], drag: 1.5 });
+  const cry = p => { audio.sfx('roarthorn', { pitch: .6 + p * .4 }); }, bit = (x, y, z, vx, vy, vz, life = .5, size = .4) => fx.bit({ x, y, z, vx, vy, vz, life: rnd(.7, 1.1) * life, size: rnd(.6, 1.2) * size, c: tone[Math.random() * 3 | 0], cells: [4, 4, 15], drag: 1.5 });
   // ---- thorns that come out of the ground: one mesh for all of them
   const MAX = 220, cone = new THREE.ConeGeometry(.17, 1, 5); cone.translate(0, .5, 0); const mesh = new THREE.InstancedMesh(cone, new THREE.MeshLambertMaterial({ color: '#7c4440', emissive: '#2c0e12' }), MAX); mesh.count = 0; mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), K = new THREE.Vector3();
   const spike = (x, z, h, life = .7, wide = 1) => { if (spikes.length < MAX) spikes.push({ x, z, y: world.heightAt(x, z) - .1, h: h * rnd(.75, 1.2), w: wide * rnd(.8, 1.3), life, t: 0, a: rnd(-.35, .35), b: rnd(-.35, .35) }); };
@@ -53,7 +53,7 @@ export function createThorn(G, spot) {
     if (o.dot) { V.y += 2.2; fx.number(V, dmg, false); } else { if (!b.stun) b.poise -= (o.poise || 8) * .24; b.a.flash('#ffffff'); fx.hit(V, { x: dx, z: dz }, !!crit); V.y += 2.2; fx.number(V, dmg, !!crit); audio.blow({ arm: G.S.weapon, kind: 'thorn', crit, skill: o.skill, big: 1 }); }
     if (b.hp <= 0) die(); else if (b.poise <= 0 && !b.stun) run = stunned(); return true; }
   function clear() { seeds = []; patches = []; spikes = []; push = 0; grow(0); }
-  function die() { b.hp = 0; b.st = 'die'; b.t = 0; b.now = null; b.stun = false; run = null; b.status.clear(); tells.clear(); clear(); G.foes.clearShots(); anim('die', false, 1.7); audio.sfx('roar', { pitch: .5 }); G.slow(.18, 1.4); G.guardDead(b, { ...D, embers: Math.round(D.embers * again) }); }
+  function die() { b.hp = 0; b.st = 'die'; b.t = 0; b.now = null; b.stun = false; run = null; b.status.clear(); tells.clear(); clear(); G.foes.clearShots(); anim('die', false, 1.7); audio.sfx('roarthorn', { pitch: .75 }); G.slow(.18, 1.4); G.guardDead(b, { ...D, embers: Math.round(D.embers * again) }); }
   const hold = () => { if (!b.under) world.collide(b.p, b.r * .8); const x = b.p.x - D.x, z = b.p.z - D.z, d = Math.hypot(x, z); if (d > D.arena) { b.p.x = D.x + x / d * D.arena; b.p.z = D.z + z / d * D.arena; } };
   // beaten, nothing is left of it but the splinter by the fire; there it can be woken again
   function rest() { run = null; clear(); b.status.clear(); b.on = b.stun = b.inv = b.under = false; b.now = null; b.st = 'rest'; if (done()) b.p.set(spot.x, 0, spot.z); else b.p.set(D.x, 0, D.z); [b.dx, b.dz] = D.face; if (b.a) { anim('stun', true); b.a.rate = .5; } if (G.boss === b) G.setBoss(null); b.quiet?.(); }
