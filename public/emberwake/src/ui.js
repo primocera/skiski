@@ -92,7 +92,7 @@ export function createUI(root, on, { mobile, sprites }) {
     open('talk', box, () => { clearInterval(T); done?.(); }, c => { if (['KeyE', 'Space', 'Enter', 'KeyJ'].includes(c)) next(); return true; }); const t0 = performance.now(); layer.onpointerup = () => { if (panel === 'talk' && performance.now() - t0 > 250) next(); }; show();
   }
 
-  function cookPanel(S, make, done) {
+  function cookPanel(S, make, done, put) {
     let how = 'grill', pot = [], busy = false; const box = el('div', 'card cook'), body = el('div', 'scroll'); box.append(head('Camp fire'), body);
     const HOW = { grill: 'Grill', boil: 'Boil', fry: 'Fry' };
     const draw = res => { body.replaceChildren();
@@ -100,7 +100,7 @@ export function createUI(root, on, { mobile, sprites }) {
       const pan = el('div', 'pan ' + how); for (let i = 0; i < 3; i++) { const s = btn('slot', '', () => { if (pot[i]) { pot.splice(i, 1); draw(); } }); if (pot[i]) { s.append(icon(pot[i])); s.setAttribute('aria-label', 'Take out ' + ITEMS[pot[i]].name); } else s.setAttribute('aria-label', 'Empty'); pan.append(s); }
       const out = el('div', 'out'); if (res) { out.append(icon(res.id), el('b', '', res.dish.name), el('small', '', (res.isNew ? 'New dish. ' : '') + `Heals ${res.dish.heal}` + (res.dish.buff ? `. ${BUFFS[res.dish.buff]}` : ''))); if (res.isNew) out.classList.add('new'); }
       const go = btn('go', busy ? '…' : 'Cook', () => { if (busy || !pot.length) return; busy = true; box.classList.add('busy'); go.textContent = '…'; const p = pot; setTimeout(() => { const r = make(how, p); pot = []; busy = false; box.classList.remove('busy'); if (panel === 'cook') draw(r); }, 850); }); go.disabled = !pot.length;
-      const list = el('div', 'items'), left = { ...S.bag }; pot.forEach(k => left[k]--); const ids = Object.keys(ITEMS).filter(k => S.bag[k] > 0); if (!ids.length) list.append(el('p', 'none', 'Your bag is empty. Herbs, berries and fish are all around.')); for (const k of ids) { const b = btn('it', '', () => { if (pot.length < 3 && left[k] > 0 && !busy) { pot.push(k); draw(); } }); b.append(icon(k), el('span', '', ITEMS[k].name), el('b', '', String(left[k]))); b.disabled = left[k] < 1 || pot.length > 2; list.append(b); }
+      const list = el('div', 'items'), left = { ...S.bag }; pot.forEach(k => left[k]--); const ids = Object.keys(ITEMS).filter(k => S.bag[k] > 0); if (!ids.length) list.append(el('p', 'none', 'Your bag is empty. Herbs, berries and fish are all around.')); for (const k of ids) { const b = btn('it', '', () => { if (pot.length < 3 && left[k] > 0 && !busy) { pot.push(k); put?.(); draw(); } }); b.append(icon(k), el('span', '', ITEMS[k].name), el('b', '', String(left[k]))); b.disabled = left[k] < 1 || pot.length > 2; list.append(b); }
       const book = el('div', 'book'); for (const [k, d] of Object.entries(DISHES)) { const e = el('div', S.known[k] ? '' : 'unk'); e.append(S.known[k] ? icon(k) : el('i', '', '?'), el('span', '', S.known[k] ? d.name : HOW[d.how])); if (S.food[k]) e.append(el('b', '', String(S.food[k]))); book.append(e); }
       const l = el('div', 'l'), r = el('div', 'r'); l.append(tabs, pan, out, go); r.append(list, el('h3', '', `Dishes ${Object.keys(S.known).length} of 9`), book); body.append(l, r); };
     draw(); open('cook', box, done, c => { if (c === 'Escape' || c === 'KeyE') shut(); return true; });
