@@ -2,7 +2,7 @@
 import { frog, frogB } from './frog.js';
 import { V, frame, at, sub, along } from './raster.js';
 import { S, C, PI, TAU, abs, hash, loft, curve } from './sweep.js';
-import { ghostdog } from './ghostdog.js';
+import { ghostdog, merledog } from './ghostdog.js';
 import { spike, stone, block, cracks } from './firegolem.js';
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), hex = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join(''), mx = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const ramp = (d, m, l) => { d = rgb(d); m = rgb(m); l = rgb(l); return [mx(d, [0, 0, 0], .35), mx(d, m, .3), mx(d, m, .68), m, mx(m, l, .5), l].map(hex); };
@@ -70,3 +70,4 @@ export const cairnB = { ...cairn, mats: { ...cairn.mats, red: { e: 1, c: ['#0c3c
 export const cairnC = { ...cairn, mats: { ...cairn.mats, cyan: mats.cyan, scarf: ramp('#280806', '#c0402c', '#ff9c74') }, base: { ...cairn.base, v: 1 }, anims: { idle: { ...cairn.anims.idle, fn: t => ({ b: S(t * TAU) * .8, a: 1.7 }) }, run: { ...cairn.anims.run, fn: t => ({ w: t * TAU + .001, a: 1.9 }) } } };
 // the ghost wolf to ride: the shepherd dog, only the moves a mount needs
 export const dog = { ...ghostdog, anims: Object.fromEntries(['idle', 'sit', 'run'].map(k => [k, ghostdog.anims[k]])) };
+export const dogB = { ...merledog, anims: Object.fromEntries(['idle', 'sit', 'run'].map(k => [k, merledog.anims[k]])) };
