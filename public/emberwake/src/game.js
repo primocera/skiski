@@ -176,7 +176,7 @@ export function createGame(X) {
     if (!d) { d = DISHES[id] || MUSH; S.food[id]--; if (S.food[id] <= 0) { delete S.food[id]; S.slot = S.flask > 0 ? 'flask' : Object.keys(S.food).find(k => S.food[k] > 0) || 'flask'; } }
     H.hp = Math.min(S.maxHp, H.hp + d.heal); if (d.buff) { H.buffs[d.buff] = d.time; ui.toast(BUFFS[d.buff], id); } fx.heal(H.p); audio.sfx(d.drunk ? 'drink' : 'eat'); H.slowEat = .45; S.f.ate = 1; }
   function cycleSlot(n = 1) { const l = ['flask', ...Object.keys(S.food).filter(k => S.food[k] > 0), ...G.shop.toys.list()]; S.slot = l[(l.indexOf(S.slot) + n + l.length) % l.length]; audio.sfx('ui'); }
-  function weapon(id) { if (typeof id === 'number') { const l = G.shop.weapons(); id = l[(l.indexOf(S.weapon) + 1) % l.length]; } if (id === S.weapon || (id !== 'sword' && !S[id])) return; S.weapon = id; hero.setWeapon(id); H.step = 0; audio.sfx('draw'); }
+  function weapon(id) { if (typeof id === 'number') { const l = G.shop.weapons(); id = l[(l.indexOf(S.weapon) + 1) % l.length]; } if (id === S.weapon || (id !== 'sword' && !S[id])) return; S.weapon = id; hero.setWeapon(id); H.step = 0; audio.sfx('ui'); }
 
   // ---------- hare ----------
   let hare = null; if (spots.mount || S.hare) { hare = sprites.make('hare'); hare.p = at(spots.mount || spots.spawn).clone(); hare.setAnim('idle', { loop: true }); hare.group.position.copy(hare.p); if (!S.hare) extras[''].push(hare.group); }
@@ -213,7 +213,7 @@ export function createGame(X) {
     }
     if (catchM?.visible) { const k = Math.min(1, F.t / .5); catchM.position.set(F.x + (H.p.x - F.x) * k, F.y + (H.p.y + 2.75 - F.y) * k + Math.sin(k * Math.PI) * 1.2, F.z + (H.p.z + .1 - F.z) * k); }
   }
-  function startFish(d = spots.dock) { mount(false); F.at = d; H.p.x = d.x; H.p.z = d.z; H.dx = d.dx; H.dz = d.dz; H.p.y = world.heightAt(d.x, d.z); go('fish'); setAnim('fish', true); Object.assign(F, { on: true, ph: 'ready', p: 0, t: 0, got: null }); ui.fish(F); audio.sfx('draw'); }
+  function startFish(d = spots.dock) { mount(false); F.at = d; H.p.x = d.x; H.p.z = d.z; H.dx = d.dx; H.dz = d.dz; H.p.y = world.heightAt(d.x, d.z); go('fish'); setAnim('fish', true); Object.assign(F, { on: true, ph: 'ready', p: 0, t: 0, got: null }); ui.fish(F); audio.sfx('ui'); }
   const plash = () => { V.set(F.x, F.y, F.z); if (F.at?.fog) fog.puff(V, .8); else fx.splash(V); };
   function cancelFish() { if (!F.on || fog.busy) return; if (F.at?.fog) { F.on = false; drawFish(); ui.fish(null); fog.leave(); return; } F.on = false; drawFish(); ui.fish(null); if (H.st === 'fish') { go('free'); H.an = ''; } }
   const bites = () => { const deep = F.power > .82 ? 2 : F.power > .45 ? 1 : 0, r = Math.random(); return !S.f.fished ? (deep ? 'trout' : 'minnow') : deep === 2 ? (r < .5 ? 'glowcarp' : 'trout') : deep === 1 ? (r < .75 ? 'trout' : 'minnow') : 'minnow'; };
