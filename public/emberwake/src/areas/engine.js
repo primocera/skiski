@@ -106,7 +106,7 @@ if (uGlowW.y > 0.) { float gw = texture2D(uMask, maskUv(vW.xz)).r * 6. - 3., gh 
       vec2 aw = P.xz - uHero.xz; float pl = length(aw), push = (1. - smoothstep(.2, 1., pl)) * step(abs(P.y - uHero.y), 1.2); transformed.xz += aw / max(pl, .06) * push * position.y * .4; transformed.y *= 1. - push * .6; ${bend ? 'vec3 bn = vec3(0., 1., 0.); riseUp(P, bn); transformed = vec3(transformed.x, bn.y * transformed.y - bn.z * transformed.z, bn.z * transformed.y + bn.y * transformed.z);' : ''} transformed += P;
       ${kind ? 'vC = aCol;' : 'vec3 b = iCol.rgb * iCol.rgb; vC = b * mix(vec3(.36, .46, .46), vec3(1.55, 1.45, 1.25), position.y) * (1. + uWind.z * smoothstep(.1, 1., gust) * position.y);'} vC *= mix(.45, 1., iCol.a); }`, head: 'varying vec3 vC;', color: 'diffuseColor.rgb = vC;', nfrag: 'normal = normalize(vNormal);' });
   U.uWind = v1(new THREE.Vector4(...(def.wind || [.1, .13, .18, 0])));
-  if (grass.length) field(scene, tuft(mobile ? 4 : 5, 3, .03, .17), bladeMat(0), grass, mobile ? 12 : 8);
+  if (grass.length) field(scene, tuft(mobile ? 4 : 5, 3, .03, .17), bladeMat(0), grass, def.cell || (mobile ? 12 : 8));
   plants.forEach((l, i) => { if (l.length) field(scene, flower(...def.flowers[i]), i || plants.length ? bladeMat(1) : null, l, mobile ? 30 : 20); });
   // ---- trees: {k: oak | pine | bush | willow, x, z, y?, s, ry, tone, lean: [x, z], tint?}
   let treeMat, depth; const treeSrc = {}, plantTrees = (scene, trees) => {

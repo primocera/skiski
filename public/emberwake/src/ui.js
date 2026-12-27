@@ -1,7 +1,7 @@
 // HUD, touch controls, talk, cooking, map and menu. DOM only.
 import { CONTINENT, panel as worldPanel } from './worldmap.js';
 import { ITEMS, DISHES, MUSH, BUFFS, WEAPONS } from './data.js';
-import { wareIcon } from './sprites/wares.js';
+import { wareIcon } from './sprites/wares.js'; import { LOOT_ART, lootIcon } from './sprites/loot.js';
 import { dealerFace } from './sprites/dealer.js';
 import { pumpkinFace } from './sprites/pumpkin.js'; import { sellerFace } from './sprites/sellers.js';
 const FACE = { dealer: dealerFace, pumpkin: pumpkinFace, pale: () => sellerFace('pale'), debt: () => sellerFace('debt'), rime: () => sellerFace('rime') };
@@ -16,7 +16,7 @@ const COL = { x: '#f4e6c8', y: '#c08a4a', o: '#ffb347' };
 function pix(id) { const m = PIX[id] || PIX.spark, c = el('canvas'); c.width = m[0].length; c.height = m.length; const g = c.getContext('2d'); m.forEach((r, y) => [...r].forEach((k, x) => { if (COL[k]) { g.fillStyle = COL[k]; g.fillRect(x, y, 1, 1); } })); return c; }
 
 export function createUI(root, on, { mobile, sprites }) {
-  const src = {}; const raw = id => src[id] ||= (id === 'flask' ? wareIcon(id) : id.startsWith('w:') ? wareIcon(id.slice(2)) || pix('spark') : PIX[id] ? pix(id) : sprites.icon(id) || wareIcon(id) || pix('spark')); // w: the goods of Nix
+  const src = {}; const raw = id => src[id] ||= (id === 'flask' ? wareIcon(id) : LOOT_ART.includes(id) ? lootIcon(id) : id.startsWith('w:') ? wareIcon(id.slice(2)) || pix('spark') : PIX[id] ? pix(id) : sprites.icon(id) || wareIcon(id) || pix('spark')); // w: the goods of Nix
   const icon = (id, c = 'ic') => { const s = raw(id), k = el('canvas', c); k.width = s.width; k.height = s.height; k.getContext('2d').drawImage(s, 0, 0); return k; };
   root.className = mobile ? 'touch' : 'desk';
   root.innerHTML = `<div class="hud"><div class="zone"></div><div class="vig"></div><div class="bars"></div><div class="words"></div><div class="mark"><i></i><b></b></div>
@@ -145,7 +145,7 @@ export function createUI(root, on, { mobile, sprites }) {
   function posters(list) { const box = el('div', 'card gear posters'), body = el('div', 'scroll'); box.append(head('Wanted'), body); const draw = () => { body.replaceChildren(); for (const w of list()) { const b = btn('poster ' + w.state, '', () => { if (w.state !== 'done') { w.take(); draw(); } }), pic = el('div', 'pic'), tx = el('div', 'tx'); w.face().then(c => pic.replaceChildren(c)); tx.append(el('b', '', w.name), el('span', '', w.where), el('i', '', w.say), el('em', '', w.state === 'done' ? 'Done' : w.state === 'on' ? `Looking for them. ${w.pay} embers` : `${w.pay} embers`)); b.append(pic, tx); body.append(b); } }; draw(); open('posters', box); }
   function toggle(n) { if (panel === n) return shut(); if (panel) return; on.start(); if (n === 'map') mapPanel(); else menuPanel(); }
 
-  return { raw, icon: raw, hud: hudf, objective, marker, bars, boss, prompt, hint, toast, gain, word, banner, area, hurt, title, fish, talk, posters, cook: cookPanel, shop: shopPanel, found: foundPanel, toggle, shut, get panel() { return panel; },
+  return { kit: { el, btn, head, icon, open, shut }, raw, icon: raw, hud: hudf, objective, marker, bars, boss, prompt, hint, toast, gain, word, banner, area, hurt, title, fish, talk, posters, cook: cookPanel, shop: shopPanel, found: foundPanel, toggle, shut, get panel() { return panel; },
     set project(f) { project = f; }, noFocus() { const e = $('.en'); e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); }, fade(b) { $('.black').classList.toggle('on', b); }, glide(b) { root.classList.toggle('glide', b); }, cinema(b) { root.classList.toggle('cinema', b); }, ending() { const e = $('.end'); e.hidden = false; setTimeout(() => { e.hidden = true; }, 6500); },
     key(c, d) { if (!d && (c === 'KeyZ' || c === 'KeyX')) liftF?.(c === 'KeyZ' ? 0 : 1); if (panel) { if (d) keyFn?.(c); return true; } if (d && c === 'Escape') { toggle('menu'); return true; } if (d && (c === 'KeyM' || c === 'Tab')) { toggle('map'); return true; } if (d && gearF && c === 'KeyV') { gearPanel(); return true; } if (d && (c === 'KeyZ' || c === 'KeyX')) { pressF?.(c === 'KeyZ' ? 0 : 1); return true; } return false; },
     pad(b, old) { const hit = i => b[i] && !old[i]; if (!panel) { for (const i of [0, 1]) { if (hit(10 + i)) pressF?.(i); if (!b[10 + i] && old[10 + i]) liftF?.(i); } return false; } if (panel === 'talk') { if (hit(0) || hit(2)) keyFn('KeyE'); return true; } if (hit(1) || hit(9) || hit(8)) { shut(); return true; } const l = [...layer.querySelectorAll('button:not(:disabled)')]; let i = l.indexOf(document.activeElement); if (hit(13) || hit(15)) i = (i + 1) % l.length; else if (hit(12) || hit(14)) i = (i - 1 + l.length) % l.length; else { if (hit(0) && i >= 0) { l[i].click(); const m = [...layer.querySelectorAll('button:not(:disabled)')]; m[Math.min(i, m.length - 1)]?.focus(); } return true; } l[i]?.focus(); return true; } };

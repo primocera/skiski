@@ -25,6 +25,7 @@ const LATE = { deeps: async () => { const [d, l] = await Promise.all([import('./
   waste: async () => { const f = await import('./areas/waste.js'); return { U: null, make: (g, o) => f.createWaste(g, o), steps: f.steps }; },
   grove: async () => { const f = await import('./areas/grove.js'); return { U: null, make: (g, o) => f.createGrove(g, o), steps: f.steps }; },
   swords: async () => { const f = await import('./areas/swords.js'); return { U: null, make: (g, o) => f.createSwords(g, o), steps: f.steps }; },
+  back: async () => { const f = await import('./areas/back.js'); return { U: null, make: (g, o) => f.createBack(g, o), steps: f.steps }; },
   locke: async () => { const f = await import('./areas/locke.js'); return { U: null, make: (g, o) => f.createLocke(g, o), steps: f.steps }; },
   skyland: async () => { const f = await import('./areas/skyland.js'); return { U: null, make: (g, o) => f.createSkyland(g, o), steps: f.steps }; },
   ash: async () => { const f = await import('./areas/ash.js'); return { U: null, make: (g, o) => f.createAsh(g, o), steps: f.steps }; },

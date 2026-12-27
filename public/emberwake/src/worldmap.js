@@ -8,7 +8,8 @@ export const REGIONS = [
     { land: 'hills', name: 'The Beacon Hills', x: 88, y: 250, r: 33, kind: 'hill', places: ['The Broken Watch', 'The Keeper\'s Rise', 'The High Beacon'] },
     { land: 'fog', name: 'The Hill in the Clouds', x: 128, y: 214, r: 17, kind: 'hill', places: ['The Sleeper', 'Above the Clouds'] }] },
   { id: 2, name: 'Over the Clouds', chapter: 'Chapter 2', way: { land: 'wood', name: 'The Stranding' }, zones: [
-    { land: 'wood', name: 'The Bone Wood', x: 166, y: 162, r: 32, kind: 'wood', places: ['The Stranding', 'The Lookout', 'The Quiet Glade', 'The High Stone', 'The Bone Beacon'] }] },
+    { land: 'wood', name: 'The Bone Wood', x: 166, y: 162, r: 32, kind: 'wood', places: ['The Stranding', 'The Lookout', 'The Quiet Glade', 'The High Stone', 'The Bone Beacon'] },
+    { land: 'back', name: 'The Giant\'s Back', x: 184, y: 236, r: 15, kind: 'hill', places: ['The village on the walking giant'] }] },
   { id: 3, name: 'The Glowing Wood', chapter: 'Chapter 3', way: { land: 'grove', name: 'The Glowing Wood' }, zones: [{ land: 'grove', name: 'The Glowing Wood', x: 100, y: 172, r: 25, kind: 'glow', places: ['The round floor', 'The old bones'] }] },
   { id: 4, name: 'The North', chapter: 'Chapter 4', way: { land: 'high', name: 'The Highlands' }, zones: [
     { land: 'high', name: 'The Highlands', x: 112, y: 132, r: 32, kind: 'green', places: ['Griffin country'] },

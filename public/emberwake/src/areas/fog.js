@@ -261,3 +261,5 @@ export const fog = {
   groundGlow: 'totalEmissiveRadiance += eyeL;', onGround: buildGround,
   air: [{ n: 70, size: .045, vert: 'p += vec3(t * .35 + sin(t * .5 + s * 40.) * .6, sin(t * .4 + s * 60.) * .3, cos(t * .43 + s * 90.) * .5); c = vec4(vec3(.42, .52, .62) * .5 * (.4 + s), 1.); b.y = 5.;' }],
 };
+
+export { head as faceAt, EYE, lashAt }; // his face, for the land on his back
