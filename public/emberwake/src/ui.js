@@ -28,7 +28,8 @@ export function createUI(root, on, { mobile, sprites }) {
   const $ = s => root.querySelector(s), hud = $('.hud');
   document.addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
   document.addEventListener('touchmove', e => { if (!e.target.closest?.('.scroll, .world')) e.preventDefault(); }, { passive: false });
-  const press = (b, down, up) => { let id = null; b.addEventListener('pointerdown', e => { if (id !== null) return; e.preventDefault(); e.stopPropagation(); id = e.pointerId; try { b.setPointerCapture(id); } catch { /* lifted */ } b.classList.add('dn'); on.start(); down?.(); }); const end = e => { if (e.pointerId !== id) return; id = null; b.classList.remove('dn'); up?.(); }; b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); };
+  // the finger may lift after its button is gone (hidden by what it did): so the lift is heard on the window, and a new touch always counts
+  const press = (b, down, up) => { let id = null; const end = e => { if (id === null || e && e.pointerId !== id) return; id = null; b.classList.remove('dn'); up?.(); }; b.addEventListener('pointerdown', e => { if (id !== null) end(); e.preventDefault(); e.stopPropagation(); id = e.pointerId; try { b.setPointerCapture(id); } catch { /* lifted */ } b.classList.add('dn'); on.start(); down?.(); }); for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, end, true); };
 
   // ---------- belt (desktop) and thumb buttons (touch) ----------
   const BT = {}; const mk = (id, ic, key, down, up, label) => { const b = el('button', 'k ' + id); b.type = 'button'; b.setAttribute('aria-label', label); b.append(icon(ic)); if (!mobile && key) b.append(el('kbd', '', key)); b.append(el('em')); press(b, down, up); BT[id] = b; return b; };
