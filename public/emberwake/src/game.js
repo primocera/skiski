@@ -205,13 +205,13 @@ export function createGame(X) {
   let catchM = null;
   // float, line and the fish coming out of the water
   function drawFish() {
-    const out = F.on && ['fly', 'wait', 'bite', 'reel'].includes(F.ph); bob.visible = line.visible = out; if (catchM) catchM.visible = F.on && F.ph === 'done' && !!F.got && (!F.at.fog || F.t > fog.show - 1.2); { const q = F.at?.tip || TIP; tip.set(H.p.x + q[0], H.p.y + q[1], H.p.z + q[2]); }
+    const out = F.on && ['fly', 'wait', 'bite', 'reel'].includes(F.ph); bob.visible = line.visible = out; if (catchM) catchM.visible = F.on && F.ph === 'done' && !!F.got; { const q = F.at?.tip || TIP; tip.set(H.p.x + q[0], H.p.y + q[1], H.p.z + q[2]); }
     if (out) {
       const k = F.ph === 'fly' ? Math.min(1, F.t / .55) : 1, dip = F.ph === 'bite' ? -.24 + Math.sin(F.t * 26) * .07 : F.ph === 'reel' ? -.14 + Math.sin(F.t * 17) * .08 : F.nib && F.t < F.nibT + .3 ? -.09 : Math.sin(F.t * 2.4) * .025;
       bob.position.set(tip.x + (F.x - tip.x) * k, k < 1 ? tip.y + (F.y + .2 - tip.y) * k + Math.sin(k * Math.PI) * 1.5 : F.y + .2 + dip, tip.z + (F.z - tip.z) * k); if (F.ph === 'reel') bob.position.x += Math.sin(F.t * 9) * .16;
       const a = line.geometry.attributes.position, sag = F.ph === 'wait' ? .55 : F.ph === 'fly' ? .2 : .04; for (let i = 0; i < LN; i++) { const q = i / (LN - 1); a.setXYZ(i, tip.x + (bob.position.x - tip.x) * q, tip.y + (bob.position.y + .25 - tip.y) * q - Math.sin(q * Math.PI) * sag, tip.z + (bob.position.z - tip.z) * q); } a.needsUpdate = true;
     }
-    if (catchM?.visible) { const k = Math.min(1, (F.at.fog ? Math.max(0, F.t - fog.show + 1.2) : F.t) / .5); catchM.position.set(F.x + (H.p.x - F.x) * k, F.y + (H.p.y + 2.75 - F.y) * k + Math.sin(k * Math.PI) * 1.2, F.z + (H.p.z + .1 - F.z) * k); }
+    if (catchM?.visible) { const k = Math.min(1, F.t / .5); catchM.position.set(F.x + (H.p.x - F.x) * k, F.y + (H.p.y + 2.75 - F.y) * k + Math.sin(k * Math.PI) * 1.2, F.z + (H.p.z + .1 - F.z) * k); }
   }
   function startFish(d = spots.dock) { mount(false); F.at = d; H.p.x = d.x; H.p.z = d.z; H.dx = d.dx; H.dz = d.dz; H.p.y = world.heightAt(d.x, d.z); go('fish'); setAnim('fish', true); Object.assign(F, { on: true, ph: 'ready', p: 0, t: 0, got: null }); ui.fish(F); audio.sfx('draw'); }
   const plash = () => { V.set(F.x, F.y, F.z); if (F.at?.fog) fog.puff(V, .8); else fx.splash(V); };
@@ -223,7 +223,7 @@ export function createGame(X) {
     else if (down && F.ph === 'wait') { audio.sfx('nibble', { vol: .4 }); F.when = Math.max(F.when, F.t + .7); } // an early tap costs a moment, never the cast
     else if (down && F.ph === 'bite') { F.ph = 'reel'; F.t = 0; F.hit = 0; F.miss = 0; if (!F.at.fog) F.fish = bites(); F.a = 0; F.sp = S.f.fished ? { minnow: 2.2, trout: 2.7, glowcarp: 3.3 }[F.fish] : 1.9; F.size = S.f.fished ? { minnow: 1.3, trout: 1.1, glowcarp: .9 }[F.fish] : 1.5; F.goal = 2.2; F.need = { minnow: 2, trout: 3, glowcarp: 4 }[F.fish]; if (!S.f.fished) F.need = 2; audio.sfx('bite'); }
     else if (down && F.ph === 'reel') { const d = Math.abs(((F.a - F.goal + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d < F.size / 2 + .14) { F.hit++; audio.sfx(F.at.fog ? 'fogreel' : 'reel', { pitch: 1 + F.hit * .12 }); plash(); { const c = F.at.fog ? .06 : .3; F.x += (H.p.x - F.x) * c; F.z += (H.p.z - F.z) * c; } F.goal = (F.goal + rnd(1.8, 4.4)) % (Math.PI * 2); F.sp *= -1.06; if (F.hit >= F.need) { S.f.fished = 1; F.got = F.fish; const item = F.at.fog ? 'g' + F.fish + F.look : F.fish; if (!catchM) scene.add(catchM = new THREE.Sprite(new THREE.SpriteMaterial({ alphaTest: .4 }))); catchM.material.map = iconTex(item); catchM.material.needsUpdate = true; catchM.scale.setScalar(F.at.fog ? 1.7 : 1.1); give(item); if (F.at.fog) fog.caught(F); audio.sfx('catch'); if (F.at.fog) ui.word(V.set(F.x, F.y + 3, F.z), ITEMS[item].name, 1); else ui.word(H.p, ITEMS[F.fish].name, 1); F.ph = 'done'; F.t = 0; save(); } } else { F.miss++; audio.sfx('deny'); if (F.miss >= (S.f.fished ? 3 : 6)) { F.got = null; ui.toast('It got away'); F.ph = 'done'; F.t = 0; } } }
-    else if (down && F.ph === 'done' && F.t > (F.at.fog && F.got ? fog.show : .7)) { F.ph = 'ready'; F.t = 0; }
+    else if (down && F.ph === 'done' && F.t > .7) { F.ph = 'ready'; F.t = 0; }
   }
   function updateFish(dt) {
     if (!F.on) return;
@@ -232,7 +232,7 @@ export function createGame(X) {
     if (F.ph === 'wait') { if (!F.nib && F.t > F.when * .55) { F.nib = 1; F.nibT = F.t; audio.sfx('nibble'); } if (F.t > F.when) { F.ph = 'bite'; F.t = 0; audio.sfx('bite'); plash(); } }
     if (F.ph === 'bite' && F.t > (S.f.fished ? 2 : 6)) { F.ph = 'ready'; F.t = 0; ui.toast('It got away'); }
     if (F.ph === 'reel') F.a = (F.a + F.sp * dt + Math.PI * 4) % (Math.PI * 2);
-    if (F.ph === 'done' && F.t > (F.at.fog && F.got ? fog.show : 1.8)) { F.ph = 'ready'; F.t = 0; }
+    if (F.ph === 'done' && F.t > 1.8) { F.ph = 'ready'; F.t = 0; }
     drawFish();
     ui.fish(F, F.ph === 'ready' || F.ph === 'power' || F.ph === 'done' ? null : project(V.set(F.x, F.y + .1, F.z)));
   }
