@@ -16,7 +16,7 @@ const BLOCKS = [ // wood one walks round: a line and how thick it is
   [[[12.6, 4.2], [12.6, 0]], 3.2], [[[-4.4, 13], [-4.4, 0]], 2.7], [[[-21.6, 6.4], [-21.6, 0]], 2.4]].map(([p, w]) => [wide(p), w * K]);
 // where the wild ones live, left half and middle. The numbers of each kind stand in rules.js
 const HALF = [{ u: 3.2 * KU, o: 27.5 * K, r: 5.7, kinds: ['stone', 'stone'] }, { u: 13 * KU, o: 23 * K, r: 5, kinds: ['stag'] }, { u: -15, o: 39, r: 4, kinds: ['stone', 'stone'] }, { u: 20.5, o: 48, r: 3.6, kinds: ['stag'] }]; // the last two: the black dots of the user, 28 Dec
-export const CAMPS = [...HALF.flatMap(c => [-1, 1].map(s => ({ x: s * c.o, z: c.u, r: c.r, kinds: c.kinds }))), { x: 0, z: 4 * KU, r: 5.3, kinds: ['stonebig'] }, { x: 0, z: LAIR.z - 1, r: 8, kinds: ['vat'], lair: true }];
+export const CAMPS = [...HALF.flatMap(c => [-1, 1].map(s => ({ x: s * c.o, z: c.u, r: c.r, kinds: c.kinds }))), { x: 0, z: 4 * KU, r: 5.3, kinds: ['stonebig'] }, { x: 0, z: LAIR.z - 1, r: 8, kinds: ['nythera'], lair: true }];
 // towers: lane 0 top, 1 bottom, 2 the three round the great fire: before it, left and right; tier 0 stands furthest out. They stand at the side of the lane, never in it
 export const TOWERS = [0, 1].flatMap(team => { const s = team ? 1 : -1; return [
   { lane: 0, tier: 0, o: 49, u: -55 }, { lane: 0, tier: 1, o: 72, u: -34 }, { lane: 1, tier: 0, o: 48, u: 56 }, { lane: 1, tier: 1, o: 72, u: 34 }, { lane: 2, tier: 2, o: 84.5, u: 0 }].map(t => ({ team, lane: t.lane, tier: t.tier, x: s * t.o, z: t.u })); });

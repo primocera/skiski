@@ -25,7 +25,8 @@ export const BEAST = { // the wild ones. boon: what the one who fells them gets,
   stone: { life: 260, harm: 20, r: .8, reach: 2.6, run: 2.4, tell: 1, rec: 1.4, range: 2, ahead: 1.5, embers: 26, xp: 34, boon: ['ward', 25] },
   stag: { life: 460, harm: 28, r: 1, reach: 3.2, run: 3.2, tell: 1.1, rec: 1.4, range: 3, ahead: 1.6, embers: 55, xp: 70, boon: ['swift', 25] },
   stonebig: { life: 640, harm: 30, r: 1.25, reach: 4, run: 1.9, tell: 1.3, rec: 1.7, range: 2.5, ahead: 2.7, embers: 80, xp: 90, boon: ['might', 30] },
-  vat: { life: 2300, harm: 46, r: 1.5, reach: 4.4, run: 2, tell: 1.35, rec: 1.5, range: 3, ahead: 2.6, embers: 60, xp: 120, boon: ['might', 60], team: true, scale: 1.25 } };
+  // Nythera, the Needle Queen of the story, with three plain moves: a claw before her, three webs that slow, and a leap onto a marked place
+  nythera: { life: 2300, harm: 38, r: 1.6, reach: 4.6, run: 2.6, tell: 1.2, rec: 1.5, range: 3, ahead: 2.6, embers: 60, xp: 120, boon: ['might', 60], team: true, scale: .85, webs: { every: 3, harm: 14, slow: 1.8, speed: 8.5, spread: .42, life: 1.3 }, leap: { every: 5, far: 9, range: 2.7, air: .4 } } };
 export const CAMP = { again: 80, lairFirst: 150, lairAgain: 180, leash: 13 };
 export const BOON = { might: 1.18, ward: .8, swift: 1.14, rage: 1.2 };
 export const ITEMS = [ // icon: a picture the game already has. The list is saved nowhere: only its place in it goes over the line, so new things go to the END
