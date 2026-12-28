@@ -1,11 +1,11 @@
 // How a heroine of the arena moves: the step() of src/game.js without pictures and sounds. The server uses it to decide, and every client uses the same function for its own figure, so that it moves at once.
 import { WEAPONS, PARRY, DODGE, DEG } from '../data.js';
-import { HERO, BOON, ITEMS, FLASK, LEVELS, RESIST, RANK } from './rules.js';
+import { HERO, PAY, BOON, ITEMS, FLASK, LEVELS, RESIST, RANK } from './rules.js';
 import { KITS } from './kits.js';
 export const ST = ['free', 'atk', 'dodge', 'parry', 'hurt', 'stun', 'home', 'dead', 'cast'], BTN = { atk: 1, parry: 2, dodge: 4, eat: 64, home: 128 }, SPELL = [8, 16, 32, 256]; // atk and home stay down as long as they are held, the others are single presses
 export const IDLE = { mx: 0, mz: 0, b: 0, aim: -1 }; // aim: 0..255, a full turn; -1 none (a mouse points, a thumb does not)
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-export const newHero = (id, team, kit = 0) => ({ id, team, kit, cd: [0, 0, 0, 0], rank: [0, 0, 0, 0], cast: 0, want: -1, wantT: 0, flow: 0, flowT: 0, x: 0, z: 0, dx: team ? -1 : 1, dz: 0, kx: 0, kz: 0, st: 'free', t: 0, step: 0, stage: 0, weapon: 0, buf: 0, bufT: 0, held: 0, heldT: 0, since: 9, rx: 0, rz: 0, near: -1, hitN: 0, cool: 0, parryCool: 0, inv: 0, tough: 0, riposte: 0, slowEat: 0, chill: 0, burn: 0, hp: HERO.life, lvl: 1, xp: 0, embers: 0, items: 0, flasks: FLASK.start, buffs: { might: 0, ward: 0, swift: 0 }, down: 0, kills: 0, deaths: 0, helps: 0 });
+export const newHero = (id, team, kit = 0) => ({ id, team, kit, cd: [0, 0, 0, 0], rank: [0, 0, 0, 0], cast: 0, want: -1, wantT: 0, flow: 0, flowT: 0, x: 0, z: 0, dx: team ? -1 : 1, dz: 0, kx: 0, kz: 0, st: 'free', t: 0, step: 0, stage: 0, weapon: 0, buf: 0, bufT: 0, held: 0, heldT: 0, since: 9, rx: 0, rz: 0, near: -1, hitN: 0, cool: 0, parryCool: 0, inv: 0, tough: 0, riposte: 0, slowEat: 0, chill: 0, burn: 0, hp: HERO.life, lvl: 1, xp: 0, embers: PAY.start, items: 0, flasks: FLASK.start, buffs: { might: 0, ward: 0, swift: 0 }, down: 0, kills: 0, deaths: 0, helps: 0 });
 export const has = (h, id) => { const i = ITEMS.findIndex(t => t.id === id); return h.items >> i & 1; };
 const sum = (h, k) => ITEMS.reduce((n, t, i) => n + (h.items >> i & 1 ? t[k] || 0 : 0), 0);
 const grown = (h, k) => (1 + HERO.harmUp * (h.lvl - 1)) * (1 + sum(h, k)) * (h.buffs.might > 0 ? BOON.might : 1);

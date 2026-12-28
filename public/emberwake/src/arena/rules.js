@@ -10,7 +10,7 @@ export const LEVELS = [0, 90, 220, 390, 600, 850, 1140, 1470, 1840, 2250]; // ex
 export const RANK = { max: 3, great: [6, 8, 10], harm: [.85, 1.1, 1.35], greatHarm: [1, 1.25, 1.5], cool: .1 }; // each level gives a point for a spell. The great one can be learnt at these levels; the others not above half the own level. harm: how hard it is at rank 1, 2, 3; cool: so much shorter to wait with each rank
 export const RESIST = { arm: 2.4, mr: 1.6, hard: 45 }; // armour and magic resist each level adds; hard: while the War Cry lasts
 export const HARM = { hero: .8, minion: 1.5, spellMinion: 1.25, beast: 1.15, tower: 1, hearth: 1, bowTower: .55 }; // what a blow of a hero counts against each of them; bowTower: a further cut for arrows against stone
-export const PAY = { every: 1.2, // embers a second for everybody
+export const PAY = { start: 250, /* enough for the first boots */ every: 1.2, // embers a second for everybody
   minion: { embers: 18, xp: 22 }, thrower: { embers: 24, xp: 24 }, hero: { embers: 130, xp: 110, up: 12 }, help: .5, near: .35, // help: for each who struck the fallen one within 8 s; near: for allies close to a last blow
   tower: { embers: 90, xp: 90 }, reach: 15 }; // a fallen tower pays the whole team
 export const WAVE = { first: 60, every: 26, close: 3, thrower: 1, cap: 6, // cap: alive on one lane of one side, so never more than 24 on the field
