@@ -33,7 +33,7 @@ export function createSpells(G) {
     star() { const p = ground(spot(aim(9), 4)); stars.push({ p, t: 0 }); audio.sfx('charge', { pitch: 1.6, vol: .7 }); } };
   function cast(id) { want = null; cd[id] = SPELLS[id].cool; if (H.mount) G.on.mount(); if (id === 'wisps' || id === 'star') aim(9); H.st = 'cast'; H.t = 0; H.sk = id; H.stage = 1; H.an = 'cast'; hero.setAnim('cast', { loop: false, speed: 1 }); soon = { id, t: .24 }; audio.sfx('spell'); }
   law = createKings(G, might);
-  const api = { SPELLS, SLOTS, law, own: id => SPELLS[id] ? Q.own.includes(id) : !!S.beacons[SKILLS[id]?.beacon], name: id => (SPELLS[id] || SKILLS[id]).name, icon: id => SPELLS[id] ? 'w:' + id : id, on: id => Q.on.includes(id), get list() { return [...BASE.filter(k => api.own(k)), ...Q.own]; }, get veil() { return veil; },
+  const api = { SPELLS, SLOTS, law, own: id => SPELLS[id] ? Q.own.includes(id) : !!S.f[SKILLS[id]?.f], name: id => (SPELLS[id] || SKILLS[id]).name, icon: id => SPELLS[id] ? 'w:' + id : id, on: id => Q.on.includes(id), get list() { return [...BASE.filter(k => api.own(k)), ...Q.own]; }, get veil() { return veil; },
     learn(id) { if (!SPELLS[id] || api.own(id)) return; Q.own.push(id); if (Q.on.length < SLOTS) Q.on.push(id); },
     // a new lamp taught her one: it goes in while there is room
     basic() { for (const k of BASE) if (api.own(k) && !Q.base[k]) { Q.base[k] = 1; if (Q.on.length < SLOTS && !Q.on.includes(k)) Q.on.push(k); } },

@@ -16,8 +16,8 @@ export const WEAPONS = {
   dagger: { name: 'Blood dagger', steps: ['atk1', 'atk2', 'atk3', 'atk4'].map((anim, i) => ({ anim, fx: 'spear', snd: 'dagger1', wind: .05, act: .06, rec: i < 3 ? .09 : .16, dmg: i < 3 ? 6 : 10, reach: 1.75, arc: 80, push: i < 3 ? .45 : .9, stop: .02, knock: i < 3 ? .4 : 1.6, poise: i < 3 ? 5 : 10 })) },
 };
 export const SKILLS = {
-  wave: { name: 'Ember wave', cost: 35, dmg: 34, key: 'Q', beacon: 0 },
-  burst: { name: 'Lantern burst', cost: 60, dmg: 62, key: 'R', beacon: 1 },
+  wave: { name: 'Ember wave', cost: 35, dmg: 34, key: 'Q', f: 'skwave' },
+  burst: { name: 'Lantern burst', cost: 60, dmg: 62, key: 'R', f: 'skburst' },
 };
 export const PARRY = { perfect: .19, guard: .36, rec: .14, grace: .07 };
 export const DODGE = { time: .34, dist: 4.1, from: .0, to: .27, cool: .1 };
@@ -62,7 +62,7 @@ export function cook(how, ids) {
 }
 
 export const CHESTS = [
-  { bow: true, text: 'Willow bow' }, { heart: 20, text: 'You feel sturdier' }, { items: { herb: 3, berry: 3 }, text: 'Bitterleaf and duskberries' },
+  { items: { berry: 2, herb: 2 }, embers: 40, text: 'Somebody hid their supper here' }, { heart: 20, text: 'You feel sturdier' }, { items: { herb: 3, berry: 3 }, text: 'Bitterleaf and duskberries' },
   { heart: 20, text: 'You feel sturdier' }, { items: { glowcarp: 1, mushroom: 3 }, text: 'A lantern carp, still warm' }, { flask: 1, text: 'One more flask' }, { heart: 20, text: 'You feel sturdier' },
 ];
 
@@ -101,7 +101,9 @@ export const STORY = [
   { id: 'lamp2', text: 'Light the beacon in the ruins', at: 'beacon1', done: s => s.beacons[1] },
   { id: 'gate', text: 'Enter the Kiln Court', at: 'gate', done: s => s.f.court },
   { id: 'boss', text: 'Break the Cinder Warden', at: 'boss', done: s => s.won },
+  { id: 'bow', text: 'Take the bow the Warden dropped', at: 'bow', done: s => s.bow || s.beacons[2] },
   { id: 'lamp3', text: 'Light the last beacon', at: 'beacon2', done: s => s.beacons[2] },
+  { id: 'skills', text: 'Take what the beacon dropped', at: 'skills', done: s => s.f.skwave && s.f.skburst },
   { id: 'east', text: 'Talk to Hobb by the water', at: 'hobb', done: s => s.f.east },
   { id: 'flames', text: 'Go east and light the four flames', n: 4, count: s => (s.flames || []).length, at: 'gorge', done: s => (s.flames || []).length >= 4 },
   { id: 'smoke', text: 'Tell Hobb about the four flames', at: 'hobb', done: s => s.f.smoke },
@@ -121,6 +123,7 @@ export const TALK = {
   lamp2: ['The ruins? Take soup. Soup and a sharp stick.'],
   gate: ['The Warden sits in the Kiln Court. It took the light because it was cold.'],
   boss: ['When it raises both arms, do not be there.'],
+  bow: ['Did it drop something? Go and look.'], skills: ['Something fell out of the fire up there. Pick it up.'],
   lamp3: ['Is it done? Then light the last one!'],
   east: ['You did it. Listen, frogs again!', 'But the east is still black. Four flames stood there: by the water, in the forest, in the bell yard and at the old tower.', 'Two of them have something big sleeping next to them. Go through the gorge and light all four.'],
   flames: ['Through the gorge, right side of the lake. By the water, in the forest, in the bell yard, at the tower.', 'The hill in the forest is not a hill. Take soup.'],

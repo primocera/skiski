@@ -56,7 +56,7 @@ export function createWorld(scene, { mobile = false } = {}) {
       if (pulse > 0) { pulse = Math.max(0, pulse - dt * 4); if (pulse === 0) U.uDynC.value[4].setRGB(0, 0, 0); else U.uDynC.value[4].multiplyScalar(Math.max(0, 1 - dt * 6)); }
       for (let i = 0; i < 4; i++) { if (lamps[i] !== lampGoal[i]) lamps[i] = Math.min(lampGoal[i], lamps[i] + dt * 0.7); const v = lamps[i], pop = v > 0 && v < 1 ? v * (1.6 - 0.6 * v) : v; if (list[nf + i].v !== v) { list[nf + i].v = v; flames.set(nf + i, pop); } U.uDynC.value[DYN[i]].setRGB(1.5, 0.72, 0.27).multiplyScalar(v * U.uFire.value * (0.95 + 0.05 * Math.sin(U.uTime.value * 11))); }
       for (const c of built.chests) if (c.open && c.t < 1 || c.b.rotation.x !== -1.9 * smooth(0, 1, c.t)) { c.t = Math.min(1, c.t + dt * 2.2); c.b.rotation.x = -1.9 * smooth(0, 1, c.t); }
-      U.uIn.value += ((p.x > 1.6 && p.z > -73 && p.z < -49 ? 1 : 0) - U.uIn.value) * Math.min(1, dt * 3.5); // the yard shows itself once you step in
+      const eye = api.eye || p; U.uIn.value += ((eye.x > 1.6 && eye.z > -73 && eye.z < -49 ? 1 : 0) - U.uIn.value) * Math.min(1, dt * 3.5); // the yard shows itself once you step in, or when the picture flies over it (eye)
       const tx = R * 2 / sun.shadow.mapSize.x, X = p.x, Z = p.z - 3; // move the shadow window in whole texels
       const right = dA.set(dirv.z, 0, -dirv.x).normalize(), upv = dB.crossVectors(dirv, right), cx = Math.round((X * right.x + Z * right.z) / tx) * tx, cy = Math.round((X * upv.x + p.y * upv.y + Z * upv.z) / tx) * tx, cz = X * dirv.x + p.y * dirv.y + Z * dirv.z;
       sun.target.position.set(0, 0, 0).addScaledVector(right, cx).addScaledVector(upv, cy).addScaledVector(dirv, cz); sun.position.copy(sun.target.position).addScaledVector(dirv, 36);
