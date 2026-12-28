@@ -31,7 +31,7 @@ export function createLoose(scene, map, { geo, mat, depth }) {
     const near = Math.hypot(hero.x - GLADE.x, hero.z - GLADE.z) < 42; wood.visible = near; let eyes = 0; if (!near) { face.visible = legs.visible = false; return; }
     for (const t of list) {
       t.t += dt; let y = 0, mid = 0; if (t.a) { t.a.step(dt); y = t.y; }
-      else if (t.mode === 'lie') { t.goal = 1.5; t.rate = 7; if (t.t > 1.1) t.grow = Math.max(0, 1 - (t.t - 1.1) * 1.6); if (t.t > 2) { t.mode = 'gone'; t.t = 0; } }
+      else if (t.mode === 'lie') { const floor = map.heightAt(t.p.x, t.p.z); if (t.p.y > floor + .02) { t.vy = (t.vy || 0) + 26 * dt; t.p.y = Math.max(floor, t.p.y - t.vy * dt); t.t = 0; } else t.vy = 0; t.goal = 1.5; t.rate = 7; if (t.t > 1.1) t.grow = Math.max(0, 1 - (t.t - 1.1) * 1.6); if (t.t > 2) { t.mode = 'gone'; t.t = 0; } }
       else if (t.mode === 'gone' && t.t > 5) { home(t); t.mode = 'grow'; t.grow = .01; } else if (t.mode === 'grow') { t.grow = Math.min(1, t.t / 1.6); if (t.grow >= 1) t.mode = 'stand'; }
       if (t.mode === 'fly') mid = 1.9 * t.s; else t.tilt += (t.goal - t.tilt) * Math.min(1, dt * t.rate); t.shake = Math.max(0, t.shake - dt); t.light = Math.max(0, t.light - dt * 7); t.eye += (t.wake - t.eye) * Math.min(1, dt * 5);
       const sh = t.shake > 0 ? S(t.t * 46) * .05 * Math.min(1, t.shake * 3) : 0, k = Math.max(.001, t.s * t.grow); Q.setFromAxisAngle(ax.set(t.dz, 0, -t.dx), t.mode === 'fly' ? t.spin : t.tilt + sh);

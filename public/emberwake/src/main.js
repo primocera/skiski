@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import { TRIAL } from './try.js'; import * as THREE from 'three';
 import { createUI } from './ui.js';
 import { createAudio } from './audio.js';
 import { createGame } from './game.js';
@@ -17,7 +17,7 @@ if (new URLSearchParams(location.search).has('east')) { // a link straight into 
   try { const s = JSON.parse(localStorage.getItem('emberwake1')) || { v: 1 }; if (s.region !== 'east') localStorage.setItem('emberwake1', JSON.stringify({ ...s, region: 'east', pos: null, rest: null })); } catch { /* no storage */ } history.replaceState(null, '', location.pathname);
 }
 try { const s = JSON.parse(localStorage.getItem('emberwake1')); if (s?.region === 'cliff') localStorage.setItem('emberwake1', JSON.stringify({ ...s, region: 'high', pos: [1, -82], rest: { x: 1, z: -82 } })); } catch { /* no storage */ } // the bridges are a part of the highlands now
-let region = ''; try { region = JSON.parse(localStorage.getItem('emberwake1'))?.region || ''; } catch { /* no save yet */ }
+let region = ''; try { region = (TRIAL || JSON.parse(localStorage.getItem('emberwake1')))?.region || ''; } catch { /* no save yet */ }
 const t0 = performance.now(); const lands = createLands(scene, region, { mobile, renderer }), world = lands.world; if (lands.late(region)) await lands.load(region); window.__t = { modules: t0 | 0, lands: performance.now() - t0 | 0 };
 const sprites = createSprites(scene, world, { mobile, renderer }), fx = createFx(scene, { mobile, world, camera }), post = createPost(renderer, scene, camera, { mobile, U: lands.U }), audio = createAudio(), ui = createUI(document.getElementById('ui'), on, { mobile, sprites });
 game = createGame({ scene, camera, world, sprites, fx, audio, ui, post, mobile, lands }); ui.project = game.project;

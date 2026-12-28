@@ -1,0 +1,9 @@
+// Small places to try one thing without playing up to it: /emberwake/?try=rootback. Such a game is never saved, so the real one stays as it is.
+const F = { hobb: 1, moved: 1, swung: 1, dodged: 1, parried: 1, ate: 1, fished: 1, cooked: 1, court: 1, drops: 1 }, SK = { skwave: 1, skburst: 1 }, base = { v: 1, kills: { imp: 3, husk: 0, archer: 0, brute: 0 }, spear: true, hare: true, chests: [0], time: 1, maxHp: 160, hp: 160 }, DAWN = { ...base, won: true, bow: true, beacons: [true, true, true], time: 2 };
+const TRY = {
+  rootback: { ...DAWN, region: 'east', f: { ...F, ...SK, ended: 1, east: 1 }, pos: [-16, -46] },
+  beacon: { ...base, won: true, beacons: [true, true, false], f: F, pos: [0, -165] }, // the bow of the Warden, the last beacon and the two spells
+  flames: { ...DAWN, region: 'east', f: { ...F, ...SK, ended: 1, east: 1 }, flames: [1, 2, 3], guards: { rootback: 1, gravewarden: 1 }, pos: [-12, 11] },
+};
+const id = new URLSearchParams(location.search).get('try');
+export const TRIAL = TRY[id] ? JSON.parse(JSON.stringify(TRY[id])) : null;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLADE } from '../east/map.js';
 const V = new THREE.Vector3(), S = Math.sin, rnd = (a, b) => a + Math.random() * (b - a);
 export const GUARDS = {
-  rootback: { title: 'Rootback', sub: 'The hill was sleeping', x: GLADE.x, z: GLADE.z, face: [.35, .94], wake: 6, arena: 8.6, leash: 23, r: 1.5, h: 4.2, hp: 1500, sleep: 'sleep', speed: 2.6, tint: [.7, 1.9, .35], slash: 'root', shot: null, cry: ['roar', .6], embers: 90, again: 'Wake the hill again', rest: 'The forest sleeps', win: 'You feel sturdier' },
+  rootback: { title: 'Rootback', sub: 'The hill was sleeping', x: GLADE.x, z: GLADE.z, face: [.35, .94], wake: 6, arena: 8.6, leash: 60, far: 24, night: 1, r: 1.5, h: 4.2, hp: 1500, sleep: 'sleep', speed: 2.6, tint: [.7, 1.9, .35], slash: 'root', shot: null, cry: ['roar', .6], embers: 90, again: 'Wake the hill again', rest: 'The forest sleeps', win: 'You feel sturdier' },
   gravewarden: { title: 'The Gravewarden', sub: 'An empty suit that still keeps watch', x: 12, z: -62, face: [0, 1], wake: 6, arena: 8.5, leash: 15, r: 1.1, h: 4.2, hp: 1350, sleep: 'stun', speed: 3.1, tint: [.35, .95, 2.6], slash: 'soul', shot: 'wisp', cry: ['roar', .85], embers: 130, again: 'Call the soul back', rest: 'The watch is over', win: 'You feel sturdier' },
 };
 export function createGuardian(G, id) {
@@ -81,30 +81,33 @@ export function createGuardian(G, id) {
   }[id];
   let later = [];
   function* act() {
+    if (D.far && to().d > D.far) { b.now = null; anim('idle', true); while (to().d > D.far - 2) { turn(.1); yield; } } // she is far off: he stands and waits for her, nothing is forgotten
     const d = to().d, bag = id === 'rootback' ? [MOVES.swipe, d > 5 ? MOVES.hurl : MOVES.swipe, MOVES.slam, MOVES.leap, MOVES.leap, MOVES.hurl, MOVES.charge, MOVES.call] : [MOVES.cut, MOVES.cut, MOVES.sweep, MOVES.plant, d > 5 ? MOVES.souls : MOVES.sweep]; let m; do m = bag[Math.random() * bag.length | 0]; while (m === last && (id === 'rootback' || Math.random() < .8)); last = m;
     yield* m(); b.now = null; anim('idle', true); let t = 0; const rest = id === 'rootback' ? (b.phase > 1 ? .3 + Math.min(2, treants().length) * .35 : .5) : b.phase > 1 ? .5 : .8; while (t < rest) { turn(.1); t += dtNow; yield; }
   }
   function* rage() { b.phase = 2; b.inv = true; b.now = null; tells.clear(); extra = []; G.foes.clearShots(); anim(id === 'rootback' ? 'call' : 'plant'); audio.sfx('roar' + id); G.shake(.9); G.ui.banner(id === 'rootback' ? 'The trees wake up' : 'The soul burns brighter', ''); ring(b.p.x, b.p.z, 5, 9); if (id === 'rootback') yield* wakeTrees(3); else yield* wait(1.3); b.inv = false; anim('idle', true); }
   function* fight() { while (true) { if (b.phase === 1 && b.hp < b.max * .5) yield* rage(); if (id === 'rootback' && !woken && b.hp < b.max * .22) { woken = 1; anim('call'); audio.sfx('roar' + id, { pitch: .6 }); yield* wakeTrees(3 - treants().length); anim('idle', true); } yield* act(); } }
   function* open() { const t = b.a.len('wake'); anim('wake', false, Math.max(1.4, t)); audio.sfx('roar' + id); G.shake(.6); if (id === 'rootback') shiver(1.6); G.ui.banner(D.title, D.sub); b.inv = true; yield* wait(Math.max(1.4, t)); b.inv = false; b.st = 'fight'; anim('idle', true); yield* wait(.4); yield* fight(); }
-  function* stunned() { b.stun = true; b.air = 0; b.now = null; tells.clear(); anim('stun', true); audio.sfx('bossdown'); G.ui.toast('It staggers. Strike now!'); G.slow(.35, .5); yield* wait(3.6); b.stun = false; b.poise = 100; anim('idle', true); yield* wait(.4); yield* fight(); }
+  const dropTrees = () => { for (const o of loose().list) if (o.mode === 'fly') { o.mode = 'lie'; o.t = 0; o.tilt = o.spin % 6.2832; o.wake = 0; } }; // a tree he had in the air comes down
+  function* stunned() { if (id === 'rootback') dropTrees(); b.stun = true; b.air = 0; b.now = null; tells.clear(); anim('stun', true); audio.sfx('bossdown'); G.ui.toast('It staggers. Strike now!'); G.slow(.35, .5); yield* wait(3.6); b.stun = false; b.poise = 100; anim('idle', true); yield* wait(.4); yield* fight(); }
 
   function hurt(dmg, dx, dz, o = {}) {
     if (!b.on || b.st === 'die') return false; if (b.inv) { fx.number(V.set(b.p.x, b.p.y + 4, b.p.z), 0, false); return false; }
     const crit = b.stun || o.crit; if (b.stun) dmg *= 1.6; dmg = Math.max(1, Math.round(dmg * rnd(.93, 1.07))); b.hp -= dmg; if (!b.stun) b.poise -= (o.poise || 8) * .26;
     b.a.flash('#ffffff'); V.set(b.p.x - dx, b.p.y + 1.6, b.p.z - dz); fx.hit(V, { x: dx, z: dz }, !!crit); V.y += 2.4; fx.number(V, dmg, !!crit); audio.blow({ arm: G.S.weapon, kind: b.id, n: id === 'rootback' ? b.blows = (b.blows || 0) + 1 : 0, crit, skill: o.skill, big: 1 }); if (b.hp <= 0) die(); else if (b.poise <= 0 && !b.stun) run = stunned(); return true;
   }
-  function die() { b.hp = 0; b.air = 0; b.st = 'die'; if (id === 'rootback') { for (const f of treants()) f.hurt(9999, f.dx, f.dz); for (const o of loose().list) if (o.mode === 'fly' || o.mode === 'land') { o.mode = 'lie'; o.t = 0; o.wake = 0; } else if (!o.a) o.wake = 0; } b.t = 0; b.now = null; b.stun = false; run = null; tells.clear(); clear(); G.foes.clearShots(); anim('die'); audio.sfx('roar' + id, { pitch: .85 }); G.slow(.18, 1.4); G.shake(1); G.guardDead(b, D); }
+  function die() { b.hp = 0; b.air = 0; b.st = 'die'; if (id === 'rootback') { for (const f of treants()) f.hurt(9999, f.dx, f.dz); dropTrees(); for (const o of loose().list) if (o.mode === 'land') { o.mode = 'lie'; o.t = 0; o.wake = 0; } else if (!o.a) o.wake = 0; } b.t = 0; b.now = null; b.stun = false; run = null; tells.clear(); clear(); G.foes.clearShots(); anim('die'); audio.sfx('roar' + id, { pitch: .85 }); G.slow(.18, 1.4); G.shake(1); G.guardDead(b, D); }
   function clear() { for (const w of wave) { scene.remove(w.m); w.m.material.dispose(); } wave = []; extra = []; later = []; }
   const hold = () => { world.collide(b.p, b.r * .8); const x = b.p.x - D.x, z = b.p.z - D.z, d = Math.hypot(x, z); if (d > D.arena) { b.p.x = D.x + x / d * D.arena; b.p.z = D.z + z / d * D.arena; } };
-  function rest() { run = null; clear(); b.air = 0; if (id === 'rootback' && b.on) G.foes.removeSummons(); if (id === 'rootback') loose().reset(); b.on = false; b.now = null; b.stun = b.inv = false; b.st = 'rest'; b.p.set(D.x, 0, D.z); b.dx = D.face[0]; b.dz = D.face[1]; if (b.a) { if (done()) { anim('die', false, .01); } else anim(D.sleep, true); } G.setBoss(null); }
-  function start() { if (b.on || !b.a) return; G.H.mount && G.on.mount?.(); clear(); b.max = b.hp = D.hp; b.poise = 100; b.phase = 1; woken = 0; if (id === 'rootback') loose().reset(); b.on = true; b.st = 'intro'; away = 0; G.setBoss(b); run = open(); }
+  let dark = false; const night = on => { if (on !== dark && D.night) { dark = on; world.pin = on ? 1 : null; } }; // the whole fight is at night, wherever she runs
+  function rest() { night(false); run = null; clear(); b.air = 0; if (id === 'rootback' && b.on) G.foes.removeSummons(); if (id === 'rootback') loose().reset(); b.on = false; b.now = null; b.stun = b.inv = false; b.st = 'rest'; b.p.set(D.x, 0, D.z); b.dx = D.face[0]; b.dz = D.face[1]; if (b.a) { if (done()) { anim('die', false, .01); } else anim(D.sleep, true); } if (G.boss === b) G.setBoss(null); }
+  function start() { if (b.on || !b.a) return; G.H.mount && G.on.mount?.(); clear(); b.max = b.hp = D.hp; b.poise = 100; b.phase = 1; woken = 0; if (id === 'rootback') loose().reset(); b.on = true; night(true); b.st = 'intro'; away = 0; G.setBoss(b); run = open(); }
   function update(dt, here) {
     if (!here) { if (b.a) b.a.group.visible = false; return; }
     if (!b.a) { if (!sprites.ready(id)) return; b.a = sprites.make(id); b.a.glow = .75; rest(); } b.a.group.visible = true; dtNow = dt; const h = G.H, d0 = Math.hypot(h.p.x - D.x, h.p.z - D.z);
-    if (b.st === 'rest') { if (!done() && d0 < D.wake && G.started && !G.calm && !G.fight && h.st !== 'dead' && h.st !== 'fish') start(); }
+    if (b.st === 'rest') { if (!done() && d0 < D.wake && G.started && !G.calm && !G.fight && h.st !== 'dead' && h.st !== 'fish' && !G.guards.some(g => g.on)) start(); }
     else {
-      if (run) run.next(); if (b.st === 'die') { b.t += dt; if (b.t > 3.2) { b.on = false; b.st = 'rest'; G.setBoss(null); } }
+      if (run) run.next(); if (b.st === 'die') { b.t += dt; if (b.t > 3.2) { night(false); b.on = false; b.st = 'rest'; G.setBoss(null); } }
       for (let i = later.length; i--;) if ((later[i].t -= dt) <= 0) later.splice(i, 1)[0].fn();
       for (let i = extra.length; i--;) { const e = extra[i]; e.t -= dt; if (e.t <= 0) { extra.splice(i, 1); V.set(e.x, world.heightAt(e.x, e.z), e.z); fx.dust(V); fx.roots?.(V, e.r); snd('pillar', { pan: G.pan(V) }); G.shake(.18); circle(e.x, e.z, e.r, 15); } }
       for (let i = wave.length; i--;) { const w = wave[i], d = Math.hypot(h.p.x - w.x, h.p.z - w.z); w.r += w.sp * dt; w.m.scale.setScalar(w.r); w.m.material.opacity = Math.max(0, Math.min(1, (w.R - w.r) * .8)); if (!w.hit && Math.abs(d - w.r) < .42) { w.hit = true; if (b.st === 'fight') G.strike(13, b, null, true); } if (w.r > w.R) { scene.remove(w.m); w.m.material.dispose(); wave.splice(i, 1); } }
