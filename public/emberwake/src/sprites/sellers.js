@@ -62,4 +62,4 @@ export const rime = { ...base, cell: [250, 230, 125, 192], mats: { dark: COM.dar
 
 // the head for the shop and the talk box
 const heads = {}, WHO = { pale, debt, rime }; export const sellerFace = k => { const d = WHO[k], n = 48, c = document.createElement('canvas'); c.width = c.height = n; heads[k] ||= still({ ...d, scale: 1 }, { w: n, h: n, cx: n / 2, cy: n / 2 + 92, scale: .95, view: d.view, yaw: .2, pose: {} }); c.getContext('2d').putImageData(new ImageData(heads[k], n, n), 0, 0); return c; };
-export { coat, sleeve, grip, ramp, FRONT, open, links, robe, arm, eyes, glow, COM }; // the same tools for wayfolk.js and viking.js
+export { coat, sleeve, grip, ramp, FRONT, open, links, robe, arm, eyes, glow, COM, WHO }; // the same tools for wayfolk.js and viking.js

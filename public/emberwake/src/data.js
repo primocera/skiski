@@ -74,7 +74,7 @@ export const DCHESTS = [{ items: { mushroom: 3, root: 2 }, embers: 90, text: 'So
 export const HCHESTS = [{ items: { berry: 3, herb: 3 }, embers: 100, text: 'A watchman\'s bag' }, { heart: 20, embers: 120, text: 'You feel sturdier' }, { flask: 1, embers: 160, text: 'One more flask' }];
 // chapter 2
 export const MATS = [['plank', -9, -11], ['plank', 13, -15], ['rope', -12, -28], ['lantern', 14, -38], ['plank', -16, -50], ['sail', 18, -51]], MAT = { plank: 'Plank', rope: 'Rope', sail: 'Sail', lantern: 'Lantern' }; // what the boat needs, all over the islet
-export const CH2 = { sea: 1, wood: 1, high: 1, lake: 1, peaks: 1, waste: 1, grove: 1, ash: 1, swords: 1, skyland: 1, locke: 1, back: 1 }, NAMES2 = { back: 'The Giant\'s Back', sea: 'The Sea of Cloud', wood: 'The Bone Wood', high: 'The Highlands', lake: 'The Frozen Lake', peaks: 'The Frozen Peaks', waste: 'The Storm Plain', grove: 'The Glowing Wood', ash: 'The Burning Sands', swords: 'The Graveyard of Swords', skyland: 'The Sky Ruins', locke: 'Locke Town' }, CHAPTER = { grove: 3, high: 4, waste: 5 };
+export const CH2 = { sea: 1, wood: 1, high: 1, lake: 1, peaks: 1, waste: 1, grove: 1, ash: 1, swords: 1, skyland: 1, locke: 1, back: 1, city: 1 }, NAMES2 = { back: 'The Giant\'s Back', sea: 'The Sea of Cloud', wood: 'The Bone Wood', high: 'The Highlands', lake: 'The Frozen Lake', peaks: 'The Frozen Peaks', waste: 'The Storm Plain', grove: 'The Glowing Wood', ash: 'The Burning Sands', swords: 'The Graveyard of Swords', skyland: 'The Sky Ruins', locke: 'Locke Town', city: 'Tetherlight' }, CHAPTER = { grove: 3, high: 4, waste: 5 };
 // who lives in a land whose camps are empty: one in each of `n` camps, spread over all of them. Nothing happens while the creature is not in foes2.js and sprites.js
 export const LIVES = { waste: { kind: 'shaman', n: 7 }, ash: { kind: 'firegolem', n: 10 }, grove: { kind: 'vat', n: 0 } }; // the camps of the grove name their own creatures
 export const CHESTS2 = {
@@ -82,6 +82,7 @@ export const CHESTS2 = {
   wood: [{ items: { berry: 3, mushroom: 2 }, embers: 120, text: 'Somebody waited here for a boat' }, { heart: 20, embers: 140, text: 'You feel sturdier' }, { flask: 1, embers: 160, text: 'One more flask' }],
   peaks: [{ items: { root: 3, trout: 1 }, embers: 200, text: 'A climber\'s supper' }, { heart: 20, embers: 220, text: 'You feel sturdier' }, { flask: 1, embers: 260, text: 'One more flask' }, { items: { trout: 2 }, embers: 240, text: 'A climber\'s supper' }, { items: { root: 2, herb: 2 }, embers: 280, text: 'A watchman\'s bag' }, { heart: 20, embers: 320, text: 'You feel sturdier' }, { items: { trout: 1, herb: 3 }, embers: 260, text: 'Somebody saved this for the way home' }],
   lake: [{ items: { trout: 1, herb: 2 }, embers: 180, text: 'Somebody hid their supper here' }, { items: { root: 2, mushroom: 2 }, embers: 200, text: 'A watchman\'s bag' }, { items: { mushroom: 3, herb: 2 }, embers: 240, text: 'Dry and still warm' }],
+  city: [{ items: { herb: 3, mushroom: 2 }, embers: 260, text: 'Somebody hid their supper here' }, { items: { berry: 3, root: 2 }, embers: 280, text: 'A watchman\'s bag' }],
 };
 // The list is read top to bottom; the first one not done is what the player sees.
 export const STORY = [

@@ -7,10 +7,11 @@ const MATS = {
   void: { cape: ['#010104', '#04050b', '#090c18', '#10172a', '#1c2a48', '#3c6890'], plume: ['#020308', '#070a14', '#0e1626', '#1a2c48', '#2c7c9c', '#90f4fc'], clasp: { e: .8, c: ['#0a5c7c', '#1698bc', '#3cd8ec', '#90f4fc', '#d4ffff', '#ffffff'] } },
   ember: { cape: ['#0c0303', '#240806', '#480f08', '#7c1c0a', '#b8380e', '#f47c24'], plume: ['#140403', '#340a06', '#6c160a', '#ac300c', '#ec6c18', '#ffd060'], clasp: { e: .8, c: ['#8a2c04', '#d86010', '#ff9a24', '#ffc850', '#ffe898', '#fffbe0'] } },
   ghost: { cape: ['#24384e', '#3c5a76', '#5c84a0', '#88b0c4', '#b8dce6', '#f0ffff'], plume: ['#2c4a64', '#4c7490', '#78a4bc', '#a8d0dc', '#d4f0f4', '#ffffff'], clasp: { e: .8, c: ['#2c86a8', '#4cb4d0', '#84dcec', '#b8f4fc', '#e4ffff', '#ffffff'] } },
+  sands: { cape: ['#2c160a', '#5c3216', '#925a2a', '#c48c4c', '#e8bf80', '#fff0c8'], plume: ['#3a2210', '#7c4c22', '#b8803e', '#dfb06a', '#f6d8a0', '#fff8e0'], clasp: { e: .5, c: ['#5a3408', '#a06c18', '#d8a438', '#f4cc68', '#ffe8a8', '#fffbe4'] } },
   fog: { cape: ['#27323e', '#465666', '#6c8090', '#93a8b4', '#bcced4', '#e8f4f4'], plume: ['#3a4854', '#5c6f7c', '#8499a4', '#adc0c6', '#d2e2e4', '#ffffff'], clasp: { e: .5, c: ['#1c5a66', '#2c8a94', '#4cc0c4', '#86e4e0', '#c0fff6', '#ffffff'] } } };
 const spot = i => { const a = Math.PI + (i / (N - 1) - .5) * TAU * .66; return [S(a), C(a)]; };
 export function caped(def, kind) {
-  if (!MATS[kind]) return def; const crow = kind !== 'fog'; /* all but the fog cloak are the feathered one in another colour */
+  if (!MATS[kind]) return def; const crow = kind !== 'fog' && kind !== 'sands', sands = kind === 'sands'; /* all but the fog cloak and the sands are the feathered one in another colour */
   return { ...def, mats: { ...def.mats, ...MATS[kind] },
     sim(cl, p, an) { def.sim(cl, p, an); const { chest } = rig(p), w = p.wind || 0, gx = (p.gust || 0) * .35, back = at(chest, 0, 6, -4.6), B = chest.Z;
       const off = a => { if (p.tuck) return a; const d = V.sub(a, back), z = d[0] * B[0] + d[1] * B[1] + d[2] * B[2]; return z > 5.2 ? V.sub(a, V.mul(B, z - 5.2)) : a; };
@@ -20,13 +21,16 @@ export function caped(def, kind) {
       const hem = rows[4]; if (crow) { // feathers in rows, the lowest ones hang over the edge
         for (let k = 1; k < 5; k++) for (let i = 0; i < N - (k & 1 ? 1 : 0); i++) { const a = k & 1 ? V.mix(rows[k][i], rows[k][i + 1], .5) : rows[k][i], u = k & 1 ? V.mix(rows[k - 1][i], rows[k - 1][i + 1], .5) : rows[k - 1][i], d = V.norm(V.sub(a, u)), o = V.mul(out(a), .55), l = k === 4 ? 4.6 + (i * 7 % 5) * .55 : 2.6; R.chain([V.add(V.add(a, V.mul(d, -2.2)), o), V.add(V.add(a, V.mul(d, l * .5)), o), V.add(a, V.mul(d, l))], [1.15, 1.25, .3], M.plume, (i + k) % 3 - 1, .5); } }
       else { for (let i = 0; i < N - 1; i++) R.chain([hem[i], hem[i + 1]], [.6], M.plume, 1, .5); for (let i = 1; i < N - 1; i += 2) R.chain(rows.slice(1).map(r => V.add(r[i], V.mul(out(r[i]), .3))), [.4], M.plume, 0, .4); }
+      if (sands) { // two shorter layers over the long one, each bleached by another summer, and threads that hang from every hem
+        for (const [to, lift, o] of [[3, .7, 0], [2, 1.5, 1]]) { const L = rows.slice(0, to + 1).map((r, k) => r.map((q, i) => { const e = k === to ? V.mix(q, rows[k - 1][i], .1 + (i * 5 % 4) * .13) : q; return V.add(e, V.mul(out(e), lift + k * .25)); })); R.sheet(L, M.plume, o - 1); for (let i = 0; i < N; i++) { const e = L[to][i], d = V.norm(V.sub(e, L[to - 1][i])); R.chain([e, V.add(e, V.mul(d, 1.6 + (i * 7 % 3) * .7))], [.75, .25], M.plume, i % 2, .5); } for (let i = 0; i < N - 1; i++) R.chain([L[to][i], L[to][i + 1]], [.45], M.cape, -1, .5); }
+        for (let i = 0; i < N * 2 - 1; i++) { const j = i >> 1, a = i & 1 ? V.mix(hem[j], hem[j + 1], .5) : hem[j], u = i & 1 ? V.mix(rows[3][j], rows[3][j + 1], .5) : rows[3][j], d = V.norm(V.sub(a, u)); R.chain([V.add(a, V.mul(d, -1)), V.add(a, V.mul(d, 1.8 + (i * 5 % 4) * .9))], [1, .25], i % 3 ? M.cape : M.plume, 1, .4); } }
       // the collar: it lies on her shoulders, so the cloak is seen from the front as well
       for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const a = at(chest, s * (3.4 + i * 1.1), 11.8 - i * .3, 4 - i * 1.5), b = at(chest, s * (6.8 + i * 1.2), crow ? 11.2 - i * .2 : 10.2 - i * .3, 5.4 - i * 2), e = at(chest, s * (9.6 + i * .9), crow ? 7.4 + i * .5 : 7.6, 5.8 - i * 2.1); R.chain([a, b, e], crow ? [1.9, 2, .4] : [2.2, 2.4, 1.8], M.plume, crow ? i % 2 : 1, .7); }
       if (crow) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) R.chain([at(chest, s * (6 + i * .9), 11.6, 1.5 - i * 1.6), at(chest, s * (11 + i * .7), 14.6 - i * 1.1, .6 - i * 2)], [1.7, .35], M.plume, 1, .5);
       R.ball(at(chest, 0, 10.4, 4.1), 1.25, M.clasp, 1, 1.4); } };
 }
 // what the saved game says she wears: the one she chose, else crow over fog
-const KINDS = { crowcloak: 'crow', voidcape: 'void', embercape: 'ember', ghostcape: 'ghost', cloak: 'fog' };
+const KINDS = { crowcloak: 'crow', voidcape: 'void', embercape: 'ember', ghostcape: 'ghost', sandcape: 'sands', cloak: 'fog' };
 export const wornIn = (own, cape) => KINDS[own?.[cape] ? cape : Object.keys(KINDS).find(k => own?.[k])] || '';
 // The hood of Old Wick: charcoal cloth with a teal lining, sewn from pieces, a point that hangs down behind. It goes on over everything else, with or without a cape; the long hair is under it, the locks beside her face stay out.
 const HOOD = { hood: ['#07090c', '#12181d', '#1e282e', '#2d3b42', '#43565d', '#6d868b'], lining: ['#062023', '#0c3a3f', '#13565a', '#1f7a7b', '#3aa39f', '#7cd4c8'] };

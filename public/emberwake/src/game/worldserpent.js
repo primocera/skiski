@@ -154,7 +154,7 @@ export function createWorldSerpent(G) {
   function rest() { const mine = film && G.cine === film; film = null; if (mine) G.cut(); run = null; calm(); b.status.clear(); b.on = false; b.inv = false; b.st = 'rest'; b.part = 0; b.phase = 1; Object.assign(P, { th: PI, ridge: 1, sink: 0, tilt: 0, low: 0, tower: 0, rise: 0 }); bands?.forEach(m => { m.visible = false; }); b.p.set(CX, 0, done() ? CZ - 8.6 : CZ); if (ring) { ring.whole(); ring.pose = done() ? null : pose; h.set(CX + 27, Y - 9, CZ - 34); look.set(CX + 60, Y - 9, CZ - 20); } if (G.boss === b) G.setBoss(null); }
   function start() { if (b.on || !ring) return; const fresh = done(); G.H.mount && G.on.mount?.(); rest(); if (fresh) ring.pose = pose; b.max = b.hp = D.hp; b.on = true; b.st = 'intro'; b.p.set(CX, Y, CZ); away = 0; G.S.rest = { x: REST.x, z: REST.z }; G.setBoss(b); run = open(); }
   function update(d, here) {
-    if (!here) { if (b.on) rest(); return; } const w = G.world.ring; if (!w) return; if (w !== ring) { attach(w); b.a = { waiting: false }; rest(); } dt = d; T += d; const H = G.H, d0 = hypot(H.p.x - CX, H.p.z - CZ); if (d0 > 95) return;
+    if (!here) { if (b.on) rest(); return; } const w = G.world.ring; if (!w) return; if (w !== ring) { attach(w); b.a = { waiting: false }; rest(); } ring.way = done() && !b.on; dt = d; T += d; const H = G.H, d0 = hypot(H.p.x - CX, H.p.z - CZ); if (d0 > 95) return;
     ring.dark = clamp(ring.dark + (b.on && b.st !== 'die' ? 1 : -1) * d * .7);
     if (b.st === 'rest' && !b.on) { if (!done() && d0 < D.wake && G.started && !G.calm && !G.cine && !['dead', 'fish', 'leap'].includes(H.st)) start(); return; }
     if (G.cine && G.cine !== film) return; // the wolf has her: it waits

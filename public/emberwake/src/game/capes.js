@@ -1,12 +1,12 @@
 // What a cape does when she dodges, together with the thing that belongs to it. Void + dagger: gone, and a bit further on. Ember + sword: a trail of fire. Ghost + the ghost wolf: he leaps ahead and bites.
 import { DODGE } from '../data.js';
-export const CAPES = { crowcloak: 'crow', voidcape: 'void', embercape: 'ember', ghostcape: 'ghost', cloak: 'fog' };
+export const CAPES = { crowcloak: 'crow', voidcape: 'void', embercape: 'ember', ghostcape: 'ghost', sandcape: 'sands', cloak: 'fog' };
 export const createCapes = G => {
   const { S, H, fx, audio, sprites, world } = G, fire = [], hurt = new Map(), rnd = fx.rnd; let wolf = null, rest = 0, lay = null, shade = null;
   const cold = (p, n, dx = 0, dz = 0) => { for (let i = 0; i < n; i++) fx.bit({ x: p.x + rnd(-.4, .4), y: p.y + rnd(.1, 1.7), z: p.z + rnd(-.1, .3), vx: dx * rnd(1, 5) + rnd(-.5, .5), vy: rnd(-.3, 1), vz: dz * rnd(1, 5), life: rnd(.25, .6), size: rnd(.08, .2), c: fx.c3(['#0c1220', '#1698bc', '#90f4fc'][i % 3]), cells: [4], drag: 2 }); };
   return {
     // does it work with what she carries?
-    match: kind => kind === 'void' ? S.weapon === 'dagger' : kind === 'ember' ? S.weapon === 'sword' : kind === 'ghost' ? !!S.own.dog : kind === 'crow' && S.weapon === 'scythe',
+    match: kind => kind === 'void' ? S.weapon === 'dagger' : kind === 'ember' ? S.weapon === 'sword' : kind === 'ghost' ? !!S.own.dog : (kind === 'crow' || kind === 'sands') && S.weapon === 'scythe',
     dodge(kind) {
       if (kind === 'void') { const a = H.p.clone(), n = H.p.clone(); cold(a, 30, H.rx, H.rz); shade?.a.remove(); { const c = sprites.make(S.own.dagger ? 'dagger' : 'sword'); c.group.position.copy(a); c.face(H.rx, H.rz); c.setAnim('run', { loop: true }); c.alpha = .7; shade = { a: c, t: .26 }; } /* what is left of her for a moment, falling into squares */ for (let i = 0; i < 26; i++) { const x = n.x, z = n.z, y = world.heightAt(x, z); n.x += H.rx * .2; n.z += H.rz * .2; world.collide(n, H.r); if (Math.hypot(n.x - x, n.z - z) < .05 || Math.abs(world.heightAt(n.x, n.z) - y) > .7) { n.x = x; n.z = z; break; } }
         H.p.x = n.x; H.p.z = n.z; H.p.y = world.heightAt(n.x, n.z); H.rx = H.rz = 0; H.t = Math.max(H.t, DODGE.time * .4); for (let i = 1; i < 9; i++) cold({ x: a.x + (n.x - a.x) * i / 9, y: a.y + (H.p.y - a.y) * i / 9, z: a.z + (n.z - a.z) * i / 9 }, 4, H.dx * .5, H.dz * .5); cold(H.p, 20); fx.pulse({ x: H.p.x, y: H.p.y + .8, z: H.p.z }, '#40d8f0', 2, 5); }

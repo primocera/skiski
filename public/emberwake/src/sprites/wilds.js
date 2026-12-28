@@ -147,5 +147,5 @@ export { robe, gate, gargoyle } from './sky.js';
 export { thorn } from './thorn.js';
 export { basilisk } from './basilisk.js';
 export { rabbit, perkin } from './warren.js';
-export { wayfolk, impG } from './wayfolk.js';
+export { wayfolk, impG } from './wayfolk.js'; export { moss, sand } from './sellers2.js'; export { twister } from './twister.js';
 export { viking, snowrabbit } from './viking.js';
