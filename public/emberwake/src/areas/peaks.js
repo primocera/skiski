@@ -8,6 +8,7 @@ import { L } from '../world/tex.js';
 import { sky, bolts, sheets, dragon, ice } from './peaks-ice.js';
 import { mountains, lair } from './peaks-mount.js';
 import * as WIDE from './peaks-wide.js'; // the land to both sides
+import * as SECRET from './peaks-secret.js'; // the ways nobody shows her
 const PI = Math.PI, far = r => { r.bb = [r.bb[0] - 60, r.bb[1] + 60, r.bb[2] - 14, r.bb[3] + 14]; return r; };
 export const ARENA = { x: 0, z: -92, r: 14.4, y: 36.5 }, BRIDGE = { x: .6, z0: -6.9, z1: -21.1 }, GATE = { x: .3, z: -74.8 };
 const ROADS = [
@@ -30,9 +31,12 @@ const BOX = [-68, -120, 168, 144], MW = (BOX[2] + 4) * 4, MH = (BOX[3] + 4) * 4;
 const rough = (x, z) => (noise(x * .55 + 9, z * .55) - .5) * 1.3 + (noise(x * 1.7, z * 1.7 + 5) - .5) * .35;
 const onPlanks = (x, z) => { for (const [X, Z, a, Y, g] of PLANKS) { const u = (x - X) * Math.sin(a) + (z - Z) * Math.cos(a), v = (x - X) * Math.cos(a) - (z - Z) * Math.sin(a); if (Math.abs(u) < 1.75 && Math.abs(v) < 1.6) return Y + g * u; } return null; };
 const onBridge = (x, z) => z < BRIDGE.z0 + .4 && z > BRIDGE.z1 - .4 && Math.abs(x - BRIDGE.x) < 1.35, deckY = z => { const t = clamp((z - BRIDGE.z0) / (BRIDGE.z1 - BRIDGE.z0)); return lerp(.76, 2.1, t) - Math.sin(t * PI) * .75; };
-export const roomD = (x, z) => { const gap = Math.min(z - BRIDGE.z1, BRIDGE.z0 - z); if (gap > 0 && Math.abs(x) < 24) return Math.abs(x - BRIDGE.x) - 1.0; const [d] = near(x, z); return Math.max(d + rough(x, z) * smooth(-1.2, .4, d), gap + .05 > 0 && Math.abs(x) < 24 ? Math.abs(x - BRIDGE.x) - 1.0 : -9) + .15; };
+const roomD0 = (x, z) => { const gap = Math.min(z - BRIDGE.z1, BRIDGE.z0 - z); if (gap > 0 && Math.abs(x) < 24) return Math.abs(x - BRIDGE.x) - 1.0; const [d] = near(x, z); return Math.max(d + rough(x, z) * smooth(-1.2, .4, d), gap + .05 > 0 && Math.abs(x) < 24 ? Math.abs(x - BRIDGE.x) - 1.0 : -9) + .15; };
+export const roomD = (x, z) => Math.min(roomD0(x, z), SECRET.d(x, z));
 const eastWall = z => Math.max(smooth(-22, -26, z) * smooth(-47, -41, z), smooth(-71, -76, z) * .9);
-function at(x, z) {
+let G0 = null; // the heights before the secret ways were laid over them
+function at(x, z) { const o = at0(x, z), i = (x - BOX[0]) * 4, j = (z - BOX[1]) * 4, room = roomD0(x, z); if (G0 && i % 1 === 0 && j % 1 === 0) G0[j * (BOX[2] * 4 + 1) + i] = o.y; const y = Math.max(SECRET.ground(x, z, o.y, room), -15); if (y !== o.y) { o.y = y; o.water = clamp(y / 14, -2.9, 2.9); if (room > .1) o.path = 0; } return o; }
+function at0(x, z) {
   let [d, y, pd, own, next] = near(x, z); d += rough(x, z) * smooth(-1.2, .4, d); const inGap = z < -7.6 && z > -20.4 && Math.abs(x) < 24, flat = Math.hypot(x - ARENA.x, z - ARENA.z) - ARENA.r;
   y += (fbm(x * .3, z * .3) - .5) * .5 * smooth(-.6, 1.2, pd) * smooth(-2, .6, flat);
   let e = inGap ? Math.max(d, Math.min(z + 20.4, -7.6 - z) + .3) : d;
@@ -48,7 +52,7 @@ const PLANKS = [[3, 0, -60.2], [4, 8, -66.9]].map(([n, X, Z]) => { const p = ROA
 const ST = '#7f8794', DK = '#5a6270', PALE = '#a2abba', W = '#5e4636', IRON = '#474e5a', CLOTH = '#c2702e';
 function* build(ctx) {
   yield;
-  const { kit, map, trees, fires, lamps, U, rnd: r, mobile } = ctx, y = map.ground, X = BRIDGE.x; U.uFade.value = 1; peaks.ctx = ctx;
+  const undo = SECRET.before(ctx, { G0, room: roomD0, keep: SECRET.keep }), { kit, map, trees, fires, lamps, U, rnd: r, mobile } = ctx, y = map.ground, X = BRIDGE.x; U.uFade.value = 1; peaks.ctx = ctx;
   yield;
   const lantern = (x, Y, z, s = 1, hang = 0, k = kit(z, x)) => { k.at(x, Y, z); if (hang) k.rod([0, .5 * s, 0], [0, .5 * s + hang, 0], .018, '#2c3038', L.metal); k.box(0, -.03, 0, .34 * s, .05, .34 * s, '#3a404b', L.metal).box(0, .02, 0, .25 * s, .40 * s, .25 * s, '#ffc070', L.soft, { e: 2.4, shade: 0 }).cyl(0, .42 * s, 0, .27 * s, .05, .18 * s, '#3a404b', L.metal, 4).end(); lamps.push({ x, y: Y + .2, z, size: 3.4 * s, c: [.36, .17, .05], k: .8 }); fires.push({ x, y: Y, z, size: 0, r: 8 * s, k: .9 }); };
   // the chain bridge
@@ -85,7 +89,7 @@ function* build(ctx) {
   yield;
   const low = (x, z, q) => Math.min(y(x + q, z), y(x - q, z), y(x, z + q), y(x, z - q), y(x, z)), spire = (x, z, h, w, i) => { const b = low(x, z, w * 1.5) - .3, e = Math.min(y(x, z) - b, 7); ice.spire(kit(z, x), x, y(x, z) - e, z, h + e, w * (1 + e * .07), i, r); }; // the foot goes down into the wall
   yield;
-  for (let i = 0, n = 0; i < 1400 && n < 90; i++) { const z = -22 - r() * 92, x = -26 + r() * 52, d = roomD(x, z); if (d < .5 || d > 4.6 || z < -56 && z > -80 || y(x, z) < 1) continue; const south = roomD(x, z - 2.2) < -.2; if (south || y(x, z) < near(x, z)[1] + .2 || y(x, z) - low(x, z, .6) > 2.2) continue; n++; spire(x, z, 1.4 + r() * r() * 5.2, .28 + r() * .42, i); }
+  for (let i = 0, n = 0; i < 1400 && n < 90; i++) { const z = -22 - r() * 92, x = -26 + r() * 52, d = roomD0(x, z); if (d < .5 || d > 4.6 || z < -56 && z > -80 || y(x, z) < 1) continue; const south = roomD0(x, z - 2.2) < -.2; if (south || y(x, z) < near(x, z)[1] + .2 || y(x, z) - low(x, z, .6) > 2.2) continue; n++; spire(x, z, 1.4 + r() * r() * 5.2, .28 + r() * .42, i); }
   yield;
   for (let i = 0; i < 15; i++) { const a = -2.62 + i / 14 * 5.24, d = ARENA.r + 1.9 + (i % 2) * 1.1, x = ARENA.x + Math.sin(a) * d, z = ARENA.z - Math.cos(a) * d; if (Math.cos(a) < .62) continue; spire(x, z, 2.4 + 3 * Math.cos(a) + (i % 3) * 1.2, .75 + (i % 2) * .25, i + 200); } // the crown round the floor
   yield;
@@ -100,20 +104,20 @@ function* build(ctx) {
   for (const s of [-1, 1]) { const x = GATE.x + s * 2.7, z = GATE.z, g = y(GATE.x, z), k = kit(z, x); k.box(x, g - 5.5, z, 1.2, 9.6, 1.2, ST, L.brick, { shade: .3 }).box(x, g + 4.1, z, 1.5, .3, 1.5, PALE, L.soft); ice.spire(k, x, g + 4.2, z, 2.2, .45, 7 + s, r); for (let i = 0; i < 4; i++) ice.hang(k, x + (i - 1.5) * .36, g + 4.12, z + .74, .5 + r() * .9, i); map.stamp(x, z, .85); fires.push({ x: x - s * .1, y: g + 2.1, z: z + .95, size: .9, r: 7, k: .6 }); k.cyl(x - s * .1, g + 1.8, z + .95, .12, .26, .3, IRON, L.metal, 7).rod([x - s * .1, g + 1.9, z + .5], [x - s * .1, g + 1.8, z + .95], .04, IRON, L.metal); }
   // stones and a few pines that still hold on
   yield;
-  for (let i = 0; i < 90; i++) { const z = 14 - r() * 92, x = (r() - .5) * 30, d = roomD(x, z); if (d < .2 || d > 2.4 || z < -5.5 && z > -22.5) continue; const s = .25 + r() * r() * 1.1; if (y(x, z) - low(x, z, s) > s * .7) continue; kit(z, x).rock(x, y(x, z) + s * .15, z, s, .9, i, DK); }
+  for (let i = 0; i < 90; i++) { const z = 14 - r() * 92, x = (r() - .5) * 30, d = roomD0(x, z); if (d < .2 || d > 2.4 || z < -5.5 && z > -22.5) continue; const s = .25 + r() * r() * 1.1; if (y(x, z) - low(x, z, s) > s * .7) continue; kit(z, x).rock(x, y(x, z) + s * .15, z, s, .9, i, DK); }
   yield;
   for (const [x, z, s] of [[-4.4, 0, .95], [-9.2, 6.8, 1.0], [7.2, 2.0, 1.05], [2.6, 8.6, .8], [-14.8, -31, 1.2], [-16.8, -36, 1.3], [-13, -28, 1.05], [-1.2, -33.4, .85], [17.8, -51, 1.1], [-14.4, -60.4, 1.0], [-14, -66, 1.1]]) { trees.push({ k: 'pine', x, z, s, ry: x, tone: r(), lean: [.10, 0] }); map.solids.push({ x, z, r: .4 }); }
   yield;
   sky(ctx, MIST); mountains(ctx, MIST); sheets(ctx, MIST); ctx.lair = lair(ctx, MIST, ARENA.y); ctx.storm = bolts(ctx);
-  yield* WIDE.build(ctx, { roomD, near });
+  yield* WIDE.build(ctx, { roomD: roomD0, near }); undo(); G0 = null; yield* SECRET.build(ctx);
 }
-export const spots = { next: { x: ARENA.x, z: ARENA.z - ARENA.r + 1.6 }, arrive: { x: -1.6, z: 13.4 }, spawn: { x: -1.6, z: 13.4 }, campfire: { x: 2.2, z: 1.5 }, bossGate: { x: GATE.x, z: GATE.z }, bossCentre: { x: ARENA.x, z: ARENA.z }, chests: [{ x: -7, z: 5.4 }, { x: 14.4, z: -57 }, { x: 16.4, z: -35.8 }, ...WIDE.chests], beacons: [{ x: -10.6, z: -63.8 }], climbs: [], secret: { x: 16.8, z: -34.2 } };
+export const spots = { next: { x: ARENA.x, z: ARENA.z - ARENA.r + 1.6 }, arrive: { x: -1.6, z: 13.4 }, spawn: { x: -1.6, z: 13.4 }, campfire: { x: 2.2, z: 1.5 }, bossGate: { x: GATE.x, z: GATE.z }, bossCentre: { x: ARENA.x, z: ARENA.z }, chests: [{ x: -7, z: 5.4 }, { x: 14.4, z: -57 }, { x: 16.4, z: -35.8 }, ...WIDE.chests, ...SECRET.chests], beacons: [{ x: -10.6, z: -63.8 }], climbs: [], secret: { x: 16.8, z: -34.2 } };
 export const camps = [{ x: -8.6, z: -36.6, r: 3.4, kinds: ['rimehorn'] }, { x: 9.8, z: -55, r: 3.4, kinds: ['rimehorn', 'rimehorn'] }, { x: -7.4, z: -61.6, r: 2, kinds: ['rimehorn'] }, ...WIDE.camps];
 const COLD = 'normalize(vec3(.045, .42, -1.))';
 export const MIST = { head: `uniform float uFlash; vec3 skyAt(vec3 r) { float h = clamp(r.y, 0., 1.), d = max(dot(r, ${COLD}), 0.); vec3 c = mix(vec3(.120, .215, .400), vec3(.016, .034, .100), smoothstep(.0, .55, h)); c += vec3(.30, .58, .82) * (pow(d, 26.) * .26 + pow(d, 160.) * .34); return c * (1. + uFlash * .9) + vec3(.05, .07, .11) * uFlash; }
 vec3 airOver(vec3 c, vec3 p) { vec3 r = p - cameraPosition; float d = length(r); if (d < 60.) return c; vec3 q = r / d; float f = 1. - exp(-pow((d - 60.) / 430., 1.15) * 2.2); return mix(c, skyAt(normalize(vec3(q.x, max(q.y, .02), q.z))), min(f, .97)); }`, frag: 'gl_FragColor.rgb = airOver(gl_FragColor.rgb, vW);' };
 const NAMES = [[-20, 'ridge', 'The White Ridge'], [-76, 'icefall', 'The Icefall'], [-999, 'crown', 'The Crown of Ice']];
-export const peaks = { id: 'peaks', name: 'The Frozen Peaks', box: BOX, spots, camps, roomD, dry: 1, tall: 1, lean: 1, void: 999, seed: 9, night: 1, fire: 1.05, shadow: 23, east: 1, pitch: 47, grain: .8, mist: MIST,
+export const peaks = { id: 'peaks', name: 'The Frozen Peaks', box: BOX, spots, camps, roomD, mapD: roomD0, dry: 1, tall: 1, lean: 1, void: 999, seed: 9, night: 1, fire: 1.05, shadow: 23, east: 1, pitch: 47, grain: .8, mist: MIST,
   areaAt: (x, z) => { const w = WIDE.areaAt(x, z); if (w) return w; const a = NAMES.find(n => z > n[0]); return { id: a[1], name: a[2] }; },
   sun: ['#b9cdf5', 2.0, [-9, 10, 4]], sky: ['#587bb0', '#2b3750', 1.3], fog: ['#1a2840', 900, 1200, '#1a2840'], cover: ['#b4c8e4', .74, 0], wind: [.3, .2, .3, 0], leaves: ['#5f7d86', '#6d8a90', '#577480'], flowers: [], uniforms: { uFlash: { value: 0 }, uDeck: { value: -7.6 } },
   treeTop: 'if (vK > .5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.60, .71, .86), smoothstep(.45, .85, vS) * .75);', at, build,
@@ -125,7 +129,7 @@ export const peaks = { id: 'peaks', name: 'The Frozen Peaks', box: BOX, spots, c
   air: [{ n: 1100, size: .055, solid: 1, vert: 'p += vec3(-t * (4.5 + s * 4.), -t * (1.8 + s * 1.4), t * 1.0) + vec3(sin(t * 2. + s * 40.) * .4, 0., 0.); k = .7 + s * 1.2; c = vec4(vec3(.72, .82, .97), .7);' }] };
 export const createPeaks = (...a) => finish(steps(...a));
 export function* steps(scene, opts) {
-  memo = new Float64Array(MW * MH * 5); const w = yield* landSteps(scene, peaks, opts), { storm, U, lair: nest } = peaks.ctx; let shut = 0, goal = 0, next = 4, warm = false;
+  memo = new Float64Array(MW * MH * 5); G0 = new Float32Array((BOX[2] * 4 + 1) * (BOX[3] * 4 + 1)); const w = yield* landSteps(scene, peaks, opts), { storm, U, lair: nest } = peaks.ctx; let shut = 0, goal = 0, next = 4, warm = false;
   // ice that grows across the gate while she fights
   const gate = storm.gate(w.heightAt(GATE.x, GATE.z)); scene.add(gate);
   const api = {

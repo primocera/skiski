@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { X0, Z0, W, H, trees, bushes, STONES, DECKS, RAISED, WL, mulberry, noise, fbm, smooth, clamp, lerp, edgeD } from './map.js';
+import { OLD_W } from './meadow.js';
 import { U, lit } from './light.js';
 import { leafTexture } from './tex.js';
 
@@ -49,8 +50,8 @@ export function field(scene, geo, mat, items, CELL, shadow) {
   }
 }
 export function createGrass(scene, map, mobile) {
-  const r = mulberry(31), st = mobile ? 0.34 : 0.27, grass = [], reeds = [], fl = [[], [], []], S = map.sample, m8 = v => clamp(Math.round(v), 0, 255);
-  for (let z = -156; z < 28; z += st) for (let x = X0 + 1; x < X0 + W - 1; x += st) {
+  let r = mulberry(31); const st = mobile ? 0.34 : 0.27, grass = [], reeds = [], fl = [[], [], []], S = map.sample, m8 = v => clamp(Math.round(v), 0, 255);
+  const sow = (r, a, b, z0, z1) => { for (let z = z0; z < z1; z += st) for (let x = a; x < b; x += st) {
     const X = x + (r() - 0.5) * st * 1.6, Z = z + (r() - 0.5) * st * 1.6, w = r(), k = r(), e = edgeD(X, Z); if (e < -8) continue;
     const wd = S(map.water, X, Z); if (wd < 0.18) continue; const p = S(map.path, X, Z), pv = S(map.pave, X, Z); if (p > 0.32 + k * 0.2 || pv > 0.42 + (k > 0.93 ? 1 : 0)) continue;
     const y = map.ground(X, Z); if (Math.abs(map.ground(X + 0.25, Z) - map.ground(X - 0.25, Z)) + Math.abs(map.ground(X, Z + 0.25) - map.ground(X, Z - 0.25)) > 0.55) continue;
@@ -60,10 +61,11 @@ export function createGrass(scene, map, mobile) {
     const gold = smooth(0.52, 0.66, fbm(X * 0.12 + 40, Z * 0.12)), v = noise(X * 1.1 + 9, Z * 1.1), t = r(); // stored as square roots
     let c = [lerp(92, 122, big) + gold * 34 + v * 20, lerp(118, 142, big) + gold * 10 + v * 16, lerp(52, 60, big)]; if (t < 0.06) c = [168, 146, 74]; else if (t > 0.9) c = [82, 118, 70];
     grass.push({ x: X, y: y - 0.03, z: Z, w, a: r() * 6.283, h, c: [m8(c[0]), m8(c[1]), m8(c[2]), m8(255 * smooth(-0.3, 1, sd))] });
-  }
-  for (let i = 0; i < (mobile ? 9000 : 14000); i++) { const X = X0 + 2 + r() * (W - 4), Z = 24 - r() * 136, d = S(map.water, X, Z); if (d < -1.1 || d > 0.55 || noise(X * 0.3 + 5, Z * 0.3) < 0.56 || S(map.path, X, Z) > 0.25 || S(map.solidD, X, Z) < 0.1 || edgeD(X, Z) < -6) continue; if (DECKS.some(b => X > b.x0 - 0.5 && X < b.x1 + 0.5 && Z > b.z0 - 0.8 && Z < b.z1 + 0.6) || STONES.some(b => Math.hypot(b.x - X, b.z - Z) < 1.3) || (Math.hypot(X + 8, Z - 1) < 3)) continue; const y = Math.max(map.ground(X, Z), WL - 0.45); reeds.push({ x: X, y, z: Z, w: r(), a: r() * 6.283, h: 0.95 + r() * 0.75 + (d < 0 ? 0.3 : 0), c: r() < 0.3 ? [150, 142, 78, 255] : [104, 132, 66, 255] }); }
+  } }; sow(r, X0 + 1, X0 + OLD_W - 1, -156, 28); sow(mulberry(1229), X0 + OLD_W - 1, X0 + W - 1, -84, -10); r = mulberry(31 + (mobile ? 545494 : 866016) * 0x6D2B79F5); // the reeds and flowers go on where they always did
+  for (let i = 0; i < (mobile ? 9000 : 14000); i++) { const X = X0 + 2 + r() * (OLD_W - 4), Z = 24 - r() * 136, d = S(map.water, X, Z); if (d < -1.1 || d > 0.55 || noise(X * 0.3 + 5, Z * 0.3) < 0.56 || S(map.path, X, Z) > 0.25 || S(map.solidD, X, Z) < 0.1 || edgeD(X, Z) < -6) continue; if (DECKS.some(b => X > b.x0 - 0.5 && X < b.x1 + 0.5 && Z > b.z0 - 0.8 && Z < b.z1 + 0.6) || STONES.some(b => Math.hypot(b.x - X, b.z - Z) < 1.3) || (Math.hypot(X + 8, Z - 1) < 3)) continue; const y = Math.max(map.ground(X, Z), WL - 0.45); reeds.push({ x: X, y, z: Z, w: r(), a: r() * 6.283, h: 0.95 + r() * 0.75 + (d < 0 ? 0.3 : 0), c: r() < 0.3 ? [150, 142, 78, 255] : [104, 132, 66, 255] }); }
   const okF = (x, z) => !DECKS.some(b => x > b.x0 - 0.4 && x < b.x1 + 0.4 && z > b.z0 - 0.4 && z < b.z1 + 0.4) && S(map.water, x, z) > 0.3 && S(map.path, x, z) < 0.3 && S(map.pave, x, z) < 0.55 && S(map.solidD, x, z) > 0.15 && edgeD(x, z) > -1.2 && z > -155 && !RAISED.some(b => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
-  for (let i = 0; i < 150; i++) { const cx = X0 + 6 + r() * (W - 12), cz = 24 - r() * 176, k = i % 3 === 2 ? 1 + (i / 3 | 0) % 2 : 0; for (let q = 0; q < 34; q++) { const a = r() * 6.283, d = 2.6 * Math.sqrt(r()), x = cx + Math.cos(a) * d * 1.4, z = cz + Math.sin(a) * d; if (okF(x, z)) fl[k].push({ x, y: map.ground(x, z) - 0.02, z, w: r(), a: r() * 6.283, h: 0.9 + r() * 0.5, c: [255, 255, 255, 255] }); } }
+  for (let i = 0; i < 150; i++) { const cx = X0 + 6 + r() * (OLD_W - 12), cz = 24 - r() * 176, k = i % 3 === 2 ? 1 + (i / 3 | 0) % 2 : 0; for (let q = 0; q < 34; q++) { const a = r() * 6.283, d = 2.6 * Math.sqrt(r()), x = cx + Math.cos(a) * d * 1.4, z = cz + Math.sin(a) * d; if (okF(x, z)) { const o = { x, y: map.ground(x, z) - 0.02, z, w: r(), a: r() * 6.283, h: 0.9 + r() * 0.5, c: [255, 255, 255, 255] }; if (!map.added(x, z)) fl[k].push(o); } } }
+  r = mulberry(1230); for (let i = 0; i < 34; i++) { const cx = 16 + r() * 37, cz = -20 - r() * 44, k = i % 3 === 2 ? 1 + (i / 3 | 0) % 2 : 0; for (let q = 0; q < 34; q++) { const a = r() * 6.283, d = 2.6 * Math.sqrt(r()), x = cx + Math.cos(a) * d * 1.4, z = cz + Math.sin(a) * d, w = r(), t = r() * 6.283, h = 0.9 + r() * 0.5; if (map.added(x, z) && okF(x, z)) fl[k].push({ x, y: map.ground(x, z) - 0.02, z, w, a: t, h, c: [255, 255, 255, 255] }); } }
   const gm = bladeMat(0); field(scene, tuft(mobile ? 4 : 5, 3, 0.03, 0.17), gm, grass, mobile ? 12 : 8); field(scene, tuft(6, 8, 0.028, 0.2), gm, reeds, mobile ? 30 : 16);
   const fm = bladeMat(1); field(scene, flower('#f0ead2', '#e8b23a', 2), fm, fl[0], mobile ? 30 : 24); field(scene, flower('#e08a3c', '#7a3a1c', 4), fm, fl[1], mobile ? 30 : 24); field(scene, flower('#8f86d8', '#f0e6b0', 6), fm, fl[2], mobile ? 30 : 24);
   return { grass: grass.length, reeds: reeds.length };
@@ -97,8 +99,8 @@ export function createTrees(scene, map, mobile) {
     extra: 'if (vK > .5) totalEmissiveRadiance += diffuseColor.rgb * .10 * (1. - uNight);' });
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
   depth.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.a = texture2D(map, vMapUv).a;'); };
-  const cells = new Map(), all = [...trees.map((t, i) => ({ ...t, k: t.kind === 'oak' && i & 1 && !mobile ? 'oak2' : t.kind })), ...bushes.map(b => ({ ...b, k: 'bush' }))], C = mobile ? 40 : 24;
-  for (const t of all) { const k = t.k + Math.floor(t.x / C) + ',' + Math.floor(t.z / C); (cells.get(k) || cells.set(k, []).get(k)).push(t); }
+  const cells = new Map(), all = [...trees.map((t, i) => ({ ...t, k: t.kind === 'oak' && (t.alt ?? i & 1) && !mobile ? 'oak2' : t.kind })), ...bushes.map(b => ({ ...b, k: 'bush' }))], C = mobile ? 40 : 24;
+  for (const t of all) { const own = map.added(t.x, t.z), c = own ? 26 : C, k = t.k + (own ? 'new' : '') + Math.floor(t.x / c) + ',' + Math.floor(t.z / c); /* the new ground in cells of its own: nobody else pays for it */ (cells.get(k) || cells.set(k, []).get(k)).push(t); }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = V(0, 1, 0), pal = { oak: ['#5f8a2e', '#78952f', '#4c7a34', '#8f9a34'], willow: ['#86a243', '#7a9a3e'], pine: ['#2f6a44', '#3a7440'], bush: ['#4f7f30', '#6d9030', '#85902f'] };
   for (const l of cells.values()) {
     const src = geo[l[0].k], g = new THREE.BufferGeometry(); for (const a in src.attributes) g.setAttribute(a, src.attributes[a]); g.setIndex(src.index); g.boundingSphere = src.boundingSphere;

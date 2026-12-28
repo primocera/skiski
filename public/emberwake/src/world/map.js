@@ -1,5 +1,6 @@
 // The whole valley as plain data: no three.js here, so it can be tested in node.
-export const X0 = -36, Z0 = -206, W = 72, H = 236, N = 4, GW = W * N + 1, GH = H * N + 1; // 4 samples a metre
+import { OLD_W, shape, wayD, plant, PEN, TRAPS, MFIRES } from './meadow.js';
+export const X0 = -36, Z0 = -206, W = 96, H = 236, N = 4, GW = W * N + 1, GH = H * N + 1; // 4 samples a metre
 export const WL = -0.55; // water level
 export const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -44,13 +45,15 @@ export function waterD(x, z, raw) { // below 0 = in water
 const cliffNW = (x, z) => smooth(0, 1.5, Math.min(-113.2 - z, -5.5 - x + (z + 113) * 0.1 + (noise(x, z * 0.5) - 0.5) * 2));
 const path0 = (x, z) => { let d = 1e9; for (const p of PATHS) d = Math.min(d, polyD(x, z, p)); return d; };
 const GORGE = [[21.6, 4.4], [25, 4.2], [29, 4.6], [36, 4.6]], gorge = (x, z) => x < 20 ? -9 : 2.9 + (noise(x * 0.6, z * 0.6) - 0.5) * 1.2 - Math.abs(z - 4.5); // the way into the east
-export const edgeD = (x, z) => Math.max(edge0(x, z), Math.min(gorge(x, z), 36.5 - x)), pathD = (x, z) => Math.min(path0(x, z), polyD(x, z, GORGE));
+const tools = { fbm, polyD }, fresh = (x, z) => shape(x, z, tools); // the meadow on the right
+export const edgeD = (x, z) => Math.max(edge0(x, z), Math.min(gorge(x, z), 36.5 - x), fresh(x, z)), pathD = (x, z) => Math.min(path0(x, z), polyD(x, z, GORGE), x > 10 && z < -10 && z > -76 ? wayD(x, z, tools) + 0.8 + 7 * smooth(-1, 2.5, edge0(x, z)) : 99);
+const low = (x, z) => { let v = -9; if (x > 13 && z < -14 && z > -70) for (let d = 1.5; d < 9; d += 1.5) v = Math.max(v, fresh(x, z - d)); return smooth(-1.5, 0.8, v); }; // south of the new ground the rim stays low, or it would stand before her
 export function groundY(x, z, pd = pathD(x, z), e = edgeD(x, z), wd = waterD(x, z, true)) {
   const south = smooth(16, 24, z), c = cliffNW(x, z);
   let h = (fbm(x * 0.11, z * 0.11) - 0.5) * 1.1 * smooth(0.5, 6, pd) + 0.02;
   h += 0.9 * smooth(6.5, 2.5, Math.hypot(x + 5, z + 24.5)) + 0.4 * smooth(5, 1, Math.hypot(x - 3, z + 4)) + 2.6 * smooth(-146, -156, z);
   if (z < -157) h = 2.6;
-  h += ((4.6 + fbm(x * 0.2, z * 0.2) * 1.8) * smooth(-0.1, -1.5, e) + Math.max(0, -e - 3) * 0.12) * (1 - south); // no cliff between camera and hero
+  h += ((4.6 + fbm(x * 0.2, z * 0.2) * 1.8) * smooth(-0.1, -1.5, e) + Math.max(0, -e - 3) * 0.12) * (1 - south) * (e < 0 ? 1 - 0.8 * low(x, z) : 1); // no cliff between camera and hero
   if (c > 0.02) h = Math.max(h, 7.2 * c);
   const bed = WL - 0.35 - Math.min(1.1, Math.max(0, -wd) * 0.45);
   return z < -112.6 ? h : lerp(h, bed, smooth(0.18, -0.4, wd));
@@ -84,16 +87,17 @@ export const fires = [
   ...[[-18, -74.7, 2.1], [-14.8, -74.7, 2.1], [10.4, -103.1, 4.9], [17.3, -103.1, 7.9], [-13.7, -164, 2.5], [-13.7, -175, 2.5], [-13.7, -184, 2.5], [13.7, -164, 2.5], [13.7, -175, 2.5], [13.7, -184, 2.5], [-8, -189.6, 2.9], [8, -189.6, 2.9]].map(([x, z, y]) => ({ x, z, y, size: 0.6, r: 8, k: 1.1, kind: 'bracket' })),
   ...[[-4.6, -187], [4.6, -187], [-3.4, -162.2], [3.4, -162.2]].map(([x, z]) => ({ x, z, y: 1.05, size: 0.85, r: 8.5, k: 1.2, kind: 'bowl' })),
   ...[[-2.8, -148], [2.8, -148], [-2.8, -153], [2.8, -153]].map(([x, z]) => ({ x, z, y: 2.75, size: 0.75, r: 8, k: 1.1, kind: 'column' })),
+  ...MFIRES,
 ];
 export const props = { hobbHut: { x: 18.6, z: 14.4 }, boat: { x: 13.2, z: 8.6 }, wreck: { x: -12.4, z: -4.2 }, tent: { x: 0.2, z: -4.6 }, menhir: { x: 6.6, z: -5.4 }, willow: { x: 8.4, z: -4.2 }, cart: { x: -13.6, z: 16 }, waterfall: { x: -17, z: -113.1, w: 6.4 } };
-export const trees = [], bushes = [], rocks = [], solids = [];
+export const trees = [], bushes = [], rocks = [], newRocks = [], solids = [];
 {
   const r = mulberry(7), far = (x, z, m) => { for (const t of trees) if (Math.hypot(t.x - x, t.z - z) < m) return false; return true; };
   const put = (x, z, s, kind = 'oak') => trees.push({ x, z, s, kind, ry: r() * 6.283, tone: r() });
   put(props.willow.x, props.willow.z, 1, 'willow'); put(-14.2, -9.2, 0.9, 'willow'); put(-25, -86, 1, 'willow');
   for (const [x, z, s] of [[-12.5, 19, 1], [6.5, 20.5, 0.95], [22.5, 18, 1.1], [-23, 17, 1.1], [24, -4, 1], [-24.5, -5, 1.05], [13.6, -21, 1], [2.6, -15.8, 0.8], [-13, -23, 1.05], [5, -26, 0.9], [-9, -62.5, 1], [13, -60.5, 1], [22, -70, 1.05], [-25, -68, 1], [-24, -90, 0.9], [27, -104, 1], [21.6, -117, 0.95], [-6, -96.4, 0.75], [12.5, -115.6, 0.85], [22, -76.5, 0.9]]) put(x, z, s);
   const okSpot = (x, z) => waterD(x, z) > 1.2 && z > -156;
-  for (let i = 0; i < 5200; i++) { const x = X0 + 2 + r() * (W - 4), z = 28 - r() * 186, e = edge0(x, z); if (e < -2.1 && e > -9 && okSpot(x, z) && cliffNW(x, z) < 0.01 && far(x, z, 3.5)) put(x, z, 0.8 + r() * 0.45, r() < 0.22 ? 'pine' : 'oak'); }
+  for (let i = 0; i < 5200; i++) { const x = X0 + 2 + r() * (OLD_W - 4), z = 28 - r() * 186, e = edge0(x, z); if (e < -2.1 && e > -9 && okSpot(x, z) && cliffNW(x, z) < 0.01 && far(x, z, 3.5)) put(x, z, 0.8 + r() * 0.45, r() < 0.22 ? 'pine' : 'oak'); }
   for (let i = 0; i < 240; i++) { const x = -27 + r() * 21, z = -117 - r() * 8; if (Math.abs(x + 17) > 4.8 && far(x, z, 3.2)) put(x, z, 0.8 + r() * 0.3, r() < 0.5 ? 'pine' : 'oak'); }
   for (let x = -33; x < 34; x += 3.3) put(x + r(), 26.6 + r() * 1.4, 0.75 + r() * 0.2);
   const key = [...spots.chests, ...spots.beacons, ...spots.climbs.map(c => c.from), spots.spawn, spots.hobb, spots.dock, spots.campfire, spots.spear, spots.mount, spots.well, ...fires, ...camps];
@@ -104,21 +108,22 @@ export const trees = [], bushes = [], rocks = [], solids = [];
     return true;
   };
   for (let i = 0; i < 1500; i++) {
-    const x = X0 + 4 + r() * (W - 8), z = 25 - r() * 170, e = edge0(x, z);
+    const x = X0 + 4 + r() * (OLD_W - 8), z = 25 - r() * 170, e = edge0(x, z);
     if (e < 0.3 || waterD(x, z) < 1 || path0(x, z) < 2.6 || !free(x, z, 2.4) || !far(x, z, 2.2) || bushes.some(b => Math.hypot(b.x - x, b.z - z) < 2.3)) continue;
     if (e < 2.4 || r() < 0.16) bushes.push({ x, z, s: 0.7 + r() * 0.5, ry: r() * 6.3, tone: r() });
   }
   for (let i = 0; i < 900; i++) {
-    const x = X0 + 4 + r() * (W - 8), z = 24 - r() * 172, e = edge0(x, z), w = waterD(x, z), wet = w < -0.9 && w > -4 && r() < 0.5;
+    const x = X0 + 4 + r() * (OLD_W - 8), z = 24 - r() * 172, e = edge0(x, z), w = waterD(x, z), wet = w < -0.9 && w > -4 && r() < 0.5;
     if (!wet && (w < 0.8 || path0(x, z) < 2.4 || e < -0.6 || !(e < 1.2 || r() < 0.12))) continue;
     if (!free(x, z, 2.4) || rocks.some(b => Math.hypot(b.x - x, b.z - z) < (wet ? 4.5 : 3)) || STONES.some(b => Math.hypot(b.x - x, b.z - z) < 2.2) || DECKS.some(b => x > b.x0 - 1.8 && x < b.x1 + 1.8 && z > b.z0 - 3 && z < b.z1 + 1.5)) continue;
     rocks.push({ x, z, s: 0.5 + r() * 0.6, ry: r() * 6.3, wet });
   }
   for (const l of [trees, bushes, rocks]) for (let i = l.length; i--;) if (l[i].x > 21 && gorge(l[i].x, l[i].z) > (l === trees ? -1.6 : -0.9)) l.splice(i, 1);
+  plant({ trees, bushes, rocks, mulberry, edge0, edgeD, waterD, cut: fresh, extra: newRocks });
   const C = (x, z, r) => solids.push({ x, z, r }), B = (x, z, hx, hz, ry = 0) => solids.push({ x, z, hx, hz, ry });
-  for (const t of trees) C(t.x, t.z, 0.42 * t.s); for (const b of bushes) C(b.x, b.z, 0.55 * b.s); for (const b of rocks) C(b.x, b.z, 0.75 * b.s);
+  for (const t of trees) C(t.x, t.z, 0.42 * t.s); for (const b of bushes) C(b.x, b.z, 0.55 * b.s); for (const b of [...rocks, ...newRocks]) C(b.x, b.z, 0.75 * b.s);
   for (const w of walls) B(w.x, w.z, w.l / 2, w.d / 2, w.ry); for (const c of columns) C(c.x, c.z, 0.5);
-  for (const f of fires) if (f.kind !== 'bracket' && f.kind !== 'column') C(f.x, f.z, f.kind === 'post' ? 0.16 : 0.55);
+  for (const f of fires) if (f.kind !== 'bracket' && f.kind !== 'column') C(f.x, f.z, f.kind.startsWith('post') ? 0.16 : 0.55); C(PEN.x, PEN.z, PEN.r); for (const [x, z, ry] of TRAPS) B(x, z, 0.5, 0.32, ry);
   for (const c of spots.chests) B(c.x, c.z, 0.5, 0.34); for (const b of spots.beacons) C(b.x, b.z, 0.95); C(spots.well.x, spots.well.z, 1.05);
   for (const f of spots.fish) C(f.x - 1.15, f.z + 0.05, 0.3);
   B(props.hobbHut.x, props.hobbHut.z, 2.1, 1.7); B(props.tent.x, props.tent.z, 1.15, 1.3); C(props.menhir.x, props.menhir.z, 0.6); B(props.cart.x, props.cart.z, 1.2, 0.8);
@@ -172,6 +177,6 @@ export function buildMap() {
     if (!gate.open && Math.abs(pos.x) < 2.6) { const dz = pos.z + 159.7; if (Math.abs(dz) < 0.35 + r) pos.z = -159.7 + (dz >= 0 ? 1 : -1) * (0.35 + r); }
     return pos;
   };
-  const areaAt = (x, z) => z > -44 ? { id: 'mere', name: 'Lanternmere' } : z > -144 ? { id: 'ruins', name: 'Hollow Ruins' } : { id: 'court', name: 'The Kiln Court' };
-  return { G, Y, D, water, path, pave, solidD, sample, heightAt, waterAt, collide, areaAt, gate, ground: (x, z) => sample(G, x, z) };
+  const added = (x, z) => fresh(x, z) > -1 && edge0(x, z) < 0.5, areaAt = (x, z) => z > -44 || x > 20 && z > -60 && added(x, z) ? { id: 'mere', name: 'Lanternmere' } : z > -144 ? { id: 'ruins', name: 'Hollow Ruins' } : { id: 'court', name: 'The Kiln Court' };
+  return { G, Y, D, water, path, pave, solidD, sample, heightAt, waterAt, collide, areaAt, added, gate, ground: (x, z) => sample(G, x, z) };
 }

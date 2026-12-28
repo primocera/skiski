@@ -4,6 +4,7 @@ import { U, bakeLight } from './world/light.js';
 import { createGround, createWater } from './world/ground.js';
 import { createGrass, createTrees } from './world/plants.js';
 import { createBuildings } from './world/build.js';
+import { buildMeadow } from './world/meadow-build.js';
 import { createFlames, createFall, createAir, PX } from './world/flames.js';
 
 export { U };
@@ -14,7 +15,7 @@ const C = h => new THREE.Color(h), SKY = [ // golden afternoon, deep night, dawn
 ];
 export function createWorld(scene, { mobile = false } = {}) {
   const map = buildMap(); bakeLight(map);
-  const groundTris = createGround(scene, map, mobile); createWater(scene, map); const plants = createGrass(scene, map, mobile); createTrees(scene, map, mobile); const built = createBuildings(scene, map);
+  const groundTris = createGround(scene, map, mobile); createWater(scene, map); const plants = createGrass(scene, map, mobile); createTrees(scene, map, mobile); const built = createBuildings(scene, map); buildMeadow(scene, map);
   const list = fires.map(f => ({ x: f.x, y: map.heightAt(f.x, f.z) + f.y - (f.kind === 'camp' ? 0.1 : 0.05), z: f.z, size: f.size, k: f.k })), nf = list.length;
   spots.beacons.forEach((b, i) => list.push({ x: b.x, y: map.heightAt(b.x, b.z) + 3.1, z: b.z, size: 2.1, k: 2.4, on: 0 }));
   const flames = createFlames(scene, list); createFall(scene); createAir(scene, mobile);
@@ -37,7 +38,7 @@ export function createWorld(scene, { mobile = false } = {}) {
   mc.bounds = { x0: X0, z0: Z0, x1: X0 + W, z1: Z0 + H };
 
   const api = {
-    heightAt: map.heightAt, waterAt: map.waterAt, collide: map.collide, areaAt: map.areaAt, spots, camps, minimap: mc,
+    heightAt: map.heightAt, waterAt: map.waterAt, collide: map.collide, areaAt: map.areaAt, added: map.added, spots, camps, minimap: mc,
     setTime(t, instant) { goal = clamp(t, 0, 2); if (instant || first) { time = goal; apply(); } first = false; },
     lightBeacon(i, instant) { lampGoal[i] = 1; if (instant) lamps[i] = 1; },
     openChest(i, instant) { const c = built.chests[i]; if (!c) return; c.open = true; if (instant) c.t = 1; },

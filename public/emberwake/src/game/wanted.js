@@ -2,7 +2,7 @@
 // createWanted({ S, G, H, ui, sprites, audio, save, pre }): spots(add), quest() for the line at the top, target() for the arrow, update(dt) once a frame, enter(id)
 import { still } from '../sprites/raster.js';
 export const WANTED = [
-  { id: 'widow', name: 'The Lantern Widow', land: 'grove', where: 'Twisted Treeline', x: 40, z: -58, pay: 400, say: 'She leads travellers off the path with her light' },
+  { id: 'widow', name: 'The Lantern Widow', land: 'grove', where: 'Twisted Treeline', x: 64, z: -58, pay: 400, say: 'She leads travellers off the path with her light' },
   { id: 'caller', name: 'The Storm Caller', land: 'waste', where: 'Storm Plain', x: 8, z: -98, pay: 500, say: 'He asked the sky for rain. It answered too well' },
   { id: 'binder', name: 'The Sword Binder', land: 'swords', where: 'Graveyard of Swords', x: -13, z: -83, pay: 600, say: 'He robs the fallen. The blades follow him' },
   { id: 'dancer', name: 'The Ember Dancer', land: 'ash', where: 'Burning Sands', x: -19, z: -47, pay: 700, say: 'Three villages burned while she danced' },

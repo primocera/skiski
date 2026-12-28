@@ -10,6 +10,7 @@ import { sky, ice } from './peaks-ice.js';
 import { mountains, lair } from './peaks-mount.js';
 import * as EAST from './lake-east.js'; // the second water behind the strait
 import { EEL, shadow } from './lake-shadow.js'; // what swims under it
+import * as SECRET from './lake-secret.js'; // the ways nobody shows her
 import { iceHole, buildHole, pondWater, fishingPlace } from './pond.js';
 const { sin, cos, abs, hypot, max, min } = Math, BOX = [-48, -104, 188, 136], BED = -11;
 // the islets: x, z, how wide, how big the bowl. The bowl stands a little to the south, so that its fire is mirrored in the ice
@@ -23,9 +24,12 @@ const shore = (x, z) => { const a = shore0(x, z), b = EAST.reach(x, z), h = max(
 const pass = (x, z) => hypot(x - GATE.x + (noise(z * .3, 5) - .5) * .8, z - clamp(z, -90, -76)); // the way out in the north
 const isle = (x, z) => { let d = 99; for (const [a, b, r] of x > 40 ? EAST.ISLES : ISLE) d = min(d, hypot(x - a, z - b) + (noise(x * .7, z * .7) - .5) * 1.5 - r); return d; }; // below 0: on an islet
 const room = (x, z, shore, more) => { const n = (noise(x * .6 + 4, z * .6) - .5) * .8, a = -shore(x, z) - 1.7, b = hypot(max(abs(x) - 6.5, 0), max(abs(z - 7.5) - 3, 0)) - 2, c = max(pass(x, z) - 2.6 - 1.1 * smooth(-85, -89, z), -92.2 - z), m = min(a, b, c, more); return m + n * smooth(-1.5, .2, m); };
-export const roomD = (x, z) => room(x, z, shore, EAST.land(x, z)[0]);
+const roomD1 = (x, z) => room(x, z, shore, EAST.land(x, z)[0]);
+export const roomD = (x, z) => min(roomD1(x, z), SECRET.d(x, z));
 const roomD0 = (x, z) => room(x, z, shore0, 99); // as it was before the east opened: the old banks keep their stones
-function at(x, z) {
+const G0 = new Float32Array((BOX[2] * 4 + 1) * (BOX[3] * 4 + 1)); // the heights before the secret ways were laid over them
+function at(x, z) { const o = at0(x, z), i = (x - BOX[0]) * 4, j = (z - BOX[1]) * 4, n = roomD1(x, z); if (i % 1 === 0 && j % 1 === 0) G0[j * (BOX[2] * 4 + 1) + i] = o.y; if (x > 30) { const y = SECRET.ground(x, z, o.y, n); if (y !== o.y) { o.y = y; if (n > .1) o.path = 0; } } return o; }
+function at0(x, z) {
   const e = shore(x, z), i = isle(x, z), s = -e; let y = BED; const east = x > 6 ? EAST.land(x, z) : null, wood = east && x > 9 && s > 1 && (EAST.land(x, z - 4)[0] < .5 || shore(x, z - 5) > 0) ? .42 : 1; // no high bank between her and the camera
   if (e < 11) { const bump = (fbm(x * .2, z * .2) - .5) * .9, field = hypot(max(abs(x) - 7, 0), max(5 - z, 0)), up = smooth(1.6, 6.5, s) * smooth(0, 5, field); // the bank rises where she has to stay out
     y = s < 0 ? s * 1.6 : .1 + min(1.3, s * .17) + bump * smooth(0, 3, s) + up * (1.4 + 3 * noise(x * .2 + 8, z * .2)) * (z > 3 ? .55 : 1) * wood + (z < -80 ? up * 1.8 + max(0, -90 - z) * .35 : 0);
@@ -67,7 +71,7 @@ const ICE = /* glsl */`
 const ST = '#757c89', PALE = '#8a93a1', RK = '#667083', ground = (map, x, z) => max(0, map.ground(x, z));
 function* build(ctx) {
   yield;
-  const { kit, map, trees, fires, U, rnd: r, scene } = ctx, y = (x, z) => ground(map, x, z), rock = (x, z, s, i, solid) => { kit(z, x).rock(x, y(x, z) + s * .2, z, s, .9, i, RK); if (solid) map.stamp(x, z, s * .85); };
+  const undo = SECRET.before(ctx, { G0, room: roomD1 }), { kit, map, trees, fires, U, rnd: r, scene } = ctx, y = (x, z) => ground(map, x, z), rock = (x, z, s, i, solid) => { kit(z, x).rock(x, y(x, z) + s * .2, z, s, .9, i, RK); if (solid) map.stamp(x, z, s * .85); };
   yield;
   U.uFade.value = 1; ctx.far = new THREE.Group(); scene.add(ctx.far); { const f = { ...ctx, scene: ctx.far }; sky(f, MIST); mountains(f, MIST); { const { position: p, aS } = ctx.far.children.at(-1).geometry.attributes; for (let i = 0; i < p.count; i++) if (aS.getZ(i) > .5 && p.getZ(i) > -118) p.setZ(i, -118); } /* its foot would stand before the hills of this shore */ ctx.lair = lair(f, MIST, 33); }
   // ---- the drowned town: roofs, streets and one tall bell tower standing on the bottom, a cold light still in the windows
@@ -98,9 +102,9 @@ function* build(ctx) {
   for (const [x, z, h, w] of [[-19.5, -25, 1.9, .5], [21, -17, 1.7, .5], [24, -47, 2.6, .7], [-26, -64, 2.8, .75], [-23, -8.5, 1.5, .42], [-3.4, -57.5, 1.5, .42], [27, -34, 1.9, .5]]) spires(x, z, h, w);
   // ---- all round: stones, pines and ice along the bank, so that one sees where the way ends
   yield;
-  const q = mulberry(12); for (let i = 0, n = 0; i < 4000 && n < 100; i++) { const x = -46 + q() * 92, z = 20 - q() * 112, d = roomD0(x, z), e = shore0(x, z); if (d < .35 || d > 2.4 || e > -.8 || e < -6 || z > 12 && abs(x) < 9 || pass(x, z) < 4) continue; n++; const s = .25 + q() * q() * .95, gone = x > 6 && (roomD(x, z) < .35 || shore(x, z) > -.8); if (q() < .26 && z < 0) ice.spire(gone ? new Kit() : kit(z, x), x, y(x, z) - .4, z, 1.2 + q() * 2.4, .3 + q() * .3, i, q); else if (!gone) rock(x, z, s, i); }
+  const q = mulberry(12); for (let i = 0, n = 0; i < 4000 && n < 100; i++) { const x = -46 + q() * 92, z = 20 - q() * 112, d = roomD0(x, z), e = shore0(x, z); if (d < .35 || d > 2.4 || e > -.8 || e < -6 || z > 12 && abs(x) < 9 || pass(x, z) < 4) continue; n++; const s = .25 + q() * q() * .95, gone = x > 6 && (roomD1(x, z) < .35 || shore(x, z) > -.8); if (q() < .26 && z < 0) ice.spire(gone ? new Kit() : kit(z, x), x, y(x, z) - .4, z, 1.2 + q() * 2.4, .3 + q() * .3, i, q); else if (!gone) rock(x, z, s, i); }
   yield;
-  for (let i = 0, n = 0; i < 6000 && n < 74; i++) { const x = -42 + q() * 84, z = 22 - q() * 116, d = roomD0(x, z), e = shore0(x, z); if (d < 1.1 || e > -2 || z < -78 && (q() < .6 || pass(x, z) < 5) || z > 11 && abs(x) < 7 || y(x, z) < .3 || trees.some(t => hypot(t.x - x, t.z - z) < 1.7 + q() * 1.4)) continue; n++; const gone = x > 6 && (roomD(x, z) < 1 || shore(x, z) > -2 || roomD(x, z - 2.4) < .2); (gone ? [] : trees).push({ k: 'pine', x, z, s: z > 0 ? .8 + q() * .45 : .75 + q() * .8, sy: 1.05, ry: q() * 6, tone: q(), lean: [.05, 0], far: abs(x) > 24 && z < -30 }); }
+  for (let i = 0, n = 0; i < 6000 && n < 74; i++) { const x = -42 + q() * 84, z = 22 - q() * 116, d = roomD0(x, z), e = shore0(x, z); if (d < 1.1 || e > -2 || z < -78 && (q() < .6 || pass(x, z) < 5) || z > 11 && abs(x) < 7 || y(x, z) < .3 || trees.some(t => hypot(t.x - x, t.z - z) < 1.7 + q() * 1.4)) continue; n++; const gone = x > 6 && (roomD1(x, z) < 1 || shore(x, z) > -2 || roomD1(x, z - 2.4) < .2); (gone ? [] : trees).push({ k: 'pine', x, z, s: z > 0 ? .8 + q() * .45 : .75 + q() * .8, sy: 1.05, ry: q() * 6, tone: q(), lean: [.05, 0], far: abs(x) > 24 && z < -30 }); }
   yield;
   for (const [x, z] of [[-3.8, 6.4], [5.6, 4.6], [6.8, 9.4]]) rock(x, z, .34 + r() * .35, x * 3 | 0, 1);
   // ---- the way on: a wall of ice between two shoulders of rock, in three pieces that sink one after the other
@@ -108,12 +112,13 @@ function* build(ctx) {
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = GATE.x + s * (3.9 + i * .75), z = GATE.z + (i % 2) * .9 - .4; kit(z, x).rock(x, y(x, z) + .4, z, 1.15 - i * .08, 1.35, i + s * 5 + 9, RK); }
   yield;
   ctx.wall = [-1, 1, 0].map((s, n) => { const k = new Kit(), g = mulberry(n + 40), x = GATE.x + s * 2.2; for (let i = 0; i < 5; i++) ice.spire(k, (i - 2) * .52, -.6, (i % 2) * .5 - .25 + (s ? 0 : .3), 3.4 + g() * 1.6 + (s ? 0 : .7), .50, i + n * 7 + 30, g); return { k, n, s, x, y: map.ground(x, GATE.z), z: GATE.z }; });
-  yield* EAST.build(ctx, { roomD, shore });
+  yield* EAST.build(ctx, { roomD: roomD1, shore }); undo(); yield* SECRET.build(ctx);
+  { const { x, z } = SECRET.MOUTH; ctx.wall.push({ k: SECRET.curtain(new Kit()), n: 1, s: 0, x, y: map.ground(x, z + 1.4), z: z + 1.4 }); }
 }
-export const spots = { arrive: { x: 0, z: 8 }, spawn: { x: 0, z: 8 }, trader: { x: 3, z: 2.5, who: 'rime' }, next: NEXT, chests: EAST.chests, fish: HOLES.map(h => h.fish), beacons: FIRES.map(({ x, z }) => ({ x, z })), climbs: [], bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
+export const spots = { arrive: { x: 0, z: 8 }, spawn: { x: 0, z: 8 }, trader: { x: 3, z: 2.5, who: 'rime' }, next: NEXT, chests: [...EAST.chests, ...SECRET.chests], fish: HOLES.map(h => h.fish), beacons: FIRES.map(({ x, z }) => ({ x, z })), climbs: [], bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
 export const camps = [[1.6, -23.5], [-3.5, -41], [6, -52.5], [-5, -69.5]].map(([x, z], i) => ({ x, z, r: 3.4, kinds: [i % 2 ? 'ogre*' : 'ogre'] })).concat(EAST.camps); for (const [x, z] of [[18.5, -41.5], [24, -17], [-24, -16], [-9, -28], [1.5, -33.5], [27.5, -30], [-24, -40], [27.5, -50.5], [-14, -60], [4, -62], [24.5, -62], [-23, -70], [8.5, -76.5]]) camps.push({ x, z, r: 0, kinds: ['wreck'] }); // out on the ice, never by a fire
-const lake = {
-  id: 'lake', name: 'The Frozen Lake', box: BOX, spots, camps, roomD, dry: 1, tall: 1, lean: 1, void: 999, seed: 21, night: 1, fire: 1.6, shadow: 23, east: 1, pitch: 46, grain: .85, mist: MIST, lantern: [6, '#ffa050', .5], at, build,
+export const lake = {
+  id: 'lake', name: 'The Frozen Lake', box: BOX, spots, camps, roomD, mapD: roomD1, dry: 1, tall: 1, lean: 1, void: 999, seed: 21, night: 1, fire: 1.6, shadow: 23, east: 1, pitch: 46, grain: .85, mist: MIST, lantern: [6, '#ffa050', .5], at, build,
   areaAt: (x, z) => EAST.areaAt(x, z) || { id: 'lake', name: 'The Frozen Lake' },
   sun: ['#c6d8fa', 2.3, [-9, 10, 4]], sky: ['#6a8ec4', '#33425e', 1.5], fog: ['#1a2840', 900, 1200, '#1a2840'], cover: ['#c2d4ec', .74, 0], wind: [.3, .2, .3, 0], leaves: ['#4f7470', '#5b7f78', '#476a66'], flowers: [],
   treeTop: 'if (vK > .5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.60, .71, .86), smoothstep(.45, .85, vS) * .75);',
@@ -125,7 +130,7 @@ const lake = {
     { const m = ctx.stuff('town', 0, { nfrag: 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012, .085, .120), 1. - exp(min(vW.y, 0.) * .15));' }); for (const k of ctx.town) if (k.p.length) mesh(k.geo(), m).receiveShadow = false; }
     { const g = new THREE.PlaneGeometry(800, 420); g.rotateX(-Math.PI / 2); g.translate(50, 0, -180); const o = ctx.sheet = mesh(g, ctx.lit('ice', { transparent: true, depthWrite: false, wrap: .9, head: 'uniform sampler2D uIce; uniform vec4 uLit[4]; ' + EEL.head + '\n#define NT(t, p, s, o) textureGrad(t, (p) * (s) + (o), gx * (s), gy * (s))\n', color: 'vec3 em; ' + ICE, extra: 'totalEmissiveRadiance += em;' })); o.renderOrder = 1; }
     for (const h of HOLES) pondWater(ctx, h, { shallow: [.002, .010, .018], deep: [.0005, .003, .008], glow: [.002, .009, .012], order: 2, step: .2 });
-    ctx.hills = mesh(ctx.hills.geo(), ctx.stuffMat()); for (const o of ctx.wall) { o.m = mesh(o.k.geo(), ctx.stuffMat(), 1); o.m.position.set(o.x, o.y, o.z); delete o.k; } lake.ctx = ctx; },
+    ctx.hills = mesh(ctx.hills.geo(), ctx.stuffMat()); for (const o of ctx.wall) { o.m = mesh(o.k.geo(), ctx.stuffMat(), 1); o.m.position.set(o.x, o.y, o.z); delete o.k; } SECRET.water(ctx); SECRET.steam(ctx); ctx.fallen.clearIce(); lake.ctx = ctx; },
   air: [{ n: 600, size: .05, solid: 1, vert: 'p += vec3(-t * (1.6 + s * 1.4), -t * (1.0 + s * .8), t * .4) + vec3(sin(t * 2. + s * 40.) * .4, 0., 0.); k = .7 + s * 1.1; c = vec4(vec3(.78, .87, 1.), .6);' }] };
 export const createLake = (...a) => finish(steps(...a));
 export function* steps(scene, opts) {
@@ -135,7 +140,7 @@ export function* steps(scene, opts) {
   const sink = () => { for (const o of ctx.wall) { const t = clamp(way * 1.7 - o.n * .35), e = t * t * (3 - 2 * t); o.m.position.set(o.x + (t > 0 && t < 1 ? sin(way * 160 + o.n) * .03 : 0), o.y - 6.6 * e, o.z); o.m.rotation.z = -o.s * .10 * e; o.m.visible = t < 1; } };
   const api = {
     heightAt: (x, z) => max(0, w.heightAt(x, z)), safe: () => null, get opened() { return 0; }, get wayOpen() { return goal > 0; }, openWay(instant) { goal = 1; if (instant) way = 1; sink(); },
-    collide(p, r) { w.collide(p, r); if (!goal && p.z < GATE.z + 1.5 && p.z > GATE.z - 3) p.z = GATE.z + 1.5; return p; },
+    collide(p, r) { w.collide(p, r); if (!goal && p.z < GATE.z + 1.5 && p.z > GATE.z - 3) p.z = GATE.z + 1.5; const M = SECRET.MOUTH; if (!goal && abs(p.x - M.x) < 3 && p.z < M.z + 2.2 && p.z > M.z - 2) p.z = M.z + 2.2; return p; },
     // 0..1: how far the camera of the game should come down, so that she sees the lake and the mountain when she arrives on the shore; the same as in peaks.js
     vista: p => smooth(-3, 4, p.z) * smooth(19, 10, p.x), view: { pitch: 40, fov: 24, up: 6.4, back: -5, far: 330 }, far: 330, warm() { warm = true; },
     lair(on, instant) { ctx.lair.set(!!on, instant); }, get lairOn() { return ctx.lair.on; }, // Skaldra on her crag, as in peaks.js

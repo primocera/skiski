@@ -115,7 +115,7 @@ export function createShop(G) {
     spots(sp, add) { rope.spots(add); if (sp.trader && !G.fight) add(sp.trader, 2.6, 'Trade', api.open, .6); for (const id in FOUND) if (sp[id] && !S.found[id]) add(sp[id], 2, FOUND[id].ask, () => api.take(id), .4); },
     weapons: () => ['sword', S.spear && 'spear', S.bow && 'bow', S.dagger && 'dagger', ...['scythe', 'maul', 'harpoon'].filter(k => S.own[k] && S[k])].filter(Boolean),
     hud: () => ({ weapons: api.weapons(), spells: spells.hud(), pocket: api.pocket, rides: G.ride.list().length > 1 ? api.rides : null, press: spells.press, lift: spells.release, gear: (S.own.harpoon || ALL.some(g => (g.spell || g.ench || g.arm || g.ride || CAPES[g.id] || MAGIC.some(p => p.list.includes(g))) && !g.bow && has(g))) && api.gear, dagger: !!S.dagger, violet: [S.own.swordV && 'sword', S.own.bowV && 'bow'].filter(Boolean), arrow: S.weapon === 'bow' && G.arrows?.any ? S.arrow || 'plain' : '', arrowN: S.arrow ? G.arrows?.left(S.arrow) : '' }),
-    chests: (all, opened) => S.own.map ? all.filter((c, i) => !opened.includes(i)) : [],
+    chests: (all, opened) => S.own.map ? all.filter((c, i) => !c.secret && !opened.includes(i)) : [],
     // a blow of hers has landed (melee or arrow): the violet echo and the dagger's gift
     onHit(f, dmg, dx, dz) { ench.onHit(f, dx, dz); const violet = S.weapon === 'sword' ? S.own.swordV : S.weapon === 'bow' && S.own.bowV;
       if (violet && ++count >= 3) { count = 0; echo.push({ t: .13, f, dmg, dx, dz }); }

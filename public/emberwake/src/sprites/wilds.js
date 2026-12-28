@@ -145,3 +145,6 @@ export { frog, frogB } from './frog.js';
 export { pale, debt, rime } from './sellers.js';
 export { robe, gate, gargoyle } from './sky.js';
 export { thorn } from './thorn.js';
+export { basilisk } from './basilisk.js';
+export { rabbit, perkin } from './warren.js';
+export { wayfolk, impG } from './wayfolk.js';

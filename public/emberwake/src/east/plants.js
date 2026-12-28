@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { X0, Z0, W, H, trees, bushes, LZ, DECKS, RAISED, WL, mulberry, noise, fbm, smooth, clamp, lerp, edgeD } from './map.js';
 import { lit } from './light.js';
-import { leafTexture, grassTexture } from './tex.js';
+import { leafTexture, grassTexture } from './tex.js'; import { bareAt } from '../game/riddle-places.js';
 import { shade, meadow, REEDS, FRAMED } from './lakemap.js';
 
 const WIND = `float gust = sin(dot(P.xz, vec2(.23, .15)) - uTime * 1.3 + sin(P.z * .13 + uTime * .3) * 1.8);`;
@@ -71,6 +71,7 @@ export function createGrass(scene, map, mobile) {
   for (const [x, z] of [[1.05, 11.85], [-12.8, -0.9], [-11.9, -1.3], [-13.6, 0.4], [-12.4, 0.7], [-9.2, -7.2], [-8.6, -6.8], [18.4, -10], [17.6, -10.6], [11.3, 11.4], [12.6, 11.2], [22.6, 1.2], [19.4, 5.2]]) for (let i = 0; i < 2; i++) grass.push({ x: x + i * 0.12, y: map.ground(x, z) - 0.02, z: z + i * 0.1, w: 4, a: i ? -0.8 : 0.85, h: 0.78, c: [180, 180, 180, 255] });
   const okF = (x, z) => !DECKS.some(b => x > b.x0 - 0.4 && x < b.x1 + 0.4 && z > b.z0 - 0.4 && z < b.z1 + 0.4) && S(map.water, x, z) > 0.3 && S(map.path, x, z) < 0.3 && S(map.pave, x, z) < 0.55 && S(map.solidD, x, z) > 0.15 && edgeD(x, z) > -1.2 && z > -155 && !RAISED.some(b => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
   for (let i = 0; i < 188; i++) { const cx = X0 + 6 + r() * (W - 12), cz = 24 - r() * 176, k = i % 3 === 2 && cz > -44 ? 1 + (i / 3 | 0) % 2 : 0; for (let q = 0; q < (cz < -44 ? 11 : 34); q++) { const a = r() * 6.283, d = 2.6 * Math.sqrt(r()), x = cx + Math.cos(a) * d * 1.4, z = cz + Math.sin(a) * d; if (okF(x, z)) fl[k].push({ x, y: map.ground(x, z) - 0.02, z, w: r(), a: r() * 6.283, h: 0.9 + r() * 0.5, c: [255, 255, 255, 255] }); } }
+  { const bare = bareAt('east'); for (const l of [grass, ...fl]) for (let i = l.length; i--;) if (bare(l[i].x, l[i].z)) l.splice(i, 1); } // the small fire on the right side
   field(scene, card(0.375), cardMat(0.375), grass, mobile ? 16 : 12); field(scene, card(1), cardMat(1), reeds, mobile ? 40 : 24);
   const fm = bladeMat(1); field(scene, flower('#f0ead2', '#e8b23a', 2), fm, fl[0], mobile ? 30 : 24); field(scene, flower('#e08a3c', '#7a3a1c', 4), fm, fl[1], mobile ? 30 : 24); field(scene, flower('#8f86d8', '#f0e6b0', 6), fm, fl[2], mobile ? 30 : 24);
   return { grass: grass.length, reeds: reeds.length };

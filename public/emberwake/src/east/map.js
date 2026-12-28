@@ -5,7 +5,9 @@ import { LZ, lakeD, campDirt, cliffY, stoneD, FRAMED, P as LP, PATHS as LPATHS, 
 export { STONES, LZ };
 import { NRIVERS, NPATHS, NDECKS, NRAISED, NWALLS, NCOLUMNS, NFIRES, NSPOTS, NCAMPS, NTREES, FALLS, YARD, TOWER } from './night.js';
 import { RIGHT, RIGHT_LAKE, EPATHS, POND, ECAMPS, ECHEST_AT, EWALLS, ECOLUMNS, EFIRES } from './right.js';
+import { PLACES, solidsOf, isNear } from '../game/riddle-places.js';
 export { YARD, TOWER, FALLS };
+import { CAVE_CHEST, CAVE_FIRES, ledge, ledgeY } from './cave-at.js';
 export const WL = -0.55; // water level
 export const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -57,7 +59,7 @@ export function groundY(x, z, pd = pathD(x, z), e = edgeD(x, z), wd = waterD(x, 
 export const GLADE = { x: -16, z: -60 }; // Rootback sleeps on the forest path, between the lake and the ruins
 export const spots = {
   spawn: { x: -29.5, z: 12.4 }, dock: { x: 16.1, z: 1.75, dx: 0, dz: -1 }, fish: [{ x: -12.4, z: -83, dx: 0, dz: -1 }], campfire: { ...LP.fire },
-  chests: [{ x: -7.4, z: 3.3 }, { x: 15.1, z: -7.95 }, ...NSPOTS.chests, ...ECHEST_AT],
+  chests: [{ x: -7.4, z: 3.3 }, { x: 15.1, z: -7.95 }, ...NSPOTS.chests, ...ECHEST_AT, CAVE_CHEST],
   beacons: [{ x: -14, z: 8.6 }, { x: -20.2, z: -71 }, { x: 12.4, z: -69.6 }, { x: -2.6, z: -127.6 }], // the four flames: by the water, behind Rootback, in the yard, at the foot of the tower
   climbs: NSPOTS.climbs,
   well: NSPOTS.well, exit: { x: -32.6, z: 13.4 }, bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 },
@@ -73,7 +75,7 @@ export const columns = [...NCOLUMNS, ...ECOLUMNS].map(([x, z, h, r]) => ({ x, z,
 export const fires = [
   { ...LP.fire, y: 0.25, size: 1.5, r: 10, k: 1.5, kind: 'camp' },
   ...[[-10.4, 17.7], [-4, 17.7], [-19.6, 4], [-25, 14.8], [18.7, 10.8], [-9.6, -12.9], [3.4, -13.4], [-7.4, -22.6]].map(([x, z]) => ({ x, z, y: 1.75, size: 0.55, r: 7.5, k: 1.05, kind: 'post' })),
-  ...NFIRES, ...EFIRES,
+  ...NFIRES, ...EFIRES, ...CAVE_FIRES,
 ];
 export const props = { cart: { x: -20.5, z: 16.6 }, falls: FALLS };
 export const trees = [], bushes = [], rocks = [], solids = [];
@@ -122,6 +124,7 @@ export const trees = [], bushes = [], rocks = [], solids = [];
   for (const l of [trees, bushes, rocks]) for (let i = l.length; i--;) if (glade(l[i], l === trees ? 1.6 : -1)) l.splice(i, 1);
   for (const l of [trees, bushes, rocks]) for (let i = l.length; i--;) if (l[i].x < -33 && gorge(l[i].x, l[i].z) > (l === trees ? -1.4 : -0.8)) l.splice(i, 1);
   for (const l of [trees, bushes, rocks]) for (let i = l.length; i--;) if (spots.beacons.some(b => Math.hypot(b.x - l[i].x, (b.z - l[i].z) * (l === trees && l[i].z > b.z ? 0.6 : 1)) < (l === trees ? 4.6 : 2))) l.splice(i, 1);
+  for (const l of [trees, bushes, rocks]) for (let i = l.length; i--;) if (isNear('east', l[i].x, l[i].z, l === trees ? 1.6 : .8)) l.splice(i, 1); fires.push({ x: PLACES.east.fire[0], z: PLACES.east.fire[1], y: .3, size: .95, r: 9, k: 1.4, kind: 'none' }); solids.push(...solidsOf('east')); // the door with the moon on it: game/riddles.js
   const C = (x, z, r) => solids.push({ x, z, r }), B = (x, z, hx, hz, ry = 0) => solids.push({ x, z, hx, hz, ry });
   for (const t of trees) C(t.x, t.z, t.dy ? 1.7 * t.s : 0.42 * t.s); for (const b of bushes) C(b.x, b.z, 0.55 * b.s); for (const b of rocks) C(b.x, b.z, 0.75 * b.s);
   for (const w of walls) B(w.x, w.z, w.l / 2, w.d / 2, w.ry); for (const c of columns) C(c.x, c.z, 0.5);
@@ -158,6 +161,7 @@ export function buildMap() {
   for (const L of LINKS) for (let a = 0; a < L.length; a++) { const p = L[a], q = L[a + 1] || p; put(Math.min(p.x, q.x) - 1, Math.max(p.x, q.x) + 1, Math.min(p.z, q.z) - 1, Math.max(p.z, q.z) + 1, (i, x, z) => { if (segD(x, z, [p.x, p.z], [q.x, q.z]) < 0.78) { Y[i] = Math.max(Y[i], -0.02); deck[i] = 1; } }); }
   for (const s of STONES) put(s.x - 1.3, s.x + 1.3, s.z - 1.3, s.z + 1.3, (i, x, z) => { const d = stoneD(s, x, z); if (d > 0) { deck[i] = 1; Y[i] = Math.max(Y[i], 0.46 * Math.sqrt(1 - (1 - Math.min(1, d / s.r)) ** 2)); } });
   for (const d of DECKS) put(d.x0, d.x1, d.z0, d.z1, i => { Y[i] = Math.max(Y[i], d.y); deck[i] = 1; });
+  put(13, 21, -136, -131, (i, x, z) => { if (ledge(x, z) < .8) { Y[i] = x > 19 ? Math.max(Y[i], ledgeY(x)) : ledgeY(x); deck[i] = 1; E[i] = Math.max(E[i], 1); solidD[i] = 9; } }); // wet stones under the second falls
   for (const b of RAISED) put(b.x0, b.x1, b.z0, b.z1, i => { Y[i] = b.y; });
   for (const s of solids) { const R = (s.r || Math.hypot(s.hx, s.hz)) + 1.6; put(s.x - R, s.x + R, s.z - R, s.z + R, (i, x, z) => { const d = boxD(s, x, z); if (d < solidD[i]) solidD[i] = d; }); }
   for (let j = 0, i = 0; j < GH; j++) for (let k = 0; k < GW; k++, i++) {

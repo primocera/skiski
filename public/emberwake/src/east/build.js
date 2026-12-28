@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { L } from './tex.js';
 import { lit } from './light.js';
 import { rodRest } from '../world/rod.js';
-import { dressRuins } from './ruins.js';
+import { dressRuins } from './ruins.js'; import { dressPlace, partsOf } from '../game/riddle-places.js';
 import { lakeProps, lakeFx } from './lake.js';
 import { NDECKS } from './night.js';
 import { walls, columns, fires, rocks, RAISED, spots, props, WL, mulberry, noise, groundY, trees, waterD, Z0 } from './map.js';
@@ -69,12 +69,12 @@ export function createBuildings(scene, map) {
   for (const b of spots.beacons) { const k = K(b.z), g = map.heightAt(b.x, b.z), c = b.z < -156 ? COURT : PALE; k.cyl(b.x, g - 0.2, b.z, 1.35, 1.25, 0.4, c, L.flag, 8).cyl(b.x, g + 0.2, b.z, 0.98, 0.9, 0.3, c, L.flag, 8).cyl(b.x, g + 0.5, b.z, 0.5, 0.38, 2, c, L.brick, 8).cyl(b.x, g + 2.5, b.z, 0.5, 0.62, 0.2, c, L.soft, 8).cyl(b.x, g + 2.7, b.z, 0.5, 0.98, 0.5, IRON, L.metal, 10).cyl(b.x, g + 3.12, b.z, 0.84, 0.84, 0.05, '#2c2430', L.dirt, 10); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + 0.3; k.rod([b.x + Math.cos(a) * 0.9, g + 3.1, b.z + Math.sin(a) * 0.9], [b.x + Math.cos(a) * 1.02, g + 3.65, b.z + Math.sin(a) * 1.02], 0.045, IRON, L.metal); } }
   { const w = spots.well, k = K(w.z), g = y(w.x, w.z); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; k.at(w.x + Math.cos(a) * 0.82, g - 0.2, w.z + Math.sin(a) * 0.82, -a).box(0, 0, 0, 0.34, 0.95 + (i % 3) * 0.05, 0.56, STONE, L.brick).end(); } k.cyl(w.x, g + 0.1, w.z, 0.7, 0.7, 0.05, '#0a1a20', L.soft, 10); for (const s of [-0.95, 0.95]) k.rod([w.x + s, g, w.z], [w.x + s, g + 2.1, w.z], 0.07, DARK, L.bark); k.rod([w.x - 0.95, g + 1.75, w.z], [w.x + 0.95, g + 1.75, w.z], 0.06, WOOD, L.bark); k.rod([w.x - 1.15, g + 2.12, w.z], [w.x + 1.15, g + 2.12, w.z], 0.1, DARK, L.bark); }
   { const c = props.cart, k = K(c.z), g = y(c.x, c.z); k.at(c.x, g, c.z, 0.25).box(0, 0.5, 0, 2, 0.1, 1.2, WOOD, L.plank).box(0, 0.6, 0.58, 2, 0.32, 0.07, WOOD, L.plank).box(0, 0.6, -0.58, 2, 0.32, 0.07, WOOD, L.plank).box(-0.97, 0.6, 0, 0.07, 0.32, 1.1, WOOD, L.plank); for (const s of [-0.72, 0.72]) for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283; k.rod([-0.3 + Math.cos(a) * 0.45, 0.46 + Math.sin(a) * 0.45, s], [-0.3 + Math.cos(b) * 0.45, 0.46 + Math.sin(b) * 0.45, s], 0.045, DARK, L.bark); if (i < 4) k.rod([-0.3 + Math.cos(a) * 0.42, 0.46 + Math.sin(a) * 0.42, s], [-0.3 - Math.cos(a) * 0.42, 0.46 - Math.sin(a) * 0.42, s], 0.03, DARK, L.bark); } for (let i = 0; i < 7; i++) k.rock(-0.6 + (i % 4) * 0.36, 0.8, i > 3 ? 0.2 : -0.2, 0.2, 0.9, i + 60, '#c98a3a'); k.rod([1, 0.55, 0.35], [2.1, 0.1, 0.35], 0.045, DARK, L.bark).rod([1, 0.55, -0.35], [2.1, 0.1, -0.35], 0.045, DARK, L.bark).end(); }
-  dressRuins(K, map);
+  dressRuins(K, map); dressPlace('east', (x, z) => K(z), L, y);
   const mat = stuff(); let tris = 0; for (const k of zones.values()) { const m = new THREE.Mesh(k.geo(), mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m); tris += k.p.length / 9; }
 
   // chests
   const base = new Kit(), lid = new Kit(), RED = '#a8552e', GOLD = '#d9a544'; base.box(0, 0, 0, 0.92, 0.42, 0.6, RED, L.plank, { turn: 1 }).box(0, 0, 0, 0.98, 0.09, 0.66, DARK, L.plank); for (const s of [-0.38, 0.38]) base.box(s, 0, 0, 0.1, 0.44, 0.64, GOLD, L.metal); base.box(0, 0.36, 0, 0.8, 0.07, 0.48, '#ffc45a', L.soft, { e: 0.8 });
   lid.box(0, 0, 0.3, 0.94, 0.16, 0.62, RED, L.plank, { turn: 1 }).box(0, 0.16, 0.3, 0.94, 0.1, 0.44, RED, L.plank, { turn: 1 }); for (const s of [-0.38, 0.38]) lid.box(s, 0, 0.3, 0.1, 0.18, 0.66, GOLD, L.metal).box(s, 0.16, 0.3, 0.1, 0.12, 0.47, GOLD, L.metal); lid.box(0, -0.1, 0.62, 0.16, 0.2, 0.06, GOLD, L.metal, { e: 0.25 });
   const mat2 = stuff('chest', 0), bg = base.geo(), lg = lid.geo(), chests = spots.chests.map((c, i) => { const g = new THREE.Group(), a = new THREE.Mesh(bg, mat2), b = new THREE.Mesh(lg, mat2); b.position.set(0, 0.44, -0.3); for (const m of [a, b]) { m.castShadow = m.receiveShadow = true; } g.add(a, b); g.position.set(c.x, map.heightAt(c.x, c.z), c.z); scene.add(g); return { b, t: 0, open: false }; });
-  return { chests, tris };
+  return { chests, tris, riddle: partsOf('east', { THREE, scene, Kit, L, mat: mat2, y }) };
 }

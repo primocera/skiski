@@ -1,7 +1,7 @@
 // The night half of the eastern world. Every number comes from test/proj.mjs: picture pixels turned into metres.
 // S7/S8 the yard behind the tall wall, S5 the falls and the truss bridge, S6 the open tower over the ravine.
 export const C7 = [0, -66], C8 = [6.6, -62.9], C5 = [0, -98], C6 = [6, -128];
-export const FALLS = [{ x: -8.35, z: -105.3, w: 4.9 }, { x: 15, z: -133.5, w: 3.6 }];
+export const FALLS = [{ x: -8.35, z: -105.3, w: 4.9 }, { x: 15, z: -133.5, w: 3.6, thin: 1, at: 15.05 }];
 export const NRIVERS = [ // points, half width, ragged
   { p: [[-8.35, -104.2], [-8, -98], [-9.4, -91], [-16, -86.5], [-40, -84]], r: 3.7, k: 1 },
   { p: [[15, -132.4], [16.4, -127], [16.2, -122.6], [9, -118.9], [-4, -118.6], [-16, -118.4], [-40, -119]], r: 3.1, k: 0.8 },

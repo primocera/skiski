@@ -4,7 +4,7 @@ import * as valley from './world.js';
 import * as east from './east.js';
 import { dressDoors } from './doors.js';
 export const PASS = { // the gorge between them: walking past x leads to the spot `to` in the other land
-  '': { over: p => p.x > 28.2 && Math.abs(p.z - 4.6) < 4, dark: p => (p.x - 25.6) / 2.4, to: [-40.4, 11.6], id: 'east' },
+  '': { over: p => p.x > 28.2 && Math.abs(p.z - 4.6) < 4, dark: p => Math.abs(p.z - 4.6) < 12 ? (p.x - 25.6) / 2.4 : 0, to: [-40.4, 11.6], id: 'east' },
   east: { over: p => p.x < -42.6, dark: p => (-40.2 - p.x) / 2.2, to: [26, 4.6], id: '' },
   // the bank of fog behind the high beacon: white closes in while she walks, and opens again on the other side. veil: fog instead of darkness
   hills: { over: p => p.z < -67.6, dark: p => (-62.2 - p.z) / 5, to: [-8.7, 20.4], id: 'fog', veil: 1 },

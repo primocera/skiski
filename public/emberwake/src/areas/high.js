@@ -4,7 +4,7 @@ import { THREE, Kit, noise, fbm, lerp, clamp, smooth, mulberry, L, AIR, sky, clo
 import { road, roadAt } from './engine.js';
 import { landSteps } from './land.js';
 import { finish } from './engine.js';
-import { north } from './cliff.js';
+import { north } from './cliff.js'; import { clearPlace, dressPlace, partsOf } from '../game/riddle-places.js';
 import { makePond, pondWater, pondBank, fishingPlace } from './pond.js';
 const { sin, cos, abs, hypot, max, min, exp } = Math;
 const CLOUD = -6.2, BOX = [-48, -224, 96, 256];
@@ -91,9 +91,10 @@ function* build(ctx) {
   yield;
   const st = mobile ? .35 : .25; for (let z = -89; z < 17; z += st) for (let x = -36; x < 36; x += st) { const X = x + (r() - .5) * st * 1.7, Z = z + (r() - .5) * st * 1.7, k = r(), e = rim(X, Z); if (e < .3 + k * .5 || Z > edgeOfWood(X) + 4) continue; const cl = noise(X * .32, Z * .32) * .65 + noise(X * .09 + 5, Z * .09) * .45, sn = snowAt(X, Z); if (k > (.10 + cl * .92) * (1 - .86 * sn) || map.sample(map.path, X, Z) > .3 || map.sample(map.solidD, X, Z) < .05 || stepD(X, Z) > .1 || TARN.d(X, Z) < .25) continue;
     const v = .74 + fbm(X * .1, Z * .1) * .55, dry = smooth(.5, .72, noise(X * .13 + 30, Z * .13)); grass.push({ x: X, y: y(X, Z) - .03, z: Z, w: r(), a: r() * 6.28, h: (.34 + cl * .98) * (1 - .35 * sn), c: [[104, 150, 196], [146, 152, 212], [116, 104, 226]].map(([a, b, c]) => min(255, lerp(lerp(a, b, dry), c, sn) * v)).concat(255) }); }
+  clearPlace('high', ctx); dressPlace('high', kit, L, y); // the two stone figures: game/riddles.js
 }
 export const spots = { arrive: { x: .2, z: 8.6 }, spawn: { x: .2, z: 8.6 }, next: north.next, chests: [], beacons: [], fish: [FISH], climbs: [], bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
-const high = { id: 'high', name: 'The Highlands', areaAt: (x, z) => z < -88 ? north.NAME : { id: 'high', name: 'The Highlands' }, box: BOX, spots, camps: [...camps, ...RAMS], roomD, dry: 1, tall: 1, void: 999, seed: 8, night: 1, fire: 1.6, shadow: 23, east: 1, pitch: 46, grain: .85, lean: 1, dim: z => lerp(1, .62, smooth(-76, -96, z)), at, build, mist: MIST, lantern: [6, '#ffa050', .42],
+const high = { id: 'high', name: 'The Highlands', areaAt: (x, z) => z < -88 ? north.NAME : { id: 'high', name: 'The Highlands' }, box: BOX, spots, camps: [...camps, ...RAMS], roomD, dry: 1, tall: 1, void: 999, seed: 8, night: 1, fire: 1.6, shadow: 23, east: 1, pitch: 46, grain: .85, lean: 1, dim: z => lerp(1, .62, smooth(-76, -96, z)), at, build, parts: (scene, o) => ({ riddle: partsOf('high', { ...o, THREE, scene, L, mat: o.stuff('chest', 0), y: o.map.ground }), update() {} }), mist: MIST, lantern: [6, '#ffa050', .42],
   sun: ['#b4cdf6', 3.9, [-8, 10, -6]], sky: ['#5a80ab', '#3a4a50', 1.95], fog: ['#0f1e30', 900, 1200, '#16222f'], cover: ['#48624a', .5, 0], wind: [.16, .20, .55, 0], leaves: ['#3c705c', '#457c5e', '#34655d'], flowers: [], uniforms: { uAir: { value: 60 }, uFlash: { value: 0 }, uDeck: { value: -9 } },
   treeTop: `if (vK > .5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.50, .60, .74), smoothstep(.42, .85, vS) * .7 * ${SNOW});`,
   // the wind is seen on the ground as well: the same waves that bend the blades run over it as a paler sheen

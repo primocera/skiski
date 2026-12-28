@@ -6,7 +6,7 @@ export const U = {
   uTime: { value: 0 }, uNight: { value: 0 }, uFire: { value: 0.4 }, uHero: { value: new THREE.Vector3() }, uMask: { value: null }, uGlow: { value: null }, uNoise: { value: null }, uLay: { value: null },
   uDyn: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, -99, 0, 1)) }, uDynC: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Color(0, 0, 0)) }, uFade: { value: 1 }, uWet: { value: 0 },
 };
-const LW = 144, LH = 472; // baked at 2 samples a metre
+const LW = W * 2, LH = 472; // baked at 2 samples a metre
 export function bakeLight(map) {
   U.uNoise.value = noiseTexture(); U.uLay.value = layers();
   const n = GW * GH, M = new Uint8Array(n * 4);
