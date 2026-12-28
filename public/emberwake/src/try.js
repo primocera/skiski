@@ -4,6 +4,7 @@ const TRY = {
   rootback: { ...DAWN, region: 'east', f: { ...F, ...SK, ended: 1, east: 1 }, pos: [-16, -46] },
   beacon: { ...base, won: true, beacons: [true, true, false], f: F, pos: [0, -165] }, // the bow of the Warden, the last beacon and the two spells
   flames: { ...DAWN, region: 'east', f: { ...F, ...SK, ended: 1, east: 1 }, flames: [1, 2, 3], guards: { rootback: 1, gravewarden: 1 }, pos: [-12, 11] },
+  bonewood: { ...DAWN, region: 'wood', f: { ...F, ...SK, ended: 1, east: 1, landed: 1, been_east: 1 }, flames: [0, 1, 2, 3], guards: { rootback: 1, gravewarden: 1 }, c2: { wood: { chests: [], fires: [0, 1] } }, pos: [17.1, -43.5] }, // two fires still dark
 };
 const id = new URLSearchParams(location.search).get('try');
 export const TRIAL = TRY[id] ? JSON.parse(JSON.stringify(TRY[id])) : null;

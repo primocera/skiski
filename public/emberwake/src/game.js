@@ -325,8 +325,9 @@ export function createGame(X) {
   }
   function fire2(i) {
     if (close()) { ui.toast('Not while they are near'); audio.sfx('deny'); return; } const l = c2().fires, b = spots.beacons[i]; if (l.includes(i)) return; l.push(i); mount(false); { const x = b.x - H.p.x, z = b.z - H.p.z, d = Math.hypot(x, z) || 1; H.dx = x / d; H.dz = z / d; } go('cast'); H.sk = null; H.stage = 1; setAnim('cast'); world.lightBeacon(i, true); audio.sfx('beacon'); G.shake(.3); fx.ember(at(b, 2)); for (let k = 0; k < 6; k++) addPick('ember', b.x, b.z, { pop: 1, n: 10 }); rest({ x: H.p.x, z: H.p.z });
-    if (finale.due()) { save(); return; } if (land === 'peaks') { ui.banner('The frozen beacon burns', ''); save(); return; }
-    if (l.length < 4) { ui.banner(['The first fire', 'The second fire', 'The third fire'][l.length - 1], `${4 - l.length} still dark`); return; } tour(i, 'Four fires burn', land === 'grove' ? '' : 'The way on is open', { gate: land !== 'grove' }); }
+    if (finale.due()) { save(); return; } post.flash('#ffc060', .6); const look = (t, sub) => { G.calm = true; scenePan = { s: b, t: 0, d: 3 }; setTimeoutG(() => ui.banner(t, sub), 1.2); setTimeoutG(() => { G.calm = false; }, 3.4); save(); }; // the camera goes to every fire, as in the first two lands
+    if (land === 'peaks') { look('The frozen beacon burns', ''); return; }
+    if (l.length < 4) { look(['The first fire', 'The second fire', 'The third fire'][l.length - 1], `${4 - l.length} still dark`); return; } tour(i, 'Four fires burn', land === 'grove' ? '' : 'The way on is open', { gate: land !== 'grove' }); }
   // the giant: he wakes when she steps onto his face, and lifts her over the clouds; from there his finger is the way down. What comes after the ride can start in `above`
   const above = () => { S.f.rode = 1; world.moor(true, !!S.f.boat, true); areaId = G.area = 'aloft'; save(); ui.banner('Above the Clouds', 'He holds you up to the moon'); };
   // his palm comes down beside her: she is thrown up a little, dust stands all round the hand, everything hops
