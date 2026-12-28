@@ -7,6 +7,7 @@ export const HERO = {
   after: .22, flinch: .24, tough: 1.1, // no second blow for `after`, thrown out of the own move for `flinch`, and then not again for `tough`
   stagger: .85, riposte: 1.35, recall: 5, spawnShield: 2 };
 export const LEVELS = [0, 90, 220, 390, 600, 850, 1140, 1470, 1840, 2250]; // experience needed for level 1, 2, 3 ...
+export const RANK = { max: 3, great: [6, 8, 10], harm: [.85, 1.1, 1.35], greatHarm: [1, 1.25, 1.5], cool: .1 }; // each level gives a point for a spell. The great one can be learnt at these levels; the others not above half the own level. harm: how hard it is at rank 1, 2, 3; cool: so much shorter to wait with each rank
 export const RESIST = { arm: 2.4, mr: 1.6, hard: 45 }; // armour and magic resist each level adds; hard: while the War Cry lasts
 export const HARM = { hero: .8, minion: 1.5, spellMinion: 1.25, beast: 1.15, tower: 1, hearth: 1, bowTower: .55 }; // what a blow of a hero counts against each of them; bowTower: a further cut for arrows against stone
 export const PAY = { every: 1.2, // embers a second for everybody

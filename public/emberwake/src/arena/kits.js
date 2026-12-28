@@ -1,15 +1,15 @@
 // The fourteen one can play in the arena, as plain data and small functions: what each looks like, its numbers, its plain attack and its four spells. No three.js here: the rules, the computer players and the HUD all read this.
 // arm / mr: armour and magic resist (100 of it halves harm). ad / ap: how hard blows and spells are at the start. main: what the plain attack grows with.
-// A spell: cd seconds, wind until it happens, rec after it, ai: when a computer player uses it { k, r }. go(T, h, s) runs on the match; T are the tools of spells.js. The fourth, the great one, is open from level GREAT on.
+// A spell: cd seconds, wind until it happens, rec after it, ai: when a computer player uses it { k, r }. go(T, h, s) runs on the match; T are the tools of spells.js. The fourth, the great one, can be learnt from level 6 on (RANK in rules.js). max: how often it can be learnt. tumble: rolls away with Space.
 import { WEAPONS } from '../data.js';
-export const GREAT = 4;
+
 const hit = (dmg, reach, arc, o = {}) => ({ anim: 'atk', fx: 'claw', wind: .16, act: .1, rec: .3, dmg, reach, arc, push: .7, knock: 1.6, ...o }), far = (dmg, range, look, o = {}) => ({ anim: 'atk', shot: true, wind: .2, act: .05, rec: .42, dmg, reach: range, arc: 0, push: 0, knock: 1, look, ...o });
 const S = Math.sin, C = Math.cos;
 export const KITS = [
-  { id: 'wren', look: 'hero', name: 'Wren', role: 'Fighter', how: 'Sword, spear, bow and dagger, changed in the fight', tint: '#ffb347', life: 250, up: 24, arm: 16, mr: 14, run: 5.1, tall: 2.35, basic: WEAPONS.sword.steps, arms: ['sword', 'spear', 'bow', 'dagger'], spells: [
+  { id: 'wren', look: 'hero', name: 'Wren', role: 'Fighter', how: 'Sword, spear, bow and dagger, changed in the fight', tint: '#ffb347', life: 250, up: 24, arm: 16, mr: 14, run: 5.1, tall: 2.35, basic: WEAPONS.sword.steps, arms: ['sword', 'spear', 'bow', 'dagger'], tumble: 1, spells: [
     { name: 'Ember Wave', text: 'throws a wave of fire', icon: 'wave', cd: 6, wind: .16, rec: .2, anim: 'cast', ai: { k: 'poke', r: 8 }, go: (T, h) => T.shot(h, { dmg: 44, type: 'ad', sp: 15, life: .7, r: 1.1, pierce: 1, look: 'cinder' }) },
     { name: 'Parry', text: 'a blocked blow stuns the attacker', icon: 'shield', cd: 4, parry: 1, ai: { k: 'parry', r: 3 } },
-    { name: 'Change weapon', text: 'sword, spear, bow, dagger', icon: 'spear', cd: .4, swap: 1, ai: { k: 'arms', r: 12 } },
+    { name: 'Change weapon', text: 'sword, spear, bow, dagger', icon: 'spear', cd: .4, swap: 1, max: 1, ai: { k: 'arms', r: 12 } },
     { name: 'Lantern Burst', text: 'a great explosion all round her', icon: 'burst', cd: 55, wind: .3, rec: .3, anim: 'atk3', ai: { k: 'great', r: 4 }, go: (T, h) => T.area(h, h.x, h.z, 5, 120, 'ad', { knock: 5, boom: 1 }) }] },
   { id: 'dancer', look: 'dancer', name: 'Ember Dancer', role: 'Fighter', how: 'Never stands still, each hit makes her faster', tint: '#ff7a30', life: 245, up: 23, arm: 15, mr: 14, run: 5.2, size: .72, tall: 2.6, flow: 1, basic: [hit(12, 2.5, 130, { fx: 'sword1', wind: .12, rec: .22 }), hit(13, 2.5, 130, { fx: 'sword2', anim: 'atk2', wind: .12, rec: .24 })], spells: [
     { name: 'Fire Ribbon', text: 'a long burning lash', icon: 'w:witch', cd: 6, wind: .22, rec: .2, anim: 'atk', ai: { k: 'poke', r: 5.5 }, go: (T, h) => { T.line(h, 6.4, .9, 40, 'ad', { burn: 2 }); } },
