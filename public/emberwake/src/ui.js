@@ -24,7 +24,7 @@ export function createUI(root, on, { mobile, sprites }) {
     <div class="goal"><span></span><b></b></div><div class="top"><button class="bt" data-k="map" aria-label="Map"></button><button class="bt" data-k="menu" aria-label="Menu"></button></div>
     <div class="belt"></div><div class="boss" hidden><b></b><div><u></u><i></i></div><s><i></i></s></div><button class="use" hidden><kbd>E</kbd><span></span></button><div class="hint"></div><div class="gains"></div><div class="toast"></div><div class="fish" hidden></div>
     <div class="stick"><i></i></div><div class="pad"></div></div>
-    <div class="logo" hidden><h1>EMBERWAKE</h1><p></p></div><div class="area"></div><div class="ban"><h2></h2><p></p></div><div class="cine"></div><div class="end" hidden><h1>EMBERWAKE</h1><p>The valley is yours to wander.</p><p>In the Kiln Court, white heat waits for the brave.</p></div><div class="black"></div><div class="layer"></div>`;
+    <div class="logo" hidden><h1>EMBERWREN</h1><p></p></div><div class="area"></div><div class="ban"><h2></h2><p></p></div><div class="cine"></div><div class="end" hidden><h1>EMBERWREN</h1><p>The valley is yours to wander.</p><p>In the Kiln Court, white heat waits for the brave.</p></div><div class="black"></div><div class="layer"></div>`;
   const $ = s => root.querySelector(s), hud = $('.hud');
   document.addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
   document.addEventListener('touchmove', e => { if (!e.target.closest?.('.scroll, .world')) e.preventDefault(); }, { passive: false });
