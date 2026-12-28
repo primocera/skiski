@@ -6,5 +6,6 @@ const TRY = {
   flames: { ...DAWN, region: 'east', f: { ...F, ...SK, ended: 1, east: 1 }, flames: [1, 2, 3], guards: { rootback: 1, gravewarden: 1 }, pos: [-12, 11] },
   bonewood: { ...DAWN, region: 'wood', f: { ...F, ...SK, ended: 1, east: 1, landed: 1, been_east: 1 }, flames: [0, 1, 2, 3], guards: { rootback: 1, gravewarden: 1 }, c2: { wood: { chests: [], fires: [0, 1] } }, pos: [17.1, -43.5] }, // two fires still dark
 };
+const LANDS = ['east', 'landed', 'been_east', 'at_grove', 'at_high', 'at_waste'].reduce((o, k) => ({ ...o, [k]: 1 }), {}); TRY.storm = { ...DAWN, region: 'waste', f: { ...F, ...SK, ended: 1, ...LANDS }, flames: [0, 1, 2, 3], guards: { rootback: 1, gravewarden: 1 }, pos: [4, -14] }; // the lower camera of the Storm Plain
 const id = new URLSearchParams(location.search).get('try');
 export const TRIAL = TRY[id] ? JSON.parse(JSON.stringify(TRY[id])) : null;

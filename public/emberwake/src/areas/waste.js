@@ -57,7 +57,7 @@ function* build(ctx) {
   ctx.geos = []; for (const k of kits.values()) { yield; ctx.geos.push(k.geo()); }
   for (let i = 0; i < 122000; i++) { if (i % 1500 === 0) yield; const x = -66 + r() * 132, z = 15 - r() * 177, n = noise(x * .10 + 5, z * .10), c = noise(x * .45, z * .45); if (n * .6 + c * .5 < .56 + r() * .12 || map.sample(map.path, x, z) > .25 || crag(x, z)[1] < .2 || rim(x, z) > .3) continue; const v = .8 + r() * .4; grass.push({ x, y: now(x, z) - .03, z, w: r(), a: r() * 6.28, h: .22 + c * .5, c: GRASS[i % 3].map(a => a * v).concat(255) }); }
 }
-const FAR = { x: 0, z: 9999 };
+const FAR = { x: 0, z: 9999 }, DOWN = .5; // the whole plain is played with the camera a little lower: 'malo 3D', the user's pick
 export const spots = { arrive: ARRIVE, spawn: ARRIVE, next: NEXT, chests: SECRET.chests, beacons: [], climbs: [], bossGate: FAR, bossCentre: FAR };
 const def = { ...NAME, areaAt: () => NAME, box: BOX, spots, camps, roomD, mapD: roomD0, dry: 1, tall: 1, void: 999, seed: 12, night: .9, fire: 1, shadow: 25, east: 1, pitch: 46, grain: .85, lean: 1, at, build, mist: MIST, sun: ['#cfeedd', 4.4, [-4, 8, -6]], sky: ['#4c6a70', '#2c3630', 1.35], fog: ['#2a2c18', 900, 1200, '#2a2c18'], cover: ['#3f4f45', .34, 0], wind: [.12, .2, .5, 0], leaves: ['#6c7048', '#747850', '#646840'], flowers: [], uniforms: { uAir: { value: 60 } },
   ground: /* glsl */`c = mix(vec3(.175, .162, .108), vec3(.285, .262, .180), smoothstep(.28, .72, big + rnd * .1)); c = mix(c, vec3(.150, .160, .085), smoothstep(.50, .70, nA.b) * .6) * mix(vec3(1.), lay(px, 10.), .6);
@@ -70,12 +70,14 @@ const def = { ...NAME, areaAt: () => NAME, box: BOX, spots, camps, roomD, mapD: 
   air: [{ n: 260, size: .045, solid: 1, vert: 'p += vec3(t * (1.6 + s), sin(t * .8 + s * 30.) * .4, t * .3); k = .7 + s * .8; c = vec4(vec3(.62, .58, .38), .35);' }] };
 export const createWaste = (...a) => finish(steps(...a));
 export function* steps(scene, opts) {
-  G0 = new Float32Array((BOX[2] * 4 + 1) * (BOX[3] * 4 + 1)); const w = yield* landSteps(scene, def, opts), { ctx } = def, D = new THREE.Vector3(); def.ctx = null; let warm = false;
-  const api = { far: 420, safe: () => null, look: null, peril: (p, dt) => ctx.secret.storm.step(dt, p), secret: ctx.secret, warm() { warm = true; },
+  G0 = new Float32Array((BOX[2] * 4 + 1) * (BOX[3] * 4 + 1)); const w = yield* landSteps(scene, def, opts), { ctx } = def, D = new THREE.Vector3(); def.ctx = null; let warm = false, down = DOWN, wide = 1;
+  // how far the camera may come down here: a crag or a tower between it and her lifts it again, so that she is always seen
+  const open = p => { if (SECRET.inside(p)) return 0; let s = 0; const y = w.heightAt(p.x, p.z) + .6; for (let k = 1; k < 24; k += 1) for (const a of [-1.2, 0, 1.2]) s = max(s, (w.heightAt(p.x + a, p.z + k) + (k > 2 ? .5 : 0) - y) / k); for (const [x, z, , t] of TOWERS) { const k = z - p.z; if (k > 0 && k < 24 && abs(x - p.x) < 1.9 * t + 1) s = max(s, (9 * t + w.heightAt(x, z) - y) / k); } return clamp((46 - Math.atan(s) * 57.3 - 2) / 39, 0, DOWN); };
+  const api = { get far() { return wide > .01 ? 420 : 130; }, safe: () => null, look: null, peril: (p, dt) => ctx.secret.storm.step(dt, p), secret: ctx.secret, warm() { warm = true; },
     // 0..1: how far the camera of the game comes down, so that she sees the whole plain and the sky when she arrives
-    vista: p => smooth(-7, 3, p.z) * smooth(20, 11, abs(p.x)), view: { pitch: 39, fov: 24, up: 5.6, back: -9, far: 420 },
-    update(dt, p, camera, h) { w.update(dt, p, camera, h); ctx.lid.visible = !SECRET.inside(p); const low = warm || !camera || (camera.getWorldDirection(D), Math.asin(clamp(D.y, -1, 1)) + (camera.fov * .5 + 1) * Math.PI / 180 > -.20); warm = false;
+    vista: p => max(down, wide = smooth(-7, 3, p.z) * smooth(20, 11, abs(p.x))), view: { pitch: 39, fov: 24, up: 5.6, back: -9, far: 420 },
+    update(dt, p, camera, h) { w.update(dt, p, camera, h); down += (open(p) - down) * (1 - Math.exp(-dt * 3)); ctx.lid.visible = !SECRET.inside(p); const low = warm || !camera || (camera.getWorldDirection(D), Math.asin(clamp(D.y, -1, 1)) + (camera.fov * .5 + 1) * Math.PI / 180 > -.20); warm = false;
       ctx.sky.visible = ctx.far.visible = low; // nothing of the sky can be seen from the play camera
-      if (camera) for (const m of ctx.blades) { const c = m.geometry.boundingSphere.center; m.visible = hypot(c.x - p.x, c.z - p.z) < (low ? 50 : 40); } } };
+      if (camera) for (const m of ctx.blades) { const c = m.geometry.boundingSphere.center; m.visible = hypot(c.x - p.x, c.z - p.z) < (wide > .01 ? 50 : 40); } } };
   const own = Object.getOwnPropertyDescriptors(api); return new Proxy(api, { get: (o, k) => k in own ? o[k] : w[k], has: (o, k) => k in own || k in w, set: (o, k, v) => { w[k] = v; return true; } });
 }
