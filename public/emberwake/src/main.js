@@ -1,4 +1,4 @@
-import { TRIAL } from './try.js'; import * as THREE from 'three';
+import { TRIAL } from './try.js'; import { act } from './keys.js'; import * as THREE from 'three';
 import { createUI } from './ui.js';
 import { createAudio } from './audio.js';
 import { createGame } from './game.js';
@@ -34,8 +34,8 @@ const wake = () => { if (!game.started) return; if (navigator.audioSession && na
 for (const t of ['touchend', 'pointerup', 'click']) window.addEventListener(t, wake, { capture: true, passive: true });
 
 const skip = e => e.ctrlKey || e.metaKey || e.altKey;
-addEventListener('keydown', e => { if (skip(e)) return; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.code === 'Enter' && e.target.closest?.('.layer')) return; game.key(e.code, true); });
-addEventListener('keyup', e => game.key(e.code, false));
+addEventListener('keydown', e => { if (skip(e)) return; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.code === 'Enter' && e.target.closest?.('.layer')) return; game.key(act(e.code), true); });
+addEventListener('keyup', e => game.key(act(e.code), false));
 addEventListener('blur', () => { game.inp.keys.clear(); game.inp.atk = false; });
 const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3();
 canvas.addEventListener('pointerdown', e => { game.on.start(); if (e.pointerType === 'touch') return; e.preventDefault(); if (e.button === 2) return game.on.parry(); if (e.button) return; ground.constant = -game.H.p.y - .8; ray.setFromCamera({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 }, camera); let a = null; if (ray.ray.intersectPlane(ground, hitP)) { const x = hitP.x - game.H.p.x, z = hitP.z - game.H.p.z, l = Math.hypot(x, z); if (l > .3) a = { x: x / l, z: z / l }; } game.on.attack(true, a); });

@@ -3,7 +3,7 @@ import { createTunnel } from './game/tunnel.js'; import { createTurnWood } from 
 import { createFogfish } from './game/fogfish.js';
 import { createBehind } from './areas/behind.js';
 import * as THREE from 'three';
-import { TRIAL } from './try.js'; import { WEAPONS, SKILLS, PARRY, DODGE, FOES, ITEMS, DISHES, MUSH, BUFFS, CHESTS, ECHESTS, DCHESTS, HCHESTS, CHESTS2, MATS, MAT, CH2, NAMES2, CHAPTER, LIVES, STORY, TALK, cook, DEG } from './data.js';
+import { TRIAL } from './try.js'; import { said } from './keys.js'; import { WEAPONS, SKILLS, PARRY, DODGE, FOES, ITEMS, DISHES, MUSH, BUFFS, CHESTS, ECHESTS, DCHESTS, HCHESTS, CHESTS2, MATS, MAT, CH2, NAMES2, CHAPTER, LIVES, STORY, TALK, cook, DEG } from './data.js';
 import { createTells } from './game/tells.js';
 import { createFoes } from './game/foes.js';
 import { FOES2 } from './game/foes2.js';
@@ -447,7 +447,7 @@ export function createGame(X) {
     ui.objective(q ? q.text : '', q && q.n ? `${Math.min(q.n, q.count(S))} / ${q.n}` : ''); ui.boss(boss.on && boss.st !== 'die' && !(boss.wild && boss.st === 'intro') ? { name: boss.title ? boss.title : boss.hard ? 'Cinder Warden, white heat' : 'The Cinder Warden', hp: boss.hp / boss.max, poise: boss.stun ? 1 : 1 - boss.poise / 100, stun: boss.stun } : null);
     if (t && !world.outside?.(H.p) && !world.awake && !world.wide && !G.fight && !boss.on && !G.calm && !F.on && G.started) { const p = project(V.set(t.x, world.heightAt(t.x, t.z) + (land === 'fog' && world.aloft ? 1 : 3.1), t.z)), d = dist(t), behind = t.z > H.p.z + 22; ui.marker({ x: behind ? G.size.w / 2 + (t.x - H.p.x) * 40 : p.x, y: behind ? G.size.h * 2 : p.y, d }); } else ui.marker(null);
     ui.bars(foes.list.filter(f => f.st !== 'die' && (f.show > 0 || f.st === 'stagger') && f.hp < f.max).map(f => ({ id: f, k: f.hp / f.max, stun: f.st === 'stagger', ...project(V.set(f.p.x, f.p.y + f.h + .45, f.p.z)) })));
-    spot = cine ? cine.spot?.() || null : spotNow(); if (useT > 0) { useT -= dt; if (spot) on.use(true); } ui.prompt(spot ? spot.text : F.on && ['ready', 'done'].includes(F.ph) ? 'Leave' : null); const h = hints(); if (h !== hint) { hint = h; ui.hint(h); }
+    spot = cine ? cine.spot?.() || null : spotNow(); if (useT > 0) { useT -= dt; if (spot) on.use(true); } ui.prompt(spot ? spot.text : F.on && ['ready', 'done'].includes(F.ph) ? 'Leave' : null); const h = hints(); if (h !== hint) { hint = h; ui.hint(mobile ? h : said(h || '')); }
     const a = world.areaAt(H.p.x, H.p.z); if (a && a.id !== areaId && !cine && !world.awake && !world.chase) { areaT += dt; if (areaT > .5 || !areaId) { const first = !areaId; areaId = G.area = a.id; areaT = 0; if ((!first || G.started) && world.stage !== 'standing') ui.area(a.name); } } else areaT = 0;
   }
 
