@@ -1,0 +1,47 @@
+// The computer players. Each looks at the match like a player would (nobody in the tall grass is seen), decides a few times a second where it wants to be, and presses the same buttons as a person.
+import { LANES, CAMPS, SPAWNS, START, atHome } from './layout.js';
+import { ITEMS, TOWER } from './rules.js';
+import { ARMS, BTN, lifeOf, stepOf } from './hero.js';
+import { WEAPONS } from '../data.js';
+import { mulberry } from '../world/map.js';
+const { hypot, min, max, atan2 } = Math, WANT = [['heart', 'blade', 'cloak', 'blood', 'witch', 'rime', 'crow'], ['blade', 'heart', 'blood', 'cloak', 'crow', 'witch', 'rime'], ['blade', 'witch', 'heart', 'rime', 'crow', 'cloak', 'blood']];
+// how far along its lane a place is, counted from the blue base
+const along = (lane, x, z) => { const P = LANES[lane]; let b = 1e9, at = 0, s = 0; for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], l = hypot(bx - ax, bz - az), t = max(0, min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (l * l))), d = hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t); if (d < b) { b = d; at = s + l * t; } s += l; } return at; };
+const LONG = LANES.map(P => P.reduce((s, p, i) => i ? s + hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0, 0)), onLane = (lane, s) => { const P = LANES[lane]; for (let i = 0; i < P.length - 1; i++) { const l = hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); if (s <= l || i === P.length - 2) { const t = max(0, min(1, s / l)); return [P[i][0] + (P[i + 1][0] - P[i][0]) * t, P[i][1] + (P[i + 1][1] - P[i][1]) * t]; } s -= l; } };
+export function createBots(sim, ids, seed = 3) {
+  const { S } = sim, G = sim.ground, rnd = mulberry(seed), JOB = { 0: 'wood', 1: 'wood', 2: 0, 3: 0, 4: 1, 5: 1 };
+  const B = ids.map(id => ({ id, h: S.heroes[id], job: JOB[id], weapon: [0, 0, 1, 1, 2, 2][id], think: rnd() * .3, goal: null, foe: null, flee: false, act: 0, seen: 0, side: rnd() < .5 ? 1 : -1, out: 0 }));
+  const inTower = (h, x, z, more = 0) => S.towers.find(t => t.team !== h.team && t.hp > 0 && hypot(t.x - x, t.z - z) < TOWER.reach[t.tier] + more);
+  const shield = (h, t) => S.minions.some(m => m.team === h.team && m.hp > 0 && hypot(m.x - t.x, m.z - t.z) < TOWER.reach[t.tier] - .3);
+  function think(b) {
+    const h = b.h, L = lifeOf(h), k = h.hp / L, home = atHome(h.team, h.x, h.z), s = h.team ? -1 : 1, near = (o, r) => hypot(o.x - h.x, o.z - h.z) < r; b.foe = null; b.recall = false;
+    if (home) { for (const id of WANT[(b.id >> 1) % 3]) { const i = ITEMS.findIndex(t => t.id === id); if (!(h.items >> i & 1)) { if (h.embers >= ITEMS[i].price) sim.buy(b.id, i); break; } } if (h.flasks < 2 && h.embers > 60) sim.buy(b.id, 0); }
+    if (k < .30) b.flee = true; if (b.flee && k > (home ? .92 : .6)) b.flee = false;
+    const foes = S.heroes.filter(o => o.team !== h.team && o.st !== 'dead' && hypot(Math.abs(o.x) - START, o.z) > 14 && sim.sees(h.team, o)), close = foes.filter(o => near(o, 11)), mates = S.heroes.filter(o => o.team === h.team && o !== h && o.st !== 'dead' && near(o, 10));
+    if (b.flee) { const p = SPAWNS[h.team][b.id >> 1]; b.goal = [p.x, p.z]; b.recall = !close.length && !home && hypot(p.x - h.x, p.z - h.z) > 34 && !inTower(h, h.x, h.z, 2); return; }
+    if (home && k < .9) { b.goal = [h.x, h.z]; return; }
+    // the own nexus is struck: back
+    const N = S.fires[h.team]; if (N.hp < N.max && N.rest > 0) { const m = S.minions.filter(m => m.team !== h.team && hypot(m.x - N.x, m.z - N.z) < 16).sort((a, c) => hypot(a.x - h.x, a.z - h.z) - hypot(c.x - h.x, c.z - h.z))[0]; b.foe = foes.filter(o => hypot(o.x - N.x, o.z - N.z) < 18).sort((a, c) => a.hp - c.hp)[0] || m; if (b.foe) { b.goal = [b.foe.x, b.foe.z]; return; } }
+    // a heroine near by: is it a good fight?
+    const f = close.sort((a, c) => a.hp + hypot(a.x - h.x, a.z - h.z) * 12 - c.hp - hypot(c.x - h.x, c.z - h.z) * 12)[0]; if (f) { const t = inTower(h, f.x, f.z), us = h.hp * (1 + h.lvl * .06) + mates.reduce((n, o) => n + o.hp, 0) * .8, them = close.reduce((n, o) => n + o.hp * (1 + o.lvl * .06), 0); if ((!t || f.hp < 60 && k > .5) && us > them * .66) { b.foe = f; b.goal = [f.x, f.z]; return; } if (us < them * .5 && near(f, 7)) { const own = S.towers.filter(t => t.team === h.team && t.hp > 0).sort((a, c) => hypot(a.x - h.x, a.z - h.z) - hypot(c.x - h.x, c.z - h.z))[0], p = own || S.fires[h.team]; b.goal = [p.x - s * 2.5, p.z * .96]; return; } }
+    // in the wood: the next camp of the own half, while there are any and the lanes hold
+    if (b.job === 'wood' && k > .5 && (S.time < 150 || S.time % 80 < 34)) { const D = S.beasts.filter(o => sim.alive(o) && !CAMPS[o.home.camp].lair && o.home.x * s < 3); D.sort((a, c) => hypot(a.x - h.x, a.z - h.z) - hypot(c.x - h.x, c.z - h.z)); const lair = S.time > 260 && mates.length > 0 && S.beasts.find(o => sim.alive(o) && CAMPS[o.home.camp].lair), o = h.busy > 0 && S.beasts.find(o => o.foe === b.id && sim.alive(o)) || D[0] || lair; if (o) { b.foe = o; b.goal = [o.x, o.z]; return; } }
+    // a lane: with the own walkers against the others, then against their stones
+    let lane = b.job; if (lane === 'wood' || S.time > 540 && b.id % 3 === 2) { let w = -1e9; for (const l of [0, 1]) { const q = S.minions.filter(m => m.lane === l), v = q.filter(m => m.team === h.team).length - q.filter(m => m.team !== h.team).length + (S.towers.some(t => t.team !== h.team && t.lane === l && t.hp > 0) ? 0 : 3) + (b.lane === l ? 2 : 0); if (v > w) { w = v; lane = l; } } } b.lane = lane;
+    const len = LONG[lane], pos = o => h.team ? len - along(lane, o.x, o.z) : along(lane, o.x, o.z), mine = S.minions.filter(m => m.team === h.team && m.lane === lane), front = mine.length ? max(...mine.map(pos)) : -1, stones = [...S.towers, ...S.wards, ...S.fires].filter(t => t.team !== h.team && sim.open(t) && (t.lane === undefined || t.lane === lane || t.lane === 2)), T = stones.find(t => near(t, 17));
+    if (T) { const safe = T.ref >= 20 ? !inTower(h, T.x, T.z) || shield(h, inTower(h, T.x, T.z)) : shield(h, T); if (safe) { const m = S.minions.find(m => m.team !== h.team && near(m, 3)); b.foe = m || T; b.goal = [b.foe.x, b.foe.z]; return; } }
+    const m = S.minions.filter(m => m.team !== h.team && m.hp > 0 && near(m, 9) && !inTower(h, m.x, m.z, -.5)).sort((a, c) => a.hp + hypot(a.x - h.x, a.z - h.z) * 14 - c.hp - hypot(c.x - h.x, c.z - h.z) * 14)[0]; if (m && (mine.some(o => near(o, 10)) || k > .7)) { b.foe = m; b.goal = [m.x, m.z]; return; }
+    let at = front > 0 ? front - 2.5 : len * .30; const last = S.towers.filter(t => t.team === h.team && t.lane === lane && t.hp > 0).map(pos); if (front < 0 && last.length) at = max(...last) + 1; let p = onLane(lane, h.team ? len - at : at); const t = inTower(h, p[0], p[1], 1.5); if (t && !shield(h, t)) { at = max(4, at - 9); p = onLane(lane, h.team ? len - at : at); } b.goal = p;
+  }
+  function press(b, dt) {
+    const h = b.h, inp = { mx: 0, mz: 0, b: 0, aim: -1 }; if (h.st === 'dead' || S.over >= 0) return inp; if ((b.think -= dt) <= 0) { b.think = .22 + rnd() * .16; think(b); } if (h.weapon !== b.weapon) inp.b |= 8 << b.weapon; b.act -= dt; b.out -= dt;
+    const L = lifeOf(h); if (h.hp < L * .5 && h.flasks > 0 && !h.slowEat && !atHome(h.team, h.x, h.z) && S.tick % 9 === b.id) inp.b |= BTN.eat;
+    // a blow is coming: sometimes parried, sometimes dodged, often too late
+    if (b.act <= 0) { let red = null; for (const o of S.beasts) if (o.st === 'tell' && o.t > .55 && hypot(o.x + o.dx * 1.6 - h.x, o.z + o.dz * 1.6 - h.z) < 3.6) red = o; for (const o of S.heroes) if (o.team !== h.team && o.st === 'atk' && hypot(o.x - h.x, o.z - h.z) < 3.4 && (h.x - o.x) * o.dx + (h.z - o.z) * o.dz > 0) red = o; if (red) { b.act = red.home ? 1.2 : .8 + rnd() * .6; const r = rnd(); if (red.home ? r < .7 : r < .38) { if (r < .16) inp.b |= BTN.parry; else { inp.b |= BTN.dodge; const l = hypot(h.x - red.x, h.z - red.z) || 1; inp.mx = (h.x - red.x) / l * .5 - (h.z - red.z) / l * b.side; inp.mz = (h.z - red.z) / l * .5 + (h.x - red.x) / l * b.side; b.side = -b.side; return inp; } } } }
+    const t = inTower(h, h.x, h.z); if (t && t.foe === b.id && b.foe?.weapon === undefined && !shield(h, t)) { b.out = 1.4; b.from = t; } if (b.out > 0 && b.from) { const w = G.steer(h, SPAWNS[h.team][0].x, SPAWNS[h.team][0].z); inp.mx = w.x; inp.mz = w.z; return inp; }
+    if (b.recall && h.st !== 'hurt') { inp.b |= BTN.home; return inp; }
+    const f = b.foe && sim.alive(b.foe) ? b.foe : null, w = WEAPONS[ARMS[b.weapon]], reach = w.steps[0].shot ? 7.5 : stepOf(h).reach; if (f) { const x = f.x - h.x, z = f.z - h.z, l = hypot(x, z) || 1, d = l - f.r; if (d < reach * .92 && (reach < 7 || l < 5 || G.clear(h.x, h.z, f.x, f.z, .1))) { inp.aim = Math.round(atan2(x, z) / 6.283185 * 256) & 255; inp.b |= BTN.atk; if (reach > 7 && f.weapon !== undefined && d < 4) { inp.mx = -x / l; inp.mz = -z / l; } return inp; } }
+    if (b.goal) { let [x, z] = f ? [f.x, f.z] : b.goal; const l = hypot(x - h.x, z - h.z); if (l > (f ? .5 : 1.2)) { if (l > 14) { x = Math.round(x / 4) * 4; z = Math.round(z / 4) * 4; } const w = G.steer(h, x, z); inp.mx = w.x; inp.mz = w.z; } } return inp;
+  }
+  return { list: B, inputs(out, dt) { for (const b of B) out[b.id] = press(b, dt); return out; } };
+}
