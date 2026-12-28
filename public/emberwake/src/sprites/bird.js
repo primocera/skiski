@@ -15,6 +15,7 @@ export const bird = {
   anims: {
     idle: { n: 8, fps: 6, loop: 1, fn: t => { const b = S(t * TAU); return { y: 21.8 + b * .5, head: [S(t * TAU) * .22, b * .05], fan: 1 + b * .04, flap: b * .04, blink: t > .84 ? 1 : 0 }; } },
     run: { n: 8, fps: 14, loop: 1, fn: t => { const a = t * TAU, q = S(a * 2); return { y: 22 + q * 1.7, pitch: .12 + q * .04, sway: S(a) * .08, neck: C(a * 2) * 1.6, head: [0, -.05], fan: .74 + q * .06, flap: .34 + q * .22, ff: [C(a) * 11, -C(a) * 11], lf: [Math.max(0, -S(a)) * 9, Math.max(0, S(a)) * 9] }; } },
+    jump: { n: 7, fps: 8.75, fn: t => { const u = Math.min(1, t * 1.12), b = Math.abs(S(u * TAU)); return { y: 22 + S(u * Math.PI) * 1.5, pitch: -.2 + u * .34, neck: -1 + u * 2, head: [0, .1 - u * .16], fan: .8 + S(u * Math.PI) * .3, flap: .4 + b * .85, ff: [-5 + u * 9, -8 + u * 11], lf: [S(u * Math.PI) * 7, S(u * Math.PI) * 9] }; } }, // with the rider: two beats of the wings, legs drawn up
     sit: { n: 6, fps: 5, loop: 1, fn: t => ({ y: 13.5 + S(t * TAU) * .4, head: [S(t * TAU) * .2, .1], fan: .7 }) },
     hurt: { n: 3, fps: 12, keys: [[0, {}], [.5, { y: 21, pitch: -.15, head: [.2, -.2], flap: .6 }], [1, {}]] }
   },

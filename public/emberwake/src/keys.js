@@ -9,6 +9,13 @@ export const act = c => from[c] || (usual.has(c) ? '' : c);
 export const nameOf = k => own[k]?.[1] || plain(k);
 export const said = t => t.replace(/\b(?:[A-Z]|\d|Space)\b/g, m => nameOf(m === 'Space' ? m : /\d/.test(m) ? 'Digit' + m : 'Key' + m)); // 'Space to dodge' with the player's own key
 export const onKeys = f => { seen.push(f); };
+export const tag = (b, key) => { // the letter on a button; with one key of its own the button can be given another (see quick)
+  const n = document.createElement('kbd'), w = () => { n.textContent = said(key); }; if (/^[A-Z\d]$/.test(key)) b.dataset.own = (/\d/.test(key) ? 'Digit' : 'Key') + key; w(); b.append(n); onKeys(w); return n; };
+export function quick(row, on, all) { // a right click on a button of the row, then the new key: no menu
+  let b = null; const end = () => { if (!b) return; b.classList.remove('lit2'); b.querySelector('kbd').textContent = nameOf(b.dataset.own); b = null; on(false); removeEventListener('keydown', down, true); removeEventListener('pointerdown', end, true); removeEventListener('blur', end); };
+  const down = e => { e.preventDefault(); e.stopImmediatePropagation(); if (e.code === 'Escape' || bind(b.dataset.own, e)) end(); };
+  row.addEventListener('pointerdown', e => { if (e.button !== 2) return; const k = e.target.closest('.k'); if (!k) return; e.preventDefault(); e.stopPropagation(); if (!k.dataset.own) return all?.(); b = k; k.classList.add('lit2'); k.querySelector('kbd').textContent = '?'; on(true); addEventListener('keydown', down, true); addEventListener('pointerdown', end, true); addEventListener('blur', end); }, true);
+}
 export const usualKeys = () => { own = {}; keep(); };
 export function bind(k, e) { // two never share a key: the other one gets the key this one had
   const c = e.code; if (!c || /^(Escape|Enter|F\d+|Control|Alt|Meta|OS|ContextMenu|CapsLock)/.test(c)) return false; const o = from[c], was = [own[k]?.[0] || k, nameOf(k)];
