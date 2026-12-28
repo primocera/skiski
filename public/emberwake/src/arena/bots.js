@@ -53,6 +53,7 @@ export function createBots(sim, ids, seed = 3) {
         case 'great': if (L.length > 1 || f && low(f) < .7) return at(f), i; if (beast?.kind === 'nythera' && d(beast) < r) return at(beast), i; break;
         case 'kill': { const v = L.find(o => low(o) < (r > 15 ? .35 : .55)); if (v) return at(v), i; break; }
         case 'gap': if (b.flee && in_(7).length) return at(foes[0], 1), i; if (f && d(f) > 2.6 && b.foe === f && k > .45 && !S.towers.some(t => t.team !== h.team && t.hp > 0 && hypot(t.x - f.x, t.z - f.z) < 9)) return at(f), i; break;
+        case 'arms': { const o = b.foe && sim.alive(b.foe) ? b.foe : null, far = !!(o && (o.weapon === undefined && !o.home ? h.weapon === 2 : d(o) > 5.5 || d(o) > 3.5 && h.weapon === 2) || b.flee && f); if (far !== (h.weapon === 2)) return i; if (!far && h.weapon !== 0) return i; break; }
         case 'escape': if (in_(r).length && (b.flee || k < .5)) return at(foes[0], b.flee), i; break;
         case 'guard': if (f && f.st === 'atk' || k < .5 && f) return at(f), i; break;
         case 'heal': if (own.some(o => low(o) < .72 && d(o) < r)) return i; break;
