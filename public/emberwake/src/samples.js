@@ -24,15 +24,15 @@ export const PLAY = {
   spell: S('cape-blink', 1.1, .7), wisps: S('wand', 1, .8), roots: S('hit-wood', .8), veil: S('cape-blink', .85), enchant: S('cape-blink', .9), mana: S('spell-mana'), shield: S('hit-ice', .8, .7), sell: S('sell-witch'), buy: S('sell'),
   // voices
   tallow0: S('tallow-1'), tallow1: S('tallow-2'), tallow2: S('tallow-3'), // the line the shop shows
-  herhit: S(['hero-hit1', 'hero-hit2', 'hero-hit3']), herhurt: S(['hero-hurt1', 'hero-hurt2']), herfall: S('hero-fall'), hermana: S('hero-mana') };
+  herhit: S(['hero-hit1', 'hero-hit2', 'hero-hit3']), herhurt: S(['hero-hurt1', 'hero-hurt2']), herfall: S('hero-fall'), hermana: S('hero-mana'), recall: S('recall', 1, .9), recallend: S('recall-end'), annwelcome: S('ann-welcome'), annminions: S('ann-minions') };
 for (const k of ['flesh', 'imp', 'bone', 'cloth', 'wood', 'stone', 'ice', 'glass', 'metal', 'wolf', 'ghost', 'griffin', 'ogre', 'slime']) PLAY['of-' + k] = S('hit-' + k);
 for (const k of ['grass', 'stone', 'ice', 'wood']) PLAY['step-' + k] = S('step-' + k);
 /** made-up sounds of the fight: silent until they have a recording (user, 27 Dec) */ export const OUT = new Set('bosstell bossswing charge cinder roar bossdown pillar tell stagger wisp notice circle swipe frost draw'.split(' '));
 /** loud things let the music step back, voices keep their own pitch, and these keep a pause between two */
 for (const k of ['husk', 'robe', 'ghost', 'wolf', 'ogre', 'wood', 'stone', 'ram', 'bug', 'armour']) PLAY['cry-' + k] = S('cry-' + k); PLAY['cry-imp'] = S('hit-imp'); PLAY['cry-griffin'] = S('hit-griffin');
-export const EXACT = /^(her|tallow|giantwho|snakespeak)/, PAUSE = { hermana: 3, hop: .3, herhurt: .9, crit: .05, kinghit: .06 };
+export const EXACT = /^(her|ann|recall|tallow|giantwho|snakespeak)/, PAUSE = { hermana: 3, hop: .3, herhurt: .9, crit: .05, kinghit: .06 };
 // only loaded in the lands where they are heard
-const FAR = [[/^spider/, ['grove']], [/^roar-orsevar/, ['ash']], [/^fog-/, ['skyland']], [/^step-ice/, ['lake', 'peaks']], [/^giant/, ['hills', 'fog', 'back', 'giant']], [/^(snake|ballista)/, ['skyland', 'serpent']], [/^tallow/, ['grove']], [/^bas-/, ['wood']], [/^(hit-griffin|ram)/, ['high', 'peaks']]];
+const FAR = [[/^spider/, ['grove']], [/^(ann-|recall)/, ['grove']], [/^roar-orsevar/, ['ash']], [/^fog-/, ['skyland']], [/^step-ice/, ['lake', 'peaks']], [/^giant/, ['hills', 'fog', 'back', 'giant']], [/^(snake|ballista)/, ['skyland', 'serpent']], [/^tallow/, ['grove']], [/^bas-/, ['wood']], [/^(hit-griffin|ram)/, ['high', 'peaks']]];
 export const FILES = [...new Set(Object.values(PLAY).flatMap(s => s.f))], wanted = land => FILES.filter(f => { const r = FAR.find(([q]) => q.test(f)); return !r || r[1].includes(land); });
 export const STEP = (land, area) => ['lake', 'peaks'].includes(land) ? 'ice' : land === 'sea' ? 'wood' : ['skyland', 'locke', 'city', 'deeps'].includes(land) || area === 'court' ? 'stone' : 'grass';
 const OF = { imp: 'imp', pups: 'imp', husk: 'bone', robe: 'cloth', archer: 'ghost', mage: 'cloth', moon: 'cloth', rot: 'slime', widow: 'cloth', caller: 'cloth', binder: 'cloth', dancer: 'cloth', astronomer: 'cloth', shaman: 'cloth', briar: 'cloth', candlew: 'cloth', raven: 'cloth', bride: 'ghost', masked: 'cloth', long: 'cloth', burner: 'cloth',
