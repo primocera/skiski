@@ -12,7 +12,7 @@ import { createShop } from './game/shop.js';
 import { createSkyride, DEN } from './game/skyride.js';
 import { createTown } from './game/town.js';
 import { createWanted } from './game/wanted.js';
-import { createHunts } from './game/hunts.js'; import { createRabbits } from './game/rabbits.js'; import { PICKS } from './world/meadow.js'; import { createFallCave } from './game/fallcave.js'; import { createHood } from './game/hood.js'; import { createThorn } from './game/thorn.js'; import { createVillage } from './game/village.js'; import { createHaggle } from './game/haggle.js'; import { SPLINTER } from './areas/back.js';
+import { createHunts } from './game/hunts.js'; import { createWarrens } from './game/warrens.js'; import { PICKS } from './world/meadow.js'; import { createFallCave } from './game/fallcave.js'; import { createHood } from './game/hood.js'; import { createThorn } from './game/thorn.js'; import { createVillage } from './game/village.js'; import { createHaggle } from './game/haggle.js'; import { SPLINTER } from './areas/back.js';
 import { createArrows } from './game/arrows.js';
 import { createSkaldra } from './game/skaldra.js';
 import { createGreat } from './game/greats.js'; import { createWorldSerpent } from './game/worldserpent.js';
@@ -72,7 +72,7 @@ export function createGame(X) {
   G.haggle = createHaggle({ S, G, H, ui, sprites, audio, save }); // the night customers up there, and what mobs drop for them
   const hunts = G.hunts = createHunts({ S, G, H, ui, audio, save }); // one hunt in every land that has creatures
   const hood = G.hood = createHood({ S, G, ui, audio, fx, save }); // the errands of Old Wick
-  const rabbits = G.rabbits = createRabbits({ S, G, H, ui, sprites, audio, fx, save, hero, mobile, mount: on => mount(on) }); // Perkin's five in the meadow
+  const rabbits = G.rabbits = createWarrens({ S, G, H, ui, sprites, audio, fx, save, hero, mobile, mount: on => mount(on) }); // Perkin's five in the meadow, Ulf's in the snow
   const riddles = G.riddles = createRiddles({ S, G, H, audio, fx, save, give: (...a) => give(...a), rest: () => restHere(), later: (...a) => setTimeoutG(...a) }), meetings = G.meetings = createMeetings({ S, G, H, ui, sprites, audio, fx, save, give: (...a) => give(...a), addPick: (...a) => addPick(...a), project: v => project(v) }); // things nobody explains, and people on the way
   // what the line at the top shows: the story first. An errand of Old Wick or the hunt takes it when the story has nothing left here but a way that she has already gone
   const fallcave = createFallCave({ G, H, audio, fx, post, save, mount: on => mount(on), moveCamera: d => moveCamera(d), place: (x, z) => place(x, z) }); // behind the second falls of the Millrace

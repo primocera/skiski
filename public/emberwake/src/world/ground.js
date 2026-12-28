@@ -34,14 +34,14 @@ export function createGround(scene, map, mobile) {
   let tris = 0;
   for (let cj = 0; cj < nz; cj++) for (let ci = 0; ci < nx; ci++) {
     const k0 = ci * C * N, j0 = cj * C * N; let rough = 0; for (let j = j0; j < j0 + C * N; j += 2) for (let k = k0; k < k0 + C * N; k += 2) rough = Math.max(rough, Math.abs(at(k, j) - at(k + 2, j)), Math.abs(at(k, j) - at(k, j + 2)));
-    const st = rough < 0.16 ? 6 : rough < 0.35 ? 3 : mobile ? 2 : 1, n = C * N / st, P = [], Nn = [], I = [];
+    const st = rough < 0.16 ? 6 : rough < 0.35 || mobile && ci * C >= 72 ? 3 : mobile ? 2 : 1, n = C * N / st, P = [], Nn = [], I = [];
     for (let j = -1; j <= n + 1; j++) for (let k = -1; k <= n + 1; k++) {
       const skirt = j < 0 || k < 0 || j > n || k > n, a = k0 + Math.min(n, Math.max(0, k)) * st, b = Math.min(GH - 1, j0 + Math.min(n, Math.max(0, j)) * st), y = at(a, b);
       P.push(X0 + a / N, y - (skirt ? 0.7 : 0), Z0 + b / N); const s = Math.min(st, 2), dx = (at(a + s, b) - at(a - s, b)) / (2 * s / N), dz = (at(a, b + s) - at(a, b - s)) / (2 * s / N), l = Math.hypot(dx, 1, dz); Nn.push(-dx / l, 1 / l, -dz / l);
     }
     const w = n + 3; for (let j = 0; j < n + 2; j++) for (let k = 0; k < n + 2; k++) { const i = j * w + k; if (Math.abs(P[i * 3 + 1] - P[(i + w) * 3 + 1]) + 0 > 1e9) continue; I.push(i, i + w, i + 1, i + 1, i + w, i + w + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setIndex(I); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = rough > 0.6; m.matrixAutoUpdate = false; scene.add(m); tris += I.length / 3;
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = rough > 0.6 && !(mobile && ci * C >= 72); m.matrixAutoUpdate = false; scene.add(m); tris += I.length / 3;
   }
   return tris;
 }

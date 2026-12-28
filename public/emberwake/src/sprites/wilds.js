@@ -148,3 +148,4 @@ export { thorn } from './thorn.js';
 export { basilisk } from './basilisk.js';
 export { rabbit, perkin } from './warren.js';
 export { wayfolk, impG } from './wayfolk.js';
+export { viking, snowrabbit } from './viking.js';
