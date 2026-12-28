@@ -67,7 +67,7 @@ export function createUI(root, on, { mobile, sprites }) {
   const banE = $('.ban'); let banT; function banner(a, b) { banE.children[0].textContent = a; banE.children[1].textContent = b || ''; banE.classList.remove('on'); void banE.offsetWidth; banE.classList.add('on'); clearTimeout(banT); banT = setTimeout(() => banE.classList.remove('on'), 3600); }
   const areaE = $('.area'); let areaT; function area(n) { areaE.textContent = n; areaE.classList.add('on'); clearTimeout(areaT); areaT = setTimeout(() => areaE.classList.remove('on'), 3000); }
   const vig = $('.vig'); function hurt(k) { vig.style.setProperty('--k', k); vig.classList.remove('on'); void vig.offsetWidth; vig.classList.add('on'); }
-  const logo = $('.logo'); if (!new URLSearchParams(location.search).has('3v3')) { const a = el('a', 'mode', 'Try 3v3 mode'); a.href = '?3v3'; a.addEventListener('pointerdown', e => e.stopPropagation()); logo.append(a); }
+  const logo = $('.logo'); /* hidden for now, 3v3 opens only by its link (?3v3): if (!new URLSearchParams(location.search).has('3v3')) { const a = el('a', 'mode', 'Try 3v3 mode'); a.href = '?3v3'; a.addEventListener('pointerdown', e => e.stopPropagation()); logo.append(a); } */
   function title(b, back) { logo.hidden = false; root.classList.toggle('title', b); if (b) logo.children[1].textContent = back ? (mobile ? 'Tap to go on' : 'Press any key to go on') : (mobile ? 'Tap to wake the lamps' : 'Press any key to wake the lamps'); else setTimeout(() => { logo.hidden = true; }, 900); }
 
   // ---------- fishing dial ----------
