@@ -7,7 +7,7 @@ export const CAVE_CHEST = { x: 16.6, z: -202.1, secret: 1 }, LAMP = { x: 13.1, z
 export const CAVE_FIRES = [{ x: LAMP.x, z: LAMP.z, y: .62, size: .3, r: 6, k: 1.3, kind: 'none' }];
 const wob = a => Math.sin(a * 3 + 1) * .3 + Math.sin(a * 5 + 2.3) * .22;
 // above 0 inside: a round room and the short way in from the water
-export const inside = (x, z) => { const dx = x - ROOM.x, dz = z - ROOM.z, a = Math.atan2(dx, dz); return Math.max((1 - Math.hypot(dx / 4.7, dz / 3.7)) * 3.9 + wob(a), Math.min(1.25 - Math.abs(dx - .1), -192.9 - z, z + 201)); };
+export const inside = (x, z) => { const dx = x - ROOM.x, dz = z - ROOM.z, a = Math.atan2(dx, dz); return Math.max((1 - Math.hypot(dx / 4.7, dz / 3.7)) * 3.9 + wob(a), Math.min(1.25 - Math.abs(dx - .1), -192.9 - z, z + 201), Math.min(.95 - Math.abs(dx), -201 - z, z + 206)); };
 const SOLID = [[CAVE_CHEST.x, CAVE_CHEST.z, .55], [LAMP.x, LAMP.z, .42], [17.9, -199.4, .45], [12, -199.2, .4]];
 export const floor = (x, z) => .04 + Math.sin(x * 1.3) * Math.sin(z * 1.1) * .05;
 export function withCave(m) { // the room on top of what the land already knows

@@ -6,11 +6,13 @@ export const REGIONS = [
     { land: 'east', name: 'The Millrace', x: 158, y: 322, r: 42, kind: 'wood', places: ['Millrace Water', 'The Rootwood', 'The Bellwright Yard', 'Truss Falls', 'The Hollow Tower'] },
     { land: 'deeps', name: 'The Undercroft', x: 124, y: 288, r: 21, kind: 'stone', places: ['Under the town'] },
     { land: 'hills', name: 'The Beacon Hills', x: 88, y: 250, r: 33, kind: 'hill', places: ['The Broken Watch', 'The Keeper\'s Rise', 'The High Beacon'] },
-    { land: 'fog', name: 'The Hill in the Clouds', x: 128, y: 214, r: 17, kind: 'hill', places: ['The Sleeper', 'Above the Clouds'] }] },
+    { land: 'fog', name: 'The Hill in the Clouds', x: 128, y: 214, r: 17, kind: 'hill', places: ['The Sleeper', 'Above the Clouds'] },
+    { land: 'jungle', name: 'The Green Deep', x: 230, y: 308, r: 24, kind: 'jungle', places: ['The river temple'], secret: 1 }] },
   { id: 2, name: 'Over the Clouds', chapter: 'Chapter 2', way: { land: 'wood', name: 'The Stranding' }, zones: [
     { land: 'wood', name: 'The Bone Wood', x: 166, y: 162, r: 32, kind: 'wood', places: ['The Stranding', 'The Lookout', 'The Quiet Glade', 'The High Stone', 'The Bone Beacon'] },
     { land: 'back', name: 'The Giant\'s Back', x: 184, y: 236, r: 15, kind: 'hill', places: ['The village on the walking giant'] }] },
-  { id: 3, name: 'The Glowing Wood', chapter: 'Chapter 3', way: { land: 'grove', name: 'The Glowing Wood' }, zones: [{ land: 'grove', name: 'The Glowing Wood', x: 100, y: 172, r: 25, kind: 'glow', places: ['The round floor', 'The old bones'] }] },
+  { id: 3, name: 'The Glowing Wood', chapter: 'Chapter 3', way: { land: 'grove', name: 'The Glowing Wood' }, zones: [{ land: 'grove', name: 'The Glowing Wood', x: 100, y: 172, r: 25, kind: 'glow', places: ['The round floor', 'The old bones'] },
+    { land: 'desert', name: 'The Dune Sea', x: 26, y: 262, r: 21, kind: 'sand', places: ['The crooked gate'], secret: 1 }] },
   { id: 4, name: 'The North', chapter: 'Chapter 4', way: { land: 'high', name: 'The Highlands' }, zones: [
     { land: 'high', name: 'The Highlands', x: 112, y: 132, r: 32, kind: 'green', places: ['Griffin country'] },
     { land: 'cliff', name: 'The Hanging Bridges', x: 176, y: 102, r: 22, kind: 'rock', places: ['Orc landings'] },
@@ -24,11 +26,11 @@ export const REGIONS = [
 ];
 const HIDDEN = []; // still under cloud
 export const W = 270, H = 390;
-const COL = { green: [[78, 104, 62], [96, 124, 70]], wood: [[36, 70, 58], [48, 86, 66]], stone: [[84, 82, 84], [104, 100, 98]], hill: [[92, 108, 66], [116, 126, 78]], rock: [[74, 84, 102], [96, 108, 126]], ice: [[92, 146, 172], [128, 182, 200]], snow: [[158, 178, 204], [204, 218, 234]], waste: [[112, 106, 72], [130, 122, 84]], glow: [[28, 62, 98], [40, 92, 122]], ash: [[62, 44, 42], [122, 58, 36]], blade: [[118, 40, 34], [150, 56, 40]], sky: [[92, 88, 104], [150, 126, 84]] };
+const COL = { green: [[78, 104, 62], [96, 124, 70]], wood: [[36, 70, 58], [48, 86, 66]], stone: [[84, 82, 84], [104, 100, 98]], hill: [[92, 108, 66], [116, 126, 78]], rock: [[74, 84, 102], [96, 108, 126]], ice: [[92, 146, 172], [128, 182, 200]], snow: [[158, 178, 204], [204, 218, 234]], waste: [[112, 106, 72], [130, 122, 84]], glow: [[28, 62, 98], [40, 92, 122]], ash: [[62, 44, 42], [122, 58, 36]], blade: [[118, 40, 34], [150, 56, 40]], sand: [[158, 116, 66], [186, 142, 86]], jungle: [[30, 78, 40], [48, 108, 50]], sky: [[92, 88, 104], [150, 126, 84]] };
 const h2 = (x, y) => { let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
 const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (h2(i, j) * (1 - a) + h2(i + 1, j) * a) * (1 - b) + (h2(i, j + 1) * (1 - a) + h2(i + 1, j + 1) * a) * b; };
-const done = {}; export function draw(city) { // the secret city only once she has been there
-  if (done[+!!city]) return done[+!!city]; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H), all = [...REGIONS.flatMap(r => r.zones.filter(z => !z.secret || city).map(z => ({ ...z, reg: r.id }))), ...HIDDEN.map(z => ({ ...z, reg: 9 }))], own = new Int16Array(W * H).fill(-1), dist = new Float32Array(W * H);
+const done = {}; export function draw(been = () => false) { const key = REGIONS.flatMap(r => r.zones).filter(z => z.secret && been(z.land)).map(z => z.land).join(); // secret lands only once she has been there
+  if (done[key]) return done[key]; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H), all = [...REGIONS.flatMap(r => r.zones.filter(z => !z.secret || been(z.land)).map(z => ({ ...z, reg: r.id }))), ...HIDDEN.map(z => ({ ...z, reg: 9 }))], own = new Int16Array(W * H).fill(-1), dist = new Float32Array(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const X = x + (noise(x * .07, y * .07) - .5) * 20 + (noise(x * .2, y * .2 + 9) - .5) * 7, Y = y + (noise(x * .07 + 40, y * .07) - .5) * 20 + (noise(x * .2 + 30, y * .2) - .5) * 7; let b = 99, w = -1; all.forEach((z, i) => { const d = Math.hypot(X - z.x, Y - z.y) - z.r; if (d < b) { b = d; w = i; } }); dist[y * W + x] = b; if (b < 5) own[y * W + x] = w; }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, o = own[i], n = noise(x * .12 + 7, y * .12); let q; if (o < 0) { const d = dist[i], k = d < 7 ? 1 : d < 13 ? .55 : 0, s = n > .62 ? 5 : 0; q = [22 + 26 * k + s, 44 + 38 * k + s, 58 + 38 * k + s]; } else { const z = all[o], [a, b] = COL[z.kind], k = n + h2(x, y) * .25 > .62 ? 1 : 0; q = a.map((v, j) => k ? b[j] : v); const nb = [own[i - 1], own[i + 1], own[i - W], own[i + W]]; if (nb.some(v => !(v >= 0))) q = q.map(v => v * .5); else if (nb.some(v => v !== o)) { const far = nb.some(v => all[v].reg !== z.reg); if (far || (x + y) % 4 < 2) q = q.map(v => v * (far ? .5 : .66)); } if (dist[i] > 3) q = q.map((v, j) => v * .8 + [40, 34, 22][j] * .2); }
     im.data.set([...q, 255], i * 4); }
@@ -39,10 +41,10 @@ const done = {}; export function draw(city) { // the secret city only once she h
   for (let i = 0; i < 24; i++) px(56 + h2(i, 3) * 24, 338 + h2(i, 5) * 10, 4 + h2(i, 8) * 7, 1.5, '#4c8a98'); // Lanternmere
   // cloud over what nobody has seen, and the sea of cloud between the two chapters
   const cloud = (X, Y, R, sy, k) => { for (let y = Math.max(0, Y - R | 0); y < Math.min(H, Y + R); y++) for (let x = Math.max(0, X - R * 1.3 | 0); x < Math.min(W, X + R * 1.3); x++) { const d = Math.hypot((x - X) / 1.25, (y - Y) / sy) / R + (noise(x * .1, y * .14) - .5) * .7; if (d > k) continue; const n = noise(x * .09 + 3, y * .15); g.fillStyle = d > k - .10 ? '#5c7084' : n > .55 ? '#a8b6c2' : '#8494a6'; g.fillRect(x, y, 1, 1); } };
-  for (const z of HIDDEN) cloud(z.x, z.y, z.r + 14, 1, .92); cloud(142, 190, 22, .34, .9); done[+!!city] = c; return c;
+  for (const z of HIDDEN) cloud(z.x, z.y, z.r + 14, 1, .92); cloud(142, 190, 22, .34, .9); done[key] = c; return c;
 }
 export function panel({ el, btn, state, travel }) { // state: land, open(region) and why it may not be
-  const box = el('div', 'world'), v = el('div', 'wv'), info = el('div', 'winfo'), c = draw(state.been('city')); v.style.setProperty('--ar', W / H); const k = document.createElement('canvas'); k.width = W; k.height = H; k.getContext('2d').drawImage(c, 0, 0); v.append(k); const here = { sea: 'wood', locke: 'grove' }[state.land] || state.land, buttons = [];
+  const box = el('div', 'world'), v = el('div', 'wv'), info = el('div', 'winfo'), c = draw(state.been); v.style.setProperty('--ar', W / H); const k = document.createElement('canvas'); k.width = W; k.height = H; k.getContext('2d').drawImage(c, 0, 0); v.append(k); const here = { sea: 'wood', locke: 'grove' }[state.land] || state.land, buttons = [];
   const place = (e, x, y) => { e.style.left = x / W * 100 + '%'; e.style.top = y / H * 100 + '%'; v.append(e); return e; };
   // every zone she has been in is a place to travel to; for the others the first zone of their region, if that is open
   const goal = (r, z) => state.been(z.land) ? z.land === 'cliff' ? { land: 'high', name: 'The Highlands' } : z : state.open(r.id) ? r.way : null;
