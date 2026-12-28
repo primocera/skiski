@@ -1,4 +1,5 @@
 // The whole valley as plain data: no three.js here, so it can be tested in node.
+import * as CAVE from './lakecave.js'; // the ways nobody shows her
 import { OLD_W, shape, wayD, plant, PEN, TRAPS, MFIRES } from './meadow.js';
 export const X0 = -36, Z0 = -206, W = 96, H = 236, N = 4, GW = W * N + 1, GH = H * N + 1; // 4 samples a metre
 export const WL = -0.55; // water level
@@ -87,7 +88,7 @@ export const fires = [
   ...[[-18, -74.7, 2.1], [-14.8, -74.7, 2.1], [10.4, -103.1, 4.9], [17.3, -103.1, 7.9], [-13.7, -164, 2.5], [-13.7, -175, 2.5], [-13.7, -184, 2.5], [13.7, -164, 2.5], [13.7, -175, 2.5], [13.7, -184, 2.5], [-8, -189.6, 2.9], [8, -189.6, 2.9]].map(([x, z, y]) => ({ x, z, y, size: 0.6, r: 8, k: 1.1, kind: 'bracket' })),
   ...[[-4.6, -187], [4.6, -187], [-3.4, -162.2], [3.4, -162.2]].map(([x, z]) => ({ x, z, y: 1.05, size: 0.85, r: 8.5, k: 1.2, kind: 'bowl' })),
   ...[[-2.8, -148], [2.8, -148], [-2.8, -153], [2.8, -153]].map(([x, z]) => ({ x, z, y: 2.75, size: 0.75, r: 8, k: 1.1, kind: 'column' })),
-  ...MFIRES,
+  ...MFIRES, CAVE.FIRE,
 ];
 export const props = { hobbHut: { x: 18.6, z: 14.4 }, boat: { x: 13.2, z: 8.6 }, wreck: { x: -12.4, z: -4.2 }, tent: { x: 0.2, z: -4.6 }, menhir: { x: 6.6, z: -5.4 }, willow: { x: 8.4, z: -4.2 }, cart: { x: -13.6, z: 16 }, waterfall: { x: -17, z: -113.1, w: 6.4 } };
 export const trees = [], bushes = [], rocks = [], newRocks = [], solids = [];
@@ -126,7 +127,7 @@ export const trees = [], bushes = [], rocks = [], newRocks = [], solids = [];
   for (const f of fires) if (f.kind !== 'bracket' && f.kind !== 'column') C(f.x, f.z, f.kind.startsWith('post') ? 0.16 : 0.55); C(PEN.x, PEN.z, PEN.r); for (const [x, z, ry] of TRAPS) B(x, z, 0.5, 0.32, ry);
   for (const c of spots.chests) B(c.x, c.z, 0.5, 0.34); for (const b of spots.beacons) C(b.x, b.z, 0.95); C(spots.well.x, spots.well.z, 1.05);
   for (const f of spots.fish) C(f.x - 1.15, f.z + 0.05, 0.3);
-  B(props.hobbHut.x, props.hobbHut.z, 2.1, 1.7); B(props.tent.x, props.tent.z, 1.15, 1.3); C(props.menhir.x, props.menhir.z, 0.6); B(props.cart.x, props.cart.z, 1.2, 0.8);
+  B(props.hobbHut.x, props.hobbHut.z, 2.1, 1.7); B(props.tent.x, props.tent.z, 1.15, 1.3); C(props.menhir.x, props.menhir.z, 0.6); B(props.cart.x, props.cart.z, 1.2, 0.8); spots.chests.push(CAVE.CHEST);
 }
 
 // ---- grids --------------------------------------------------------------
@@ -153,12 +154,13 @@ export function buildMap() {
   }
   const put = (x0, x1, z0, z1, fn) => { for (let j = Math.max(0, Math.floor((z0 - Z0) * N)); j <= Math.min(GH - 1, Math.ceil((z1 - Z0) * N)); j++) for (let k = Math.max(0, Math.floor((x0 - X0) * N)); k <= Math.min(GW - 1, Math.ceil((x1 - X0) * N)); k++) fn(j * GW + k, X0 + k / N, Z0 + j / N); };
   for (const L of LINKS) for (let a = 0; a < L.length; a++) { const p = L[a], q = L[a + 1] || p; put(Math.min(p.x, q.x) - 1, Math.max(p.x, q.x) + 1, Math.min(p.z, q.z) - 1, Math.max(p.z, q.z) + 1, (i, x, z) => { if (segD(x, z, [p.x, p.z], [q.x, q.z]) < 0.78) { Y[i] = Math.max(Y[i], -0.12); deck[i] = 1; } }); }
+  put(-12, -6, -12.5, -5, (i, x, z) => { if (CAVE.stepD(x, z) < 0.8 && water[i] < 0.3) { Y[i] = Math.max(Y[i], -0.42); deck[i] = 1; } }); // over to the cave
   for (const d of DECKS) put(d.x0, d.x1, d.z0, d.z1, i => { Y[i] = Math.max(Y[i], d.y); deck[i] = 1; });
   for (const b of RAISED) put(b.x0, b.x1, b.z0, b.z1, i => { Y[i] = b.y; });
   for (const s of solids) { const R = (s.r || Math.hypot(s.hx, s.hz)) + 1.6; put(s.x - R, s.x + R, s.z - R, s.z + R, (i, x, z) => { const d = boxD(s, x, z); if (d < solidD[i]) solidD[i] = d; }); }
   for (let j = 0, i = 0; j < GH; j++) for (let k = 0; k < GW; k++, i++) {
     const a = Y[i], s = Math.max(k ? Math.abs(a - Y[i - 1]) : 9, k < GW - 1 ? Math.abs(a - Y[i + 1]) : 9, j ? Math.abs(a - Y[i - GW]) : 9, j < GH - 1 ? Math.abs(a - Y[i + GW]) : 9);
-    blocked[i] = solidD[i] < 0.02 || (!deck[i] && (water[i] < 0.05 || s > 0.34)) || E[i] < 0.35 ? 1 : 0;
+    blocked[i] = solidD[i] < 0.02 || (!deck[i] && (water[i] < 0.05 || s > 0.34)) || E[i] < 0.35 || CAVE.shut(X0 + k / N, Z0 + j / N) ? 1 : 0;
   }
   const inn = edt(blocked, GW, GH, 1 / N), out = edt(blocked.map(v => 1 - v), GW, GH, 1 / N), D = F();
   for (let i = 0; i < n; i++) D[i] = inn[i] - out[i] + (blocked[i] ? 0.12 : -0.12);
@@ -177,6 +179,6 @@ export function buildMap() {
     if (!gate.open && Math.abs(pos.x) < 2.6) { const dz = pos.z + 159.7; if (Math.abs(dz) < 0.35 + r) pos.z = -159.7 + (dz >= 0 ? 1 : -1) * (0.35 + r); }
     return pos;
   };
-  const added = (x, z) => fresh(x, z) > -1 && edge0(x, z) < 0.5, areaAt = (x, z) => z > -44 || x > 20 && z > -60 && added(x, z) ? { id: 'mere', name: 'Lanternmere' } : z > -144 ? { id: 'ruins', name: 'Hollow Ruins' } : { id: 'court', name: 'The Kiln Court' };
+  const added = (x, z) => fresh(x, z) > -1 && edge0(x, z) < 0.5, areaAt = (x, z) => z > -44 || z < -230 || x > 20 && z > -60 && added(x, z) ? { id: 'mere', name: 'Lanternmere' } : z > -144 ? { id: 'ruins', name: 'Hollow Ruins' } : { id: 'court', name: 'The Kiln Court' };
   return { G, Y, D, water, path, pave, solidD, sample, heightAt, waterAt, collide, areaAt, added, gate, ground: (x, z) => sample(G, x, z) };
 }

@@ -3,7 +3,8 @@ import { buildMap, FALLS, spots, camps, fires, X0, Z0, W, H, clamp, lerp, smooth
 import { U, bakeLight } from './east/light.js';
 import { createGround, createWater, createLake } from './east/ground.js';
 import { createGrass, createTrees } from './east/plants.js';
-import { withCave, IN, LAMP } from './east/cave-at.js'; import { buildCave } from './east/cave.js';
+import { withCave, IN, LAMP, GATE } from './east/cave-at.js'; import { buildCave } from './east/cave.js';
+import { withRooms } from './world/rooms-at.js'; import { buildRoom } from './world/rooms.js'; import { CELLAR, HOLLOW, GATES, buildWays, outside, light } from './east/ways.js'; import { Kit, stuff } from './east/build.js'; import { L } from './east/tex.js';
 import { createLoose } from './east/loose.js';
 import { createBuildings } from './east/build.js';
 import { createFlames, createFall, createAir, PX } from './east/flames.js';
@@ -15,11 +16,11 @@ const C = h => new THREE.Color(h), SKY = [ // golden afternoon, deep night, dawn
   { sun: C('#ffc9a0'), si: 3.6, dir: [16, 14, 6], sky: C('#b9c6ea'), gr: C('#7a6660'), hi: 1.7, fog: C('#c79a86'), fire: 0.6 },
 ];
 export function createWorld(scene, { mobile = false } = {}) {
-  const land = buildMap(); bakeLight(land); const map = withCave(land);
+  const land = buildMap(); bakeLight(land); const map = withRooms(withCave(land), [CELLAR, HOLLOW], IN), kit = { Kit, stuff, L, THREE, U };
   const groundTris = createGround(scene, map, mobile); createWater(scene, map); createLake(scene); const plants = createGrass(scene, map, mobile); const loose = createLoose(scene, map, createTrees(scene, map, mobile)); const built = createBuildings(scene, map);
   const list = fires.map(f => ({ x: f.x, y: map.heightAt(f.x, f.z) + f.y - (f.kind === 'camp' ? 0.1 : 0.05), z: f.z, size: f.size, k: f.k })), nf = list.length;
   spots.beacons.forEach((b, i) => list.push({ x: b.x, y: map.heightAt(b.x, b.z) + 3.1, z: b.z, size: 2.1, k: 2.4, on: 0 }));
-  const flames = createFlames(scene, list); for (const f of FALLS) createFall(scene, f); buildCave(scene, createFall); createAir(scene, mobile);
+  const flames = createFlames(scene, list); for (const f of FALLS) createFall(scene, f); buildCave(scene, createFall); const breakWall = buildWays(scene, land, kit); for (const R of [CELLAR, HOLLOW]) buildRoom(scene, R, kit); createAir(scene, mobile);
 
   const sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight(), R = 21; sun.castShadow = true; sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 70 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.045; sun.shadow.radius = 1.6;
   scene.add(sun, sun.target, hemi); scene.fog = new THREE.Fog(0, 30, 74); scene.background = scene.fog.color;
@@ -39,7 +40,7 @@ export function createWorld(scene, { mobile = false } = {}) {
   mc.bounds = { x0: X0, z0: Z0, x1: X0 + W, z1: Z0 + H };
 
   const api = {
-    riddle: built.riddle, heightAt: map.heightAt, waterAt: map.waterAt, collide: map.collide, areaAt: map.areaAt, spots, camps, loose, minimap: mc,
+    riddle: built.riddle, gates: GATES, breakWall, outside: p => p.z > IN ? null : Math.abs(p.x - 15) > 17 ? outside(p) : { x: GATE.x, z: GATE.z }, heightAt: map.heightAt, waterAt: map.waterAt, collide: map.collide, areaAt: map.areaAt, spots, camps, loose, minimap: mc,
     setTime() {}, // here the hour hangs on the place: gold over the water, night in the north. Tests may pin it with .hour
     pin: null, get night() { return U.uNight.value; },
     lightBeacon(i, instant) { lampGoal[i] = 1; if (instant) lamps[i] = 1; },
@@ -51,7 +52,7 @@ export function createWorld(scene, { mobile = false } = {}) {
       dt = Math.min(dt, 0.1); U.uTime.value += dt; U.uHero.value.copy(p); loose.update(dt, p);
       if (camera) PX.value = (viewH || 720) / (2 * Math.tan(camera.fov * Math.PI / 360));
       goal = api.pin ?? clamp((-32 - p.z) / 6); if (first) { first = false; time = goal; apply(); } if (time !== goal) { time += clamp(goal - time, -dt * 0.22, dt * 0.22); apply(); }
-      const nn = U.uNight.value; U.uDyn.value[3].set(p.x + 0.2, p.y + 1, p.z + 0.3, 5.2); U.uDynC.value[3].setRGB(0.62, 0.36, 0.15).multiplyScalar(nn * 0.3); if (p.z < IN) { U.uDyn.value[3].set(LAMP.x + .2, 1.1, LAMP.z + .3, 7); U.uDynC.value[3].setRGB(1.1, .6, .24).multiplyScalar(.95 + .05 * Math.sin(U.uTime.value * 9)); } // in the cave her own light is the lamp there
+      const nn = U.uNight.value; U.uDyn.value[3].set(p.x + 0.2, p.y + 1, p.z + 0.3, 5.2); U.uDynC.value[3].setRGB(0.62, 0.36, 0.15).multiplyScalar(nn * 0.3); if (p.z < IN && Math.abs(p.x - 15) > 17) { const [x, y, z, r, g, b] = light(p); U.uDyn.value[3].set(x, y, z, 7); U.uDynC.value[3].setRGB(r, g, b); } else if (p.z < IN) { U.uDyn.value[3].set(LAMP.x + .2, 1.1, LAMP.z + .3, 7); U.uDynC.value[3].setRGB(1.1, .6, .24).multiplyScalar(.95 + .05 * Math.sin(U.uTime.value * 9)); } // in the cave her own light is the lamp there
       if (pulse > 0) { pulse = Math.max(0, pulse - dt * 4); if (pulse === 0) U.uDynC.value[4].setRGB(0, 0, 0); else U.uDynC.value[4].multiplyScalar(Math.max(0, 1 - dt * 6)); }
       for (let i = 0; i < 4; i++) { if (lamps[i] !== lampGoal[i]) lamps[i] = Math.min(lampGoal[i], lamps[i] + dt * 0.7); const v = lamps[i], pop = v > 0 && v < 1 ? v * (1.6 - 0.6 * v) : v; if (list[nf + i].v !== v) { list[nf + i].v = v; flames.set(nf + i, pop); } U.uDynC.value[DYN[i]].setRGB(1.5, 0.72, 0.27).multiplyScalar(v * U.uFire.value * (0.95 + 0.05 * Math.sin(U.uTime.value * 11))); }
       for (const c of built.chests) if (c.open && c.t < 1 || c.b.rotation.x !== -1.9 * smooth(0, 1, c.t)) { c.t = Math.min(1, c.t + dt * 2.2); c.b.rotation.x = -1.9 * smooth(0, 1, c.t); }

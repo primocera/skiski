@@ -40,8 +40,9 @@ export function createGround(scene, map, mobile) {
       P.push(X0 + a / N, y - (skirt ? 0.7 : 0), Z0 + b / N); const s = Math.min(st, 2), dx = (at(a + s, b) - at(a - s, b)) / (2 * s / N), dz = (at(a, b + s) - at(a, b - s)) / (2 * s / N), l = Math.hypot(dx, 1, dz); Nn.push(-dx / l, 1 / l, -dz / l);
     }
     const w = n + 3; for (let j = 0; j < n + 2; j++) for (let k = 0; k < n + 2; k++) { const i = j * w + k; if (Math.abs(P[i * 3 + 1] - P[(i + w) * 3 + 1]) + 0 > 1e9) continue; I.push(i, i + w, i + 1, i + 1, i + w, i + w + 1); }
+    const cast = rough > 0.6 && !(mobile && ci * C >= 72), fine = I.length; if (mobile && cast && n === 48) { const o = P.length / 3; for (let j = 0; j <= n; j += 2) for (let k = 0; k <= n; k += 2) { const i = ((j + 1) * w + k + 1) * 3; P.push(P[i], P[i + 1] - 0.2, P[i + 2]); Nn.push(0, 1, 0); } for (let j = 0; j < 24; j++) for (let k = 0; k < 24; k++) { const i = o + j * 25 + k; I.push(i, i + 25, i + 1, i + 1, i + 25, i + 26); } } // phones: the shadow is thrown by a coarser copy of the same ground
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setIndex(I); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = rough > 0.6 && !(mobile && ci * C >= 72); m.matrixAutoUpdate = false; scene.add(m); tris += I.length / 3;
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = cast; if (I.length > fine) { g.setDrawRange(0, fine); m.onBeforeShadow = () => g.setDrawRange(fine, I.length - fine); m.onAfterShadow = () => g.setDrawRange(0, fine); } m.matrixAutoUpdate = false; scene.add(m); tris += fine / 3;
   }
   return tris;
 }

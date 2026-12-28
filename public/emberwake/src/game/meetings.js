@@ -46,7 +46,7 @@ export function createMeetings({ S, G, H, ui, sprites, audio, fx, save, give, ad
   return { get now() { return m; }, get next() { return next; }, set next(v) { next = v; }, meet, clear, place,
     spots(add) { if (!m?.a || G.fight) return; if (m.kind === 'trader') add(m.p, 2.8, 'Trade', () => G.shop.openSeller('trader', { ...TRADER, goods: m.goods }), .6); else if (m.st === 'safe') add(m.p, 2.8, 'Talk', thanks, .6); },
     update(dt) {
-      if (!m) { if (free() && Math.hypot(H.vx, H.vz) > 1) { next -= dt; if (next <= 0) { const k = count < 2 || last === 'imp' || Math.random() > .16 ? last === 'traveller' || last !== 'trader' && Math.random() < .5 ? 'trader' : 'traveller' : 'imp'; if (meet(k)) count++; else next = 2; } } if (next < 40 && LANDS.includes(G.region)) { sprites.pre('wayfolk'); if (next < 20) sprites.pre('impG'); } return; }
+      if (!m) { if (free() && Math.hypot(H.vx, H.vz) > 1) { next -= dt; if (next <= 0) { const k = count < 2 || last === 'imp' || Math.random() > .16 ? last === 'traveller' || last !== 'trader' && Math.random() < .5 && !W().spots.trader /* no second merchant where one stands already (user, 28 Dec) */ ? 'trader' : 'traveller' : 'imp'; if (meet(k)) count++; else next = 2; } } if (next < 40 && LANDS.includes(G.region)) { sprites.pre('wayfolk'); if (next < 20) sprites.pre('impG'); } return; }
       if (G.paused) { if (m.kind === 'trader') m.a.setAnim('traderT', { loop: true }); return; } m.t += dt; const d = far(m.f?.p || m.p);
       if (d > 48 && (m.st !== 'run')) { clear(); return; } if (m.f) return flee(dt);
       const a = m.a, look = () => a.face(H.p.x - m.p.x, H.p.z - m.p.z);

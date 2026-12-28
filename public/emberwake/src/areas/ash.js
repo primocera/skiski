@@ -3,8 +3,8 @@
 import { THREE, Kit, noise, fbm, lerp, clamp, smooth, mulberry, L } from './wood-kit.js';
 import { roadAt, segD, smoothLine, finish } from './engine.js';
 import { landSteps } from './land.js';
-import { MIST, PEAK, dome, volcano } from './ash-kit.js';
-const { sin, cos, abs, hypot, max, min, sqrt, PI, atan2 } = Math, BOX = [-112, -198, 224, 222], ARRIVE = { x: 0, z: 8 };
+import { MIST, PEAK, dome, volcano } from './ash-kit.js'; import * as SECRET from './ash-secret.js'; // the ways nobody shows her
+const { sin, cos, abs, hypot, max, min, sqrt, PI, atan2 } = Math, BOX = [-112, -198, 240, 222], ARRIVE = { x: 0, z: 8 };
 // ---- round the mountain: a is an angle in degrees, 0 south, 90 east, 180 north; r how far from the middle
 export const C = { x: 0, z: -88 }; const FOOT = 30, RIM = 85, P = (a, r) => [C.x + sin(a * PI / 180) * r, C.z + cos(a * PI / 180) * r], R0 = (x, z) => hypot(x - C.x, z - C.z), turn = (a, b) => abs(((a - b) % 360 + 540) % 360 - 180);
 const bbox = (p, m) => { const X = p.map(q => q[0]), Z = p.map(q => q[1]); return [min(...X) - m, max(...X) + m, min(...Z) - m, max(...Z) + m]; };
@@ -40,12 +40,12 @@ const foot = (x, z) => R0(x, z) - FOOT - (noise(x * .12 + 50, z * .12) - .5) * 4
 // the summit: a flat crater where Orsevar lies, and one way up to it, a stair of black stone between two rivers
 export const SUMMIT = { x: C.x, z: C.z, r: 12.6, y: 11.5 }; const UP = [P(8, 33.5), P(8, 11)], UPL = 22.5, stair = (x, z) => segD(x, z, UP[0], UP[1])[0], along = (x, z) => clamp(((x - UP[0][0]) * (UP[1][0] - UP[0][0]) + (z - UP[0][1]) * (UP[1][1] - UP[0][1])) / (UPL * UPL)), summitD = (x, z) => min(R0(x, z) - SUMMIT.r, stair(x, z) - 1.9);
 const land = (x, z) => max(.6 - rim(x, z), .6 - foot(x, z), z - ARRIVE.z - 4.4);
-const roomD = (x, z) => { const l = land(x, z); return min(summitD(x, z), l > .6 ? l : max(l, min(.4 - riverD(x, z), bridgeD(x, z)))); }; // below 0: where she may go
+const roomD0 = (x, z) => { const l = land(x, z); return min(summitD(x, z), l > .6 ? l : max(l, min(.4 - riverD(x, z), bridgeD(x, z)))); }, roomD = (x, z) => min(roomD0(x, z), SECRET.d(x, z)); // below 0: where she may go
 const ledge = v => { const b = Math.floor(v); return b + smooth(.1, .8, v - b); };
 // the mountain as ground: never steeper than the look of the camera, so that it hides nobody who walks behind it. Its full height is the one in ash-kit.js, for the wide view
 // k: the side turned to the camera may be steeper, a wall of black steps
 const slope = (s, k) => s <= 0 ? 0 : lerp(1.1, 2.2, k) * smooth(0, 1, s) + lerp(19, 22, k) * (min(s, 26) / 26) ** lerp(1.45, 1.35, k);
-function at(x, z) {
+function at0(x, z) {
   const [rd, ry] = roadAt(R, x, z), r = riverD(x, z), s = rim(x, z), f = -foot(x, z), du = sin(x * .055 + z * .10 + fbm(x * .03, z * .03) * 7), lee = du > 0 ? du : du * .4; let y = lee * 1.9 + (fbm(x * .05, z * .05) - .5) * 2.5 + 1;
   for (const c of camps) { const d = hypot(x - c.x, z - c.z); if (d < 9) y = lerp(y, 1.1, smooth(9, 3, d) * .7); }
   y = lerp(y, ry + .8, smooth(8, .5, rd) * .75); let near = 0; for (const b of BRIDGES) { if (abs(x - b.x) > 16 || abs(z - b.z) > 16) continue; const [v, u] = over(b, x, z), d = hypot(max(0, v), max(0, u)); if (d < 5) near = max(near, smooth(5, .8, d)); } y = lerp(y, TOP - .03, near);
@@ -55,9 +55,11 @@ function at(x, z) {
   if (f > -5) { const r0 = R0(x, z), sd = stair(x, z), north = smooth(.5, -.2, (z - C.z) / max(r0, 1)); y += 3.2 * north * smooth(12.8, 14.6, r0) * smooth(18.5, 15.5, r0) * (.7 + noise(x * .4, z * .4) * .6); y = lerp(y, SUMMIT.y + (fbm(x * .2, z * .2) - .5) * .5, smooth(15, 12.6, r0)); const t = along(x, z) * 1.12, h = 1 + (SUMMIT.y - 1) * min(1, t); up = smooth(3.4, 1.9, sd) * smooth(11, 13, r0); y = lerp(y, lerp(h, ledge(h / .55) * .55, .7), up); }
   return { y, path: up > .5 ? .8 : f > 0 ? 0 : smooth(.35, -.3, rd + (fbm(x * .7 + 30, z * .7) - .5) * 1.9), pave: 0, water: clamp(r, -2.9, 2.9) };
 }
+let G0 = null; // the heights before the secret ways were laid over them
+function at(x, z) { const o = at0(x, z), i = (x - BOX[0]) * 4, j = (z - BOX[1]) * 4, room = roomD0(x, z); if (G0 && i % 1 === 0 && j % 1 === 0) G0[j * (BOX[2] * 4 + 1) + i] = o.y; o.y = SECRET.ground(x, z, o.y, room); if (room > -.3 && SECRET.d(x, z) < .7) o.water = 2.9; return o; }
 const LIGHTS = RIVERS.flatMap(({ p }) => { const o = []; let left = 9; for (let i = 0; i < p.length - 1; i++) { const [a, b] = [p[i], p[i + 1]], l = hypot(b[0] - a[0], b[1] - a[1]); for (; left < l; left += 11) o.push({ x: lerp(a[0], b[0], left / l), z: lerp(a[1], b[1], left / l) }); left -= l; } return o; }).filter(l => R0(l.x, l.z) < 98 && R0(l.x, l.z) > 14);
 function* build(ctx) {
-  const { map, lamps, scene } = ctx, y = map.ground, q = mulberry(23), kits = new Map(), kit = (x, z) => { const k = Math.floor((x + 80) / 40) + "," + Math.floor((z + 138) / 40); return kits.get(k) || kits.set(k, new Kit()).get(k); }; let id = 0;
+  const { map, lamps, scene } = ctx, was = (x, z) => map.sample(G0, x, z), y = was, q = mulberry(23), kits = new Map(), top = new Kit(), vein = new Kit(), thatch = new Kit(), kit = (x, z) => { if (SECRET.skip(x, z, was(x, z), map.ground(x, z))) return SECRET.roof(x, z) ? top : new Kit(); const k = Math.floor((x + 80) / 40) + "," + Math.floor((z + 138) / 40); return kits.get(k) || kits.set(k, new Kit()).get(k); }; let id = 0;
   yield; ctx.sky = dome(ctx); ctx.far = yield* volcano(ctx); yield;
   const BLACK = ['#4a3c40', '#3c3238', '#54444a'], rock = (x, z, s, sy = .9, up = .1) => kit(x, z).rock(x, y(x, z) + s * up, z, s, sy, ++id * 1.7, BLACK[id % 3]), solid = (x, z, r) => map.solids.push({ x, z, r });
   // kept clear: ways, bridges, camps, both ends, the gate
@@ -81,28 +83,31 @@ function* build(ctx) {
   yield;
   for (const l of LIGHTS) lamps.push({ x: l.x, y: y(l.x, l.z) + .95, z: l.z, size: 9, c: [.10, .024, .003], k: .5, hex: '#ff6a20' });
   for (const [a, r] of [[10, 45], [-17, 52], [33, 40], [62, 47], [88, 53], [123, 39], [146, 45], [-144, 51], [-128, 40], [-88, 46], [-62, 41], [8, 66], [-18, 80], [34, 78], [70, 66], [88, 82], [124, 78], [148, 68], [-146, 72], [-126, 80], [-86, 70], [-64, 66]]) { const [x, z] = P(a, r); lamps.push({ x, y: y(x, z) + .3, z, size: 4, c: [.09, .02, .004], k: .3, hex: '#ff6a20' }); }
+  for (let i = map.solids.length - 1; i >= 0; i--) { const o = map.solids[i]; if (SECRET.skip(o.x, o.z, was(o.x, o.z), map.ground(o.x, o.z), .1)) map.solids.splice(i, 1); }
+  yield* SECRET.build(ctx, { was, riverD, top, vein, thatch, kit: (x, z) => { const k = Math.floor((x + 80) / 40) + ',' + Math.floor((z + 138) / 40); return kits.get(k) || kits.set(k, new Kit()).get(k); } }); G0 = null;
   // the pieces are put together here, one at a time, not in after(), which cannot wait
   const mat = ctx.stuff('ash-rock', 1, { nfrag: `{ vec3 wN = inverseTransformDirection(normal, viewMatrix); vec2 q = floor(vW.xz * 24.) / 24.; float m = texture2D(uNoise, q * .16 + floor(vW.y * 24.) / 24. * .11).b * .7 + texture2D(uNoise, q * .05).r * .3, up = smoothstep(.35, .85, wN.y); if (vU.w < .01) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.090, .064, .062), step(1. - .42 * up, m) * .85); }` });
   for (const k of kits.values()) if (k.p.length) { yield; const o = new THREE.Mesh(k.geo(), mat); o.castShadow = o.receiveShadow = true; scene.add(o); }
+  [ctx.lid, ctx.vein, ctx.thatch] = [top, vein, thatch].map((k, i) => { const o = new THREE.Mesh(k.geo(), i === 1 ? SECRET.fire(ctx.U, C.z) : mat); o.castShadow = i !== 1; o.receiveShadow = true; scene.add(o); return o; });
 }
-export const spots = { stone: { x: P(177, 51.5)[0], z: P(177, 51.5)[1] }, /* the riding stone lies on the island in the north, behind the mountain */ arrive: ARRIVE, spawn: ARRIVE, trader: { x: 4.4, z: 1.5, who: 'debt' }, chests: [], beacons: [], climbs: [], bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
+export const spots = { stone: { x: P(177, 51.5)[0], z: P(177, 51.5)[1] }, /* the riding stone lies on the island in the north, behind the mountain */ arrive: ARRIVE, spawn: ARRIVE, trader: { x: 4.4, z: 1.5, who: 'debt' }, chests: SECRET.chests, beacons: [], climbs: [], bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
 const CRACK = `float cw = abs(texture2D(uNoise, px * .052 + (nB.rb - .5) * .02).r - .5), hot = max(smoothstep(.55, .72, texture2D(uNoise, px * .016 + .37).b), .75 * smoothstep(30., 24., length(px - vec2(0., ${C.z}.))) * smoothstep(.42, .55, texture2D(uNoise, px * .023 + .11).b));`;
 const NAME = { id: 'ash', name: 'The Burning Sands' };
 const ash = { id: 'ash', name: NAME.name, areaAt: () => NAME, box: BOX, spots, camps, roomD, dry: 1, tall: 1, void: 999, seed: 12, night: 1, fire: 1, shadow: 25, east: 1, pitch: 46, grain: .85, lean: 1, at, build, mist: MIST, fog: ['#0a1a20', 900, 1200, '#0a1a20'], flowers: [], uniforms: { uAir: { value: 60 }, uPeak: { value: new THREE.Vector3(0, .45, -.9) } }, wind: [.12, .2, .5, 0], leaves: ['#3c705c'],
   sun: ['#b9a8d8', 2.6, [-6, 8, -3]], sky: ['#4c4668', '#3c1c18', 1.5], cover: ['#3a2c30', .5, 0],
   ground: `c = mix(vec3(.062, .052, .062), vec3(.135, .110, .118), smoothstep(.28, .72, big + rnd * .1)) * mix(vec3(1.), lay(px, 10.), .4); float rp = sin((px.y * 1.5 + px.x * .5 + (nA.r - .5) * 16.) * 2.4); c *= 1. + rp * .13 * (1. - m.g); ${CRACK} c = mix(c, c * .35, smoothstep(.030, .012, cw) * hot); float pt = smoothstep(.35, .62, m.g + rnd * .2); c = mix(c, mix(vec3(.150, .105, .092), vec3(.215, .152, .128), nB.r), floor(pt * 3. + .5) / 3. * .75); float cl = step(wn.y, .80 + (nB.b - .5) * .16); c = mix(c, mix(vec3(.055, .043, .048), vec3(.125, .095, .095), nB.r) * lay(side * .8, 3.), cl);`,
   groundGlow: `{ vec2 px = floor(vW.xz * 24.) / 24.; vec4 nB = texture2D(uNoise, px * .21); ${CRACK} float ho = hot * (1. - smoothstep(.2, .5, texture2D(uMask, maskUv(px)).g)); totalEmissiveRadiance += mix(vec3(1.0, .13, .012), vec3(2.0, .85, .18), smoothstep(.010, .0, cw)) * smoothstep(.017, .006, cw) * ho * 1.15 + vec3(.42, .06, .005) * smoothstep(.075, .0, cw) * ho * .45; float wd = texture2D(uMask, maskUv(vW.xz)).r * 6. - 3.; float l = smoothstep(.45, -.25, wd); if (l > 0.) { vec2 fd = normalize(px - vec2(0.0, ${C.z}.0) + .01) * 2.6; float f0 = fract(uTime * .11), f1 = fract(uTime * .11 + .5), fk = abs(f0 * 2. - 1.); vec2 p0 = px - fd * f0, p1 = px - fd * f1 + 31.; float a = mix(texture2D(uNoise, p0 * .045).r, texture2D(uNoise, p1 * .045).r, fk), b = mix(texture2D(uNoise, p0 * .13).b, texture2D(uNoise, p1 * .13).b, fk), cr = smoothstep(.055, .006, abs(a - .5)) + smoothstep(.60, .78, b) * .45; diffuseColor.rgb *= 1. - l; totalEmissiveRadiance = mix(totalEmissiveRadiance, mix(vec3(.34, .030, .002), vec3(1.7, .52, .07), clamp(cr * cr, 0., 1.)), l); } }`,
-  after(ctx) { ash.ctx = ctx; },
+  after(ctx) { ctx.secret = SECRET.after(ctx); ash.ctx = ctx; },
   air: [{ n: 300, size: .07, vert: 'p += vec3(sin(t + s * 40.) * .8 + t * .8, t * (.7 + s), cos(t * .7 + s * 50.) * .6); k = .6 + s * .8; c = vec4(vec3(1.6, .50, .10), .55 + .4 * sin(t * 5. + s * 60.));' }, { n: 420, size: .05, solid: 1, vert: 'p += vec3(t * (1.2 + s), -t * (.5 + s * .4), t * .3); k = .7 + s * .8; c = vec4(vec3(.34, .29, .29), .5);' }] };
 export const createAsh = (...a) => finish(steps(...a));
 export function* steps(scene, opts) {
-  const w = yield* landSteps(scene, ash, opts), { ctx } = ash, { U } = w, D = new THREE.Vector3(), GLOW = new THREE.Color('#ff5a14'), near = LIGHTS.map(l => ({ ...l, d: 0 })); ash.ctx = null; let warm = false; yield;
-  { const c = w.minimap, g = c.getContext('2d'), m = g.createImageData(c.width, c.height); for (let j = 0, i = 0; j < c.height; j++) for (let k = 0; k < c.width; k++, i += 4) { if (k % 64 === 63) yield; const x = BOX[0] + k / 2, z = BOX[1] + j / 2, d = roomD(x, z), n = ((k + j) & 1) * 4, o = riverD(x, z) < .4 && rim(x, z) > 0 && bridgeD(x, z) > 0 && R0(x, z) > 5 ? [214, 92, 30] : summitD(x, z) < 0 ? [140, 112, 104] : foot(x, z) < 0 ? (h => R0(x, z) < 5 ? [255, 176, 70] : [58 + h * 42, 40 + h * 22, 46 + h * 8])(1 - R0(x, z) / FOOT) : d > .5 ? [16, 14, 20] : d > -.3 ? [58, 46, 58] : ctx.map.sample(ctx.map.path, x, z) > .5 ? [140, 112, 104] : [88, 70, 84]; m.data.set([o[0] + n, o[1] + n, o[2] + n, 255], i); } g.putImageData(m, 0, 0); } // the small map in the colours of ash and fire
-  const api = { far: 400, safe: () => null, warm() { warm = true; },
+  G0 = new Float32Array((BOX[2] * 4 + 1) * (BOX[3] * 4 + 1)); const w = yield* landSteps(scene, ash, opts), { ctx } = ash, { U } = w, D = new THREE.Vector3(), GLOW = new THREE.Color('#ff5a14'), near = LIGHTS.map(l => ({ ...l, d: 0 })); ash.ctx = null; let warm = false; yield;
+  { const c = w.minimap, g = c.getContext('2d'), m = g.createImageData(c.width, c.height); for (let j = 0, i = 0; j < c.height; j++) for (let k = 0; k < c.width; k++, i += 4) { if (k % 64 === 63) yield; const x = BOX[0] + k / 2, z = BOX[1] + j / 2, d = roomD0(x, z), n = ((k + j) & 1) * 4, o = riverD(x, z) < .4 && rim(x, z) > 0 && bridgeD(x, z) > 0 && R0(x, z) > 5 ? [214, 92, 30] : summitD(x, z) < 0 ? [140, 112, 104] : foot(x, z) < 0 ? (h => R0(x, z) < 5 ? [255, 176, 70] : [58 + h * 42, 40 + h * 22, 46 + h * 8])(1 - R0(x, z) / FOOT) : d > .5 ? [16, 14, 20] : d > -.3 ? [58, 46, 58] : ctx.map.sample(ctx.map.path, x, z) > .5 ? [140, 112, 104] : [88, 70, 84]; m.data.set([o[0] + n, o[1] + n, o[2] + n, 255], i); } g.putImageData(m, 0, 0); } // the small map in the colours of ash and fire
+  const api = { far: 400, safe: () => null, warm() { warm = true; }, peril: (p, dt) => ctx.secret.step(dt, p), secret: ctx.secret,
     heightAt: (x, z) => bridgeD(x, z) < .2 ? max(TOP, w.heightAt(x, z)) : w.heightAt(x, z),
     // 0..1: how far the camera of the game comes down when she arrives, so that she sees the gate and the volcano
     vista: p => smooth(-5, 2, p.z) * smooth(17, 9, abs(p.x)), view: { pitch: 51, fov: 36, up: 5.3, back: -20, far: 400 },
-    update(dt, p, camera, h) { w.update(dt, p, camera, h);
+    update(dt, p, camera, h) { w.update(dt, p, camera, h); ctx.lid.visible = !SECRET.under(p); ctx.thatch.visible = !SECRET.home(p); ctx.vein.visible = hypot(p.x - 4, p.z + 113) < 50;
       const e = warm || !camera || (camera.getWorldDirection(D), Math.asin(clamp(D.y, -1, 1)) + (camera.fov * .5 + 1) * PI / 180 > -.42); ctx.U.uPeak.value.set(C.x, PEAK, C.z).sub(camera ? camera.position : ZERO).normalize(); ctx.sky.visible = ctx.far.visible = e; warm = false; // from the play camera neither can be seen
       for (const l of near) l.d = hypot(l.x - p.x, l.z - p.z + 3); near.sort((a, b) => a.d - b.d); [0, 1, 2, 5].forEach((s, i) => { const l = near[i]; U.uDyn.value[s].set(l.x, 1, l.z, 13); U.uDynC.value[s].copy(GLOW).multiplyScalar(.75 * smooth(27, 18, l.d)); }); } }; // 4 is the flash of a blow
   const own = Object.getOwnPropertyDescriptors(api); return new Proxy(api, { get: (o, k) => k in own ? o[k] : w[k], has: (o, k) => k in own || k in w, set: (o, k, v) => { w[k] = v; return true; } });

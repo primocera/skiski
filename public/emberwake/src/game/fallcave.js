@@ -2,9 +2,9 @@
 import { GATE, ROOM, IN } from '../east/cave-at.js';
 const DEEP = -134.25, OUT = -193.75, IN_AT = [ROOM.x + .1, -194.6], OUT_AT = [GATE.x, -132.95], clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
 export function createFallCave({ G, H, audio, fx, post, mount, moveCamera, place, save, near: soon, deep }) {
-  let t = -1, to = null, dimmed = false, wet = false, asked = false; const within = () => H.p.z < IN;
+  let t = -1, to = null, dimmed = false, wet = false, asked = false; const within = () => H.p.z < IN && Math.abs(H.p.x - ROOM.x) < 16;
   return {
-    within, seen: p => p.z < IN ? { x: GATE.x, z: GATE.z } : p, // on the map she stands at the falls
+    within,
     update(dt, land, busy) {
       if (land !== 'east' || busy) { t = -1; dimmed = false; return; } const p = H.p, inside = within();
       if (t < 0) {

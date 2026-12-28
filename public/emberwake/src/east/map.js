@@ -7,7 +7,7 @@ import { NRIVERS, NPATHS, NDECKS, NRAISED, NWALLS, NCOLUMNS, NFIRES, NSPOTS, NCA
 import { RIGHT, RIGHT_LAKE, EPATHS, POND, ECAMPS, ECHEST_AT, EWALLS, ECOLUMNS, EFIRES } from './right.js';
 import { PLACES, solidsOf, isNear } from '../game/riddle-places.js';
 export { YARD, TOWER, FALLS };
-import { CAVE_CHEST, CAVE_FIRES, ledge, ledgeY } from './cave-at.js';
+import { WAY_CHESTS, WAY_FIRES, OAKS, shut } from './ways.js'; import { CAVE_CHEST, CAVE_FIRES, ledge, ledgeY } from './cave-at.js';
 export const WL = -0.55; // water level
 export const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -132,6 +132,7 @@ export const trees = [], bushes = [], rocks = [], solids = [];
   for (const c of spots.chests) B(c.x, c.z, 0.5, 0.34); for (const b of spots.beacons) C(b.x, b.z, 0.95); C(spots.well.x, spots.well.z, 1.05);
   for (let a = -2.35; a < 2.36; a += 0.24) if (Math.abs(a) < 2.3) C(TOWER.x - Math.sin(a) * TOWER.r, TOWER.z - Math.cos(a) * TOWER.r, 0.42); // shell of the tower, open to the south
   for (const f of spots.fish) C(f.x - 1.15, f.z + 0.05, 0.3);
+  spots.chests.push(...WAY_CHESTS); fires.push(...WAY_FIRES); for (const o of OAKS) trees.push({ ...o, kind: 'oak', alt: 0 }); // after everything that is laid out by chance
   B(LP.tent.x, LP.tent.z + 0.36, 1.1, 1); C(LP.menhir.x, LP.menhir.z, 0.42); B(LP.bench.x, LP.bench.z, 0.85, 0.25); B(LP.box.x, LP.box.z, 0.3, 0.28); C(LP.shrine.x, LP.shrine.z, 0.55); C(LP.crag.x, LP.crag.z, 1.5); C(LP.pack.x, LP.pack.z, 0.4); B(props.cart.x, props.cart.z, 1.2, 0.8);
 }
 
@@ -166,7 +167,7 @@ export function buildMap() {
   for (const s of solids) { const R = (s.r || Math.hypot(s.hx, s.hz)) + 1.6; put(s.x - R, s.x + R, s.z - R, s.z + R, (i, x, z) => { const d = boxD(s, x, z); if (d < solidD[i]) solidD[i] = d; }); }
   for (let j = 0, i = 0; j < GH; j++) for (let k = 0; k < GW; k++, i++) {
     const a = Y[i], s = Math.max(k ? Math.abs(a - Y[i - 1]) : 9, k < GW - 1 ? Math.abs(a - Y[i + 1]) : 9, j ? Math.abs(a - Y[i - GW]) : 9, j < GH - 1 ? Math.abs(a - Y[i + GW]) : 9);
-    blocked[i] = solidD[i] < 0.02 || (!deck[i] && (water[i] < 0.05 || s > 0.34)) || E[i] < 0.35 ? 1 : 0;
+    blocked[i] = solidD[i] < 0.02 || (!deck[i] && (water[i] < 0.05 || s > 0.34)) || E[i] < 0.35 || shut(X0 + k / N, Z0 + j / N) ? 1 : 0;
   }
   const inn = edt(blocked, GW, GH, 1 / N), out = edt(blocked.map(v => 1 - v), GW, GH, 1 / N), D = F();
   for (let i = 0; i < n; i++) D[i] = inn[i] - out[i] + (blocked[i] ? 0.12 : -0.12);
@@ -184,6 +185,6 @@ export function buildMap() {
     }
     return pos;
   };
-  const areaAt = (x, z) => z > -44 ? { id: 'emere', name: 'Millrace Water' } : z > -77 && x < -4 ? { id: 'wood', name: 'The Rootwood' } : z > -80 ? { id: 'yard', name: 'The Bellwright Yard' } : z > -114 ? { id: 'falls', name: 'Truss Falls' } : { id: 'tower', name: 'The Hollow Tower' };
+  const areaAt = (x, z) => z < -170 && Math.abs(x - 15) > 17 ? null : z > -44 ? { id: 'emere', name: 'Millrace Water' } : z > -77 && x < -4 ? { id: 'wood', name: 'The Rootwood' } : z > -80 ? { id: 'yard', name: 'The Bellwright Yard' } : z > -114 ? { id: 'falls', name: 'Truss Falls' } : { id: 'tower', name: 'The Hollow Tower' };
   return { G, Y, D, water, path, pave, solidD, sample, heightAt, waterAt, collide, areaAt, gate, ground: (x, z) => sample(G, x, z) };
 }

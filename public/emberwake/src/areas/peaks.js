@@ -131,18 +131,18 @@ export const createPeaks = (...a) => finish(steps(...a));
 export function* steps(scene, opts) {
   memo = new Float64Array(MW * MH * 5); G0 = new Float32Array((BOX[2] * 4 + 1) * (BOX[3] * 4 + 1)); const w = yield* landSteps(scene, peaks, opts), { storm, U, lair: nest } = peaks.ctx; let shut = 0, goal = 0, next = 4, warm = false;
   // ice that grows across the gate while she fights
-  const gate = storm.gate(w.heightAt(GATE.x, GATE.z)); scene.add(gate);
-  const api = {
+  const gate = storm.gate(w.heightAt(GATE.x, GATE.z)); scene.add(gate); const white = SECRET.whiteout(scene, (x, z) => w.heightAt(x, z));
+  const api = { bare: SECRET.hidden2,
     heightAt: (x, z) => onBridge(x, z) ? deckY(z) : z < -54 ? onPlanks(x, z) ?? w.heightAt(x, z) : w.heightAt(x, z),
     collide: (p, r = .35) => { w.collide(p, r); if (goal && Math.abs(p.z - GATE.z) < r + .5 && Math.abs(p.x - GATE.x) < 3) p.z = GATE.z + (p.z > GATE.z ? 1 : -1) * (r + .5); return p; },
     // Skaldra as she is seen from below: true = she sits on her crag, false = she leaves it (flies down to the floor in 1.3 s, or is simply gone)
     lair(on, instant) { nest.set(!!on, instant); }, get lairOn() { return nest.on; }, get lairFlying() { return nest.flying; },
     setGate(open, instant) { goal = open ? 0 : 1; if (instant) shut = goal; }, get gateShut() { return !!goal; },
     // lightning on the land at (x, z): bolt, light on the ground, the sky goes pale. far: only somewhere behind the summit
-    strike(x, z) { storm.hit(x, api.heightAt(x, z), z); }, onThunder: null, far: 330, warm() { warm = true; gate.visible = true; storm.show(); nest.show(); }, safe: () => null,
+    strike(x, z) { storm.hit(x, api.heightAt(x, z), z); }, onThunder: null, far: 330, warm() { warm = true; white.show(); gate.visible = true; storm.show(); nest.show(); }, safe: () => null,
     // 0..1: how far the camera of the game should come down here, so that the summit is seen (arrival and bridge, and once more at the gate)
     vista: p => Math.max(smooth(-27, -17, p.z) * smooth(24, 13, p.x), lerp(.34, .86, smooth(-70.5, -74, p.z) * smooth(6, 2.5, Math.abs(p.x))) * smooth(-63.5, -67.5, p.z) * smooth(-84.5, -78.5, p.z)), view: { pitch: 41, fov: 24, up: 6.4, back: -8, far: 330 },
-    update(dt, p, cam, h) { w.update(dt, p, cam, h); if (warm) { warm = false; return; } dt = Math.min(dt, .1); if (shut !== goal) shut = goal > shut ? Math.min(1, shut + dt * 2.6) : Math.max(0, shut - dt * 1.6); gate.visible = shut > 0; gate.scale.y = Math.max(.001, shut * shut * (3 - 2 * shut)); if ((next -= dt) < 0) { next = 5 + Math.random() * 7; storm.far(); api.onThunder?.('far', .25 + Math.random() * .3); } storm.update(dt); nest.update(dt); const deck = lerp(-7.6, 26.5, smooth(9, 36, p.y)), gap = deck - U.uDeck.value; U.uDeck.value += gap * (Math.abs(gap) > 14 ? 1 : Math.min(1, dt * 1.5)); /* the cloud comes up after her */ },
+    update(dt, p, cam, h) { w.update(dt, p, cam, h); if (warm) { warm = false; return; } white.update(dt, p, cam); dt = Math.min(dt, .1); if (shut !== goal) shut = goal > shut ? Math.min(1, shut + dt * 2.6) : Math.max(0, shut - dt * 1.6); gate.visible = shut > 0; gate.scale.y = Math.max(.001, shut * shut * (3 - 2 * shut)); if ((next -= dt) < 0) { next = 5 + Math.random() * 7; storm.far(); api.onThunder?.('far', .25 + Math.random() * .3); } storm.update(dt); nest.update(dt); const deck = lerp(-7.6, 26.5, smooth(9, 36, p.y)), gap = deck - U.uDeck.value; U.uDeck.value += gap * (Math.abs(gap) > 14 ? 1 : Math.min(1, dt * 1.5)); /* the cloud comes up after her */ },
   };
   memo = null; const own = Object.getOwnPropertyDescriptors(api);
   return new Proxy(api, { get: (o, k) => k in own ? o[k] : w[k], has: (o, k) => k in own || k in w, set: (o, k, v) => { if (k in own) o[k] = v; else w[k] = v; return true; } });

@@ -5,6 +5,7 @@ import { road, roadAt } from './engine.js';
 import { landSteps } from './land.js';
 import { finish } from './engine.js';
 import { north } from './cliff.js'; import { clearPlace, dressPlace, partsOf } from '../game/riddle-places.js';
+import { ledges, chests, climbs, build as hiddenWays } from './high-secret.js';
 import { makePond, pondWater, pondBank, fishingPlace } from './pond.js';
 const { sin, cos, abs, hypot, max, min, exp } = Math;
 const CLOUD = -6.2, BOX = [-48, -224, 96, 256];
@@ -24,7 +25,7 @@ const rim = (x, z) => { const b = 22 * smooth(-7, 5, z), e = 32 + 3 * sin(z * .0
 const edgeOfWood = x => -1.4 + 15 * exp(-((x / 8.5) ** 4)) + (noise(x * .35 + 4, 2) - .5) * 4 * smooth(5, 9, abs(x));
 const walk1 = (x, z, stand = GROVES) => { let d = max(1.3 - rim(x, z), abs(x) - 34, (z - edgeOfWood(x)) * .7); for (const [a, b, r] of stand) d = max(d, r - hypot(x - a, z - b)); for (const [a, b, r] of TORS) d = max(d, r - hypot(x - a, z - b)); return d + (noise(x * .8 + 4, z * .8) - .5) * .7; };
 const stepD = (x, z) => { let d = -9; for (const s of STEPS) if (x > s[0] && x < s[1] && s[3] * stepK(s, x) > .75) d = max(d, .75 - abs(z - stepZ(s, x))); return d; };
-const walk = (x, z) => max(walk1(x, z), stepD(x, z)), roomD = (x, z) => min(z < -95 ? 9 : TARN.near(x, z) ? max(walk1(x, z, OPEN), stepD(x, z), .3 - TARN.d(x, z)) : walk(x, z), z < -84 ? north.roomD(x, z) : 9); // below 0: where she may go
+const walk = (x, z) => max(walk1(x, z), stepD(x, z)), room0 = (x, z) => min(z < -95 ? 9 : TARN.near(x, z) ? max(walk1(x, z, OPEN), stepD(x, z), .3 - TARN.d(x, z)) : walk(x, z), z < -84 ? north.roomD(x, z) : 9); // below 0: where she may go
 const snowAt = (x, z) => smooth(-50, -80, z + (fbm(x * .12 + 7, z * .12) - .5) * 16);
 // the tarn lies where the third of the groves would stand, just before the first snow
 const OPEN = GROVES.filter((_, i) => i !== 2), TARN = makePond({ x: -8.4, z: -55.2, a: 4.6, b: 3.2 }, (x, z) => at(x, z, true).y), FISH = TARN.fish(1);
@@ -39,6 +40,7 @@ function at(x, z, dry) {
   for (const [a, b, r, top] of STACKS) { const d = hypot(x - a, (z - b) * 1.1) + (noise(x * .5, z * .5) - .5) * 1.8 - r; if (d < 5) y = max(y, top - max(0, d + r) * .16 - max(0, d) * 4.2); }
   return { y, path: smooth(.3, -.3, rd + (fbm(x * .7 + 30, z * .7) - .5) * 1.5), pave: snowAt(x, z), water: clamp(s, -2.9, 2.9) };
 }
+const LEDGE = ledges((x, z) => at(x, z).y, north.wall), roomD = (x, z) => min(room0(x, z), LEDGE.d(x, z)); // ways nobody told her about
 function floorStep(v) { const b = Math.floor(v); return b + smooth(.1, 1, v - b); } // ledges in the cliff
 const ROCK = ['#949ba4', '#a3a9b1', '#838a94'];
 // the far mountains: one sheet of ridges in a wide ring round the north
@@ -91,10 +93,11 @@ function* build(ctx) {
   yield;
   const st = mobile ? .35 : .25; for (let z = -89; z < 17; z += st) for (let x = -36; x < 36; x += st) { const X = x + (r() - .5) * st * 1.7, Z = z + (r() - .5) * st * 1.7, k = r(), e = rim(X, Z); if (e < .3 + k * .5 || Z > edgeOfWood(X) + 4) continue; const cl = noise(X * .32, Z * .32) * .65 + noise(X * .09 + 5, Z * .09) * .45, sn = snowAt(X, Z); if (k > (.10 + cl * .92) * (1 - .86 * sn) || map.sample(map.path, X, Z) > .3 || map.sample(map.solidD, X, Z) < .05 || stepD(X, Z) > .1 || TARN.d(X, Z) < .25) continue;
     const v = .74 + fbm(X * .1, Z * .1) * .55, dry = smooth(.5, .72, noise(X * .13 + 30, Z * .13)); grass.push({ x: X, y: y(X, Z) - .03, z: Z, w: r(), a: r() * 6.28, h: (.34 + cl * .98) * (1 - .35 * sn), c: [[104, 150, 196], [146, 152, 212], [116, 104, 226]].map(([a, b, c]) => min(255, lerp(lerp(a, b, dry), c, sn) * v)).concat(255) }); }
+  hiddenWays({ top: (x, z) => north.heightAt(x, z, y) }, LEDGE, kit);
   clearPlace('high', ctx); dressPlace('high', kit, L, y); // the two stone figures: game/riddles.js
 }
-export const spots = { arrive: { x: .2, z: 8.6 }, spawn: { x: .2, z: 8.6 }, next: north.next, chests: [], beacons: [], fish: [FISH], climbs: [], bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
-const high = { id: 'high', name: 'The Highlands', areaAt: (x, z) => z < -88 ? north.NAME : { id: 'high', name: 'The Highlands' }, box: BOX, spots, camps: [...camps, ...RAMS, ...north.field], roomD, dry: 1, tall: 1, void: 999, seed: 8, night: 1, fire: 1.6, shadow: 23, east: 1, pitch: 46, grain: .85, lean: 1, dim: z => lerp(1, .62, smooth(-76, -96, z)), at, build, parts: (scene, o) => ({ riddle: partsOf('high', { ...o, THREE, scene, L, mat: o.stuff('chest', 0), y: o.map.ground }), update() {} }), mist: MIST, lantern: [6, '#ffa050', .42],
+export const spots = { arrive: { x: .2, z: 8.6 }, spawn: { x: .2, z: 8.6 }, next: north.next, chests, beacons: [], fish: [FISH], climbs, bossGate: { x: 0, z: 9999 }, bossCentre: { x: 0, z: 9999 } };
+const high = { id: 'high', name: 'The Highlands', areaAt: (x, z) => z < -88 ? north.NAME : { id: 'high', name: 'The Highlands' }, box: BOX, spots, camps: [...camps, ...RAMS, ...north.field], roomD, mapD: room0, dry: 1, tall: 1, void: 999, seed: 8, night: 1, fire: 1.6, shadow: 23, east: 1, pitch: 46, grain: .85, lean: 1, dim: z => lerp(1, .62, smooth(-76, -96, z)), at, build, parts: (scene, o) => ({ riddle: partsOf('high', { ...o, THREE, scene, L, mat: o.stuff('chest', 0), y: o.map.ground }), update() {} }), mist: MIST, lantern: [6, '#ffa050', .42],
   sun: ['#b4cdf6', 3.9, [-8, 10, -6]], sky: ['#5a80ab', '#3a4a50', 1.95], fog: ['#0f1e30', 900, 1200, '#16222f'], cover: ['#48624a', .5, 0], wind: [.16, .20, .55, 0], leaves: ['#3c705c', '#457c5e', '#34655d'], flowers: [], uniforms: { uAir: { value: 60 }, uFlash: { value: 0 }, uDeck: { value: -9 } },
   treeTop: `if (vK > .5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.50, .60, .74), smoothstep(.42, .85, vS) * .7 * ${SNOW});`,
   // the wind is seen on the ground as well: the same waves that bend the blades run over it as a paler sheen
@@ -115,7 +118,7 @@ export function* steps(scene, opts) {
   const beyond = ctx.scene.children.filter(o => { const g = o.geometry; if (!o.isMesh || g.isInstancedBufferGeometry || S.includes(o) || o === ctx.sky || o === ctx.far) return false; g.boundingSphere || g.computeBoundingSphere(); const b = o.boundingSphere || g.boundingSphere; return b.center.z < -92; }); // not in the picture from the wood
   const south = { pitch: 30, fov: 20, up: 3.2, back: -5, far: 330 }, up = { pitch: 41, fov: 24, up: 6.4, back: -8, far: 400 }; let view = south;
   const api = { far: 400, safe: () => null, look: null, wares: () => ctx.stuff('chest', 0), get view() { return view; }, warm() { warm = true; }, lair(on, instant) { N.lair.set(!!on, instant); },
-    heightAt: (x, z) => z < -82 ? north.heightAt(x, z, w.heightAt) : w.heightAt(x, z),
+    heightAt: (x, z) => LEDGE.heightAt(x, z, z < -82 ? north.heightAt(x, z, w.heightAt) : w.heightAt(x, z)),
     // 0..1: how far the camera of the game may come down, so that the long view is seen: once when she comes out of the wood, once at the edge where the bridges begin
     vista: p => max(smooth(5, -2, p.z) * smooth(-17, -9, p.z) * smooth(9, 5, abs(p.x - 1)), smooth(-73, -80, p.z) * smooth(-96, -87, p.z) * smooth(12, 6, abs(p.x - 1))),
     update(dt, p, camera, h) { w.update(dt, p, camera, h); view = p.z < -45 ? up : south; const no = p.z < -56, e = warm || !camera || (camera.getWorldDirection(V), Math.asin(clamp(V.y, -1, 1)) + (camera.fov * .5 + 1) * Math.PI / 180 > -.12);
