@@ -1,6 +1,6 @@
 // The whole adventure: hero, story, fishing, food, travel. Foes, boss and ground warnings live in game/.
 import { createTunnel } from './game/tunnel.js'; import { createTurnWood } from './game/turnwood.js';
-import { createFogfish } from './game/fogfish.js';
+import { createFogfish } from './game/fogfish.js'; import { createVoice } from './game/voice.js'; import { CAPES as CAPE_KIND } from './game/capes.js';
 import { createBehind } from './areas/behind.js';
 import * as THREE from 'three';
 import { TRIAL } from './try.js'; import { said } from './keys.js'; import { WEAPONS, SKILLS, PARRY, DODGE, FOES, ITEMS, DISHES, MUSH, BUFFS, CHESTS, ECHESTS, DCHESTS, HCHESTS, CHESTS2, MATS, MAT, CH2, NAMES2, CHAPTER, LIVES, STORY, TALK, cook, DEG } from './data.js';
@@ -35,7 +35,7 @@ export function createGame(X) {
   const spawn0 = G.foes.spawn; G.foes.spawn = (...a) => G.foes.wrap(spawn0(...a));
   G.save = save; G.arrows = createArrows(G); G.shop = createShop(G);
   const { foes, tells } = G, warden = G.boss; let boss = warden; // whoever is fighting right now
-  G.setBoss = b => { boss = G.boss = b || warden; }; const guards = G.guards = ['rootback', 'gravewarden'].map(k => createGuardian(G, k)), skaldra = createSkaldra(G); guards.push(skaldra, createGreat(G, 'nythera'), createGreat(G, 'orsevar'), createThorn(G, SPLINTER), createWorldSerpent(G)); const atHome = g => g === skaldra ? land === 'peaks' : g.D.land ? land === g.D.land : east; const omen = G.omen = createOmen(G, () => CH2[land] && land !== 'sea' && land !== 'peaks' && !S.guards?.skaldra && G.started && !cine && !cross && !G.calm && !G.fight && !fog.on && H.st !== 'dead');
+  G.setBoss = b => { boss = G.boss = b || warden; }; const guards = G.guards = ['rootback', 'gravewarden'].map(k => createGuardian(G, k)), skaldra = createSkaldra(G); guards.push(skaldra, createGreat(G, 'nythera'), createGreat(G, 'orsevar'), createThorn(G, SPLINTER), createWorldSerpent(G)); G.inp = inp; const voice = G.voice = createVoice(G, () => [warden, ...guards], () => CAPE_KIND[S.cape]); const atHome = g => g === skaldra ? land === 'peaks' : g.D.land ? land === g.D.land : east; const omen = G.omen = createOmen(G, () => CH2[land] && land !== 'sea' && land !== 'peaks' && !S.guards?.skaldra && G.started && !cine && !cross && !G.calm && !G.fight && !fog.on && H.st !== 'dead');
   G.guardDead = (b, D) => { const n = S.guards[b.id] = (S.guards[b.id] || 0) + 1; setTimeoutG(() => { ui.banner(D.title, D.rest); audio.sfx('treasure'); for (let i = 0; i < 8; i++) addPick('ember', b.p.x, b.p.z, { pop: 1, n: Math.ceil(D.embers / 8 * (n > 1 ? .5 : 1)) }); setTimeoutG(G.smile, 1.5); if (n === 1) { S.maxHp += 15; H.hp = S.maxHp; setTimeoutG(() => ui.toast(D.win, 'heart'), 3); } save(true); }, 2.2); };
 
   // ---------- small helpers ----------
@@ -152,8 +152,8 @@ export function createGame(X) {
   // Returns 'evade' | 'perfect' | 'guard' | 'hit'. A blow that lands waits one short grace moment, so a late press still counts.
   G.strike = (dmg, src, shot = null, red = false) => {
     if (H.st === 'dead' || G.calm || H.inv > 0) return 'evade';
-    if (H.st === 'dodge' && H.t < DODGE.to) { if (!H.evaded) { H.evaded = 1; H.en = Math.min(100, H.en + 5); audio.sfx('evade'); ui.word(H.p, 'Dodged', 0); } return 'evade'; }
-    if (H.st === 'parry' && !red) { if (H.t < PARRY.perfect || shot && S.own.counter && H.t < PARRY.guard) { perfect(src, shot); return 'perfect'; } if (H.t < PARRY.guard) { audio.sfx('guard'); fx.hit(V.copy(H.p).setY(H.p.y + 1), { x: H.dx, z: H.dz }, false); damage(dmg * .3, src, true); return 'guard'; } }
+    if (H.st === 'dodge' && H.t < DODGE.to) { if (!H.evaded) { H.evaded = 1; H.en = Math.min(100, H.en + 5); audio.sfx('evade'); voice.dodged(); ui.word(H.p, 'Dodged', 0); } return 'evade'; }
+    if (H.st === 'parry' && !red) { if (H.t < PARRY.perfect || shot && S.own.counter && H.t < PARRY.guard) { perfect(src, shot); return 'perfect'; } if (H.t < PARRY.guard) { audio.sfx('guard'); voice.guarded(); fx.hit(V.copy(H.p).setY(H.p.y + 1), { x: H.dx, z: H.dz }, false); damage(dmg * .3, src, true); return 'guard'; } }
     if (!H.pend) H.pend = { dmg, src, shot, red, t: PARRY.grace }; return 'hit';
   };
   function perfect(src, shot) {
@@ -162,7 +162,7 @@ export function createGame(X) {
   }
   function damage(dmg, src, guarded) {
     dmg = Math.round(dmg * (H.buffs.stone ? .5 : H.buffs.ward ? .65 : 1)); H.hp -= dmg; S.hp = H.hp; const x = H.p.x - src.p.x, z = H.p.z - src.p.z, l = Math.hypot(x, z) || 1; H.kx += x / l * (guarded ? 3 : 7); H.kz += z / l * (guarded ? 3 : 7);
-    ui.hurt(guarded ? .3 : 1); if (!guarded) { hero.flash('#ff5a40'); audio.sfx('of-flesh', { vol: .8 }); audio.sfx('herhurt'); G.stop(.06); G.shake(.45); nudge.set(x / l * .5, z / l * .5); fx.number(V.set(H.p.x, H.p.y + 2, H.p.z), dmg, false); }
+    ui.hurt(guarded ? .3 : 1); if (!guarded) { hero.flash('#ff5a40'); audio.sfx('of-flesh', { vol: .8 }); voice.hurt(dmg); G.stop(.06); G.shake(.45); nudge.set(x / l * .5, z / l * .5); fx.number(V.set(H.p.x, H.p.y + 2, H.p.z), dmg, false); }
     if (H.hp <= 0 && !G.shop.onDeath()) return fall(); if (!guarded) { H.inv = .7; if (H.mount && rolling() > .6) return; if (H.mount) mount(false); cancelFish(); go('hurt'); setAnim('hurt'); }
   }
   // the gaze of a basilisk: grey and still for a moment
@@ -183,7 +183,7 @@ export function createGame(X) {
   function dodge() { if (H.cool > 0) return false; const w = wantDir(); H.rx = w ? w.x : H.dx * (boss.on || G.fight ? -1 : 1); H.rz = w ? w.z : H.dz * (boss.on || G.fight ? -1 : 1); if (w) { H.dx = w.x; H.dz = w.z; } go('dodge'); (H.stood ||= H.p.clone()).copy(H.p); H.evaded = 0; setAnim('dodge', false, .4 / DODGE.time); audio.sfx(G.shop?.dodgeSound || 'dodge'); fx.dust(H.p); S.f.dodged = 1; if (H.pend) { H.pend = null; H.evaded = 1; H.en = Math.min(100, H.en + 5); audio.sfx('evade'); } return true; }
   function skill(id) { const s = SKILLS[id]; if (!S.f[s.f] || !G.shop.spells.on(id)) return false; if (H.en < s.cost) { audio.sfx('deny'); audio.sfx('hermana'); ui.noFocus(); return false; } H.en -= s.cost; H.near = aim(9); H.sk = id; H.stage = 0; go('cast'); setAnim('cast'); audio.sfx('charge', { vol: .6 }); return true; }
   const might = () => (H.buffs.might ? 1.3 : 1) * (S.hardWon ? 1.2 : 1) * (H.riposte > 0 ? 1.35 : 1);
-  function swing(s) { if (s.magic) return G.shop.swing?.(s, might());
+  function swing(s) { if (s.magic) { audio.shout(s.anim === 'atk3'); return G.shop.swing?.(s, might()); }
     if (s.shot) { const dir = new THREE.Vector3(H.dx, 0, H.dz), from = new THREE.Vector3(H.p.x + H.dx * .5, H.p.y + 1, H.p.z + H.dz * .5), tgt = H.near && H.near.f; const shot = { pr: fx.projectile('arrow', from, dir), dir, sp: 21, t: 0, life: .75, mine: true, dmg: s.dmg * might(), y: tgt ? tgt.p.y + Math.min(1.6, tgt.h * .5) : H.p.y + .9, r: .4, o: { knock: s.knock, poise: s.poise } }; foes.shot(shot); audio.sfx({ storm: 'stormshot', ghost: 'ghostshot' }[shot.arrow] || 'bow'); audio.shout(s.anim === 'atk3'); return; }
     V.set(H.p.x, H.p.y + .85, H.p.z); fx.slash(V, { x: H.dx, z: H.dz }, s.fx); audio.sfx(s.snd || s.fx, { pitch: s.snd ? 1 + H.step * .05 : 1 }); audio.shout(S.weapon === 'maul' || s.anim === 'atk3'); nudge.set(H.dx * .16, H.dz * .16);
   }
@@ -482,7 +482,7 @@ export function createGame(X) {
     const p = pad(); inp.mx = inp.stick.x + (p ? p.x : 0); inp.mz = inp.stick.z + (p ? p.z : 0); for (const k of inp.keys) if (MOVE[k]) { inp.mx += MOVE[k][0]; inp.mz += MOVE[k][1]; } if (inp.atk) inp.atkT += real; rests(real); if (!S.f.moved && G.started && Math.hypot(inp.mx, inp.mz) > .3) S.f.moved = 1;
     let dt = real; if (stop > 0) { stop -= real; dt = 0; } else if (slowT > 0) { slowT -= real; dt *= slowK; } G.T += dt;
     if (!G.paused && dt > 0) {
-      const n = Math.max(1, Math.ceil(dt / .0168)), h = dt / n; for (let i = 0; i < n; i++) { step(h); G.fight = foes.update(h); G.arrows.update(h); G.shop.update(h); warden.update(h * (warden.k ?? 1)); for (const g of guards) g.update(h * (g.k ?? 1), atHome(g)); }
+      const n = Math.max(1, Math.ceil(dt / .0168)), h = dt / n; for (let i = 0; i < n; i++) { step(h); G.fight = foes.update(h); G.arrows.update(h); G.shop.update(h); warden.update(h * (warden.k ?? 1)); for (const g of guards) g.update(h * (g.k ?? 1), atHome(g)); } voice.update(dt, !!(cine || cross || G.calm || !G.started));
       if (!land && !S.won && !boss.on && S.beacons[1] && H.st !== 'dead' && Math.hypot(H.p.x - spots.bossCentre.x, H.p.z - spots.bossCentre.z) < 13.5 && H.p.z < spots.bossGate.z - 2.5) startBoss(false);
       for (let i = later.length; i--;) if ((later[i].t -= dt) <= 0) { const l = later.splice(i, 1)[0]; l.fn(); }
       updateHold(dt); updateGiant(dt); updateHare(dt); if (land === '') for (const d of dogs) { d.a.group.visible = d.home(); const x = H.p.x - d.x, z = H.p.z - d.z; if (x * x + z * z < 49) d.a.face(x, z); } updateCross(dt); fallcave.update(dt, land, cross || cine); secrets.update(dt, cross || cine); turnwood.update(dt, land, cross || cine); updatePicks(dt); updateDrops(dt); updateMats(dt); fog.update(dt, F); finale.watch(dt); tells.update(dt); if ((saveT += dt) > 8) { saveT = 0; if (!G.noSave && G.started && !G.fight) save(); }
