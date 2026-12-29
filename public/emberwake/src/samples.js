@@ -5,7 +5,7 @@ export const PLAY = {
   // her weapons in the air
   sword1: S('sword', 1.05), sword2: S('sword', .96), sword3: S('sword', .82, 1.25), scythe1: S('scythe', 1.04), scythe2: S('scythe', .96), scythe3: S('scythe', .82, 1.2), maul1: S('maul'), maul2: S('maul-hit', .95), spear: S('spear'), harpoon1: S('spear', .85), dagger1: S('dagger'), bow: S('bow-shot'), harpoonshot: S('harpoon'), boltW: S(['wand-king', 'wand-wisp'], 1.1, .64), boltW3: S(['wand-wisp', 'wand-king'], .85, .8), /* the wisp wand: two sounds in turn (user, 29 Dec) */ boltB: S('wand', .85), boltE: S('wand-fire'),
   // she herself
-  basfire: S('bas-fire'), basslam: S('bas-slam'), bastail: S('bas-tail'), basstone: S('bas-stone'), 'cry-basilisk': S('bas-hurt'),
+  basfire: S('bas-fire'), basslam: S('boss-slam', .9), bastail: S(['wand-king', 'boss-swing'], .8, 1.3), basstone: S('bas-stone'), 'cry-basilisk': S('bas-pain'),
   roarwarden: S('roar-warden'), roarrootback: S('rb-roar'), rbcharge: S('rb-charge'), rbswing: S('rb-swing'), rbslam: S('rb-slam'), rbroots: S('rb-roots'), 'cry-rootback': S('rb-hurt'), roargravewarden: S('roar-grave'), roarthorn: S('roar-thorn'), roarskaldra: S('roar-skaldra'), roarorsevar: S('roar-orsevar'),
   spiderwake: S('spider-wake'), spidertell: S('spider-tell'), spiderclaw: S('spider-claw'), spiderweb: S('spider-web'), spiderrun: S('spider-run'), spiderland: S('spider-land'), spiderneedles: S('spider-needles'), spiderdeath: S('spider-death'),
   stormshot: S('arrow-storm-shot', 1, .65), stormhit: S('arrow-storm-hit', 1, .65), ghostshot: S('arrow-ghost-shot', 1, .65), ghosthit: S('arrow-ghost-hit', 1, .65),

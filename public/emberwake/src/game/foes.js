@@ -93,7 +93,7 @@ export function createFoes(G) {
       case 'hurt': if (d.turn) follow(f, nx, nz, dt); if (f.t > .26) go(f, 'chase'); break;
       case 'stagger': face = false; if (f.t > f.stagger) { f.cool = .4; go(f, 'chase'); } break;
       case 'back': { const bx = f.home.x - f.p.x, bz = f.home.z - f.p.z, bd = Math.hypot(bx, bz); f.hp = Math.min(f.max, f.hp + 30 * dt); if (bd < .4 || f.t > 9) { if (f.t > 9) { f.p.x = f.home.x; f.p.z = f.home.z; } go(f, 'idle'); f.seen = 0; } else { f.dx = bx / bd; f.dz = bz / bd; vx = f.dx * d.speed; vz = f.dz * d.speed; anim(f, 'run', true); if (sees && dist < d.see * .6 && f.t > 1) { f.seen = 6; go(f, 'chase'); } } break; }
-      case 'die': f.p.y = world.heightAt(f.p.x, f.p.z); if (f.t > 1.1) { f.a.remove(); f.gone = true; } break;
+      case 'die': f.p.y = world.heightAt(f.p.x, f.p.z); if (d.moves && !f.down && f.t > .62) { f.down = true; fx.plume(f.p); audio.sfx('basslam', { pitch: .7, vol: 1.4, pan: G.pan(f.p) }); G.shake(1); } if (f.t > 1.1) { f.a.remove(); f.gone = true; } break;
     }
     f.p.x += vx * dt; f.p.z += vz * dt; world.collide(f.p, f.r); f.p.y += (world.heightAt(f.p.x, f.p.z) - f.p.y) * Math.min(1, dt * 14);
     f.a.group.position.copy(f.p); f.a.group.position.y += f.air; f.a.face(f.dx, f.dz);

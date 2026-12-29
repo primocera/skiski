@@ -4,7 +4,7 @@ const PAIR = { crow: 'scythe', void: 'dagger', ember: 'sword' }, chance = k => M
 export function createVoice(G, bosses, capeOf) {
   const { H, S, audio } = G; let word = -99, fightT = 0, calmT = 0, still = 0, worn = null, cookT = 0, won = 0; const seen = new Map();
   const yell = (n, k = 1) => { if (G.T - word < 30 || !chance(k) || !audio.say(n)) return false; word = G.T; return true; };
-  const fell = audio.fell; audio.fell = (...a) => { fell(...a); if (a[0] === 'basilisk') { won = 1.6; fightT = 0; } else yell('herkill', .3); };
+  const fell = audio.fell; audio.fell = (...a) => { fell(...a); if (a[0] === 'basilisk') { won = 1.9; fightT = 0; audio.sfx('cry-basilisk', { pitch: .72, pan: a[1] || 0 }); } else yell('herkill', .3); };
   const api = {
     yell,
     dodged() { if (!yell('herdodge', .35) && chance(.4)) audio.say('hergasp'); },
