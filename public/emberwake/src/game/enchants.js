@@ -4,7 +4,7 @@ import { WEAPONS } from '../data.js'; import { createEdge } from './edge.js';
 // Damage a second when she keeps striking: blade 43, spear 47, bow 25, dagger 37; wisp wand 26, candle wand 26 (and a third of it to whoever stands beside), scythe 41, maul 47
 const st = (anim, fx, wind, act, rec, dmg, reach, arc, push, stop, knock, poise) => ({ anim, fx, wind, act, rec, dmg, reach, arc, push, stop, knock, poise }), bolt = (anim, wind, rec, dmg, poise, magic) => ({ anim, shot: true, magic, wind, act: .05, rec, dmg, reach: 11, arc: 0, push: 0, stop: .03, knock: 1.2, poise });
 export const ARMS = {
-  wandW: { name: 'Wisp wand', steps: [bolt('atk1', .15, .18, 8, 7, 'boltW'), bolt('atk2', .15, .18, 8, 7, 'boltW'), bolt('atk3', .24, .24, 15, 16, 'boltW3')] },
+  wandW: { name: 'Wisp wand', steps: [bolt('atk1', .15, .18, 8, 7, 'boltW'), bolt('atk2', .15, .18, 8, 7, 'boltW'), bolt('atk3', .24, .24, 15, 16, 'boltB')] },
   wandE: { name: 'Candle wand', steps: [bolt('atk1', .30, .36, 18, 14, 'boltE'), bolt('atk2', .30, .36, 18, 14, 'boltE')] },
   scythe: { name: 'Moon scythe', steps: [st('atk1', 'scythe1', .11, .08, .23, 15, 2.8, 200, .6, .045, 1.8, 11), st('atk2', 'scythe2', .11, .08, .23, 15, 2.8, 200, .6, .045, 1.8, 11), st('atk3', 'scythe3', .18, .10, .34, 26, 3, 230, 1.1, .08, 4, 24)] },
   maul: { name: 'Stump maul', steps: [st('atk1', 'maul1', .26, .09, .35, 28, 2.5, 140, .7, .08, 4, 34), st('atk3', 'maul2', .32, .10, .40, 41, 2.9, 110, 1.2, .12, 6, 56)] } };

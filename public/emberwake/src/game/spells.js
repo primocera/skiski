@@ -39,7 +39,7 @@ export function createSpells(G) {
     basic() { for (const k of BASE) if (api.own(k) && !Q.base[k]) { Q.base[k] = 1; if (Q.on.length < SLOTS && !Q.on.includes(k)) Q.on.push(k); } },
     // with two ready, the third takes the place of the one that has been there longest
     toggle(id) { const i = Q.on.indexOf(id); if (i >= 0) Q.on.splice(i, 1); else if (!api.own(id)) { audio.sfx('deny'); return false; } else { if (Q.on.length >= SLOTS) Q.on.shift(); Q.on.push(id); } audio.sfx('ui'); return true; },
-    press(i) { const id = mine()[i]; if (!id || G.paused || !G.started || H.st === 'dead') return; if (cd[id] > 0) { audio.sfx('deny', { vol: .6 }); audio.say('hercool'); return; } if (SPELLS[id].held) { if (!law.hold()) audio.sfx('deny', { vol: .6 }); return; } want = { id, t: .35 }; },
+    press(i) { const id = mine()[i]; if (!id || G.paused || !G.started || H.st === 'dead') return; if (cd[id] > 0) { audio.sfx('deny', { vol: .6 }); audio.sfx('hermana'); return; } if (SPELLS[id].held) { if (!law.hold()) audio.sfx('deny', { vol: .6 }); return; } want = { id, t: .35 }; },
     release(i) { if (SPELLS[mine()[i]]?.held && law.let_go()) cd.king = SPELLS.king.cool; },
     hud: () => mine().map(id => ({ id, left: Math.max(0, cd[id] || 0), k: Math.max(0, (cd[id] || 0) / SPELLS[id].cool) })),
     clear() { law.clear(); for (const w of wisps) w.pr.remove(); wisps.length = stars.length = 0; soon = want = null; },
